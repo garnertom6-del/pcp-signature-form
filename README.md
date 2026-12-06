@@ -1,8 +1,8 @@
 # Person-Centered Plan (PCP) Signature Form
 
-A phone-friendly web form a person can open on their phone to sign an acknowledgment of their Person-Centered Plan (PCP) and crisis plan.
+A phone-friendly web form a person can open on their phone to sign Section I of the official NC DMH/DD/SUS **Plan Signatures** page (1/1/2022 Version).
 
-**This repository contains no client or patient information.** The form is blank. It does not send anything to a server.
+**This repository contains no client or patient information.** The form is blank. Date of birth, Medicaid ID, and record number are left empty for the care team to fill in. Sections II through IV are left blank for staff. Nothing is sent to a server.
 
 ## Live form
 
@@ -11,12 +11,14 @@ https://garnertom6-del.github.io/pcp-signature-form/
 ## How to use it
 
 1. Open the link on a phone or computer.
-2. Enter your full name, optionally the provider name, and the date (it starts as today and can be changed).
-3. Draw a signature, or type your name and adopt a script-style signature.
-4. Check the box agreeing to use an electronic signature.
-5. Download the signed copy as JSON, download a picture of the signed page, print or save a PDF, or use Share to send the file back.
+2. Enter your full name and the date (it starts as today and can be changed).
+3. Check the Section I boxes that apply. The I/DD box is optional and can be left unchecked if it does not apply.
+4. Say whether you are your own legally responsible person. If not, add that person’s printed name, relationship, signature, and date.
+5. Draw a signature, or type a name and adopt a handwriting-style signature.
+6. Check the box agreeing to use an electronic signature.
+7. Tap **Download signed copy (PDF)** — this is the main file to send back — or Share. You can also download a picture of the page. An office proof file (JSON) is available at the bottom of the page.
 
-The JSON file includes the name, optional provider name, date, a PNG of the signature, the signature method, the time it was signed, the browser’s user agent, and a SHA-256 hash of the payload.
+The signed PDF is the official Plan Signatures page with the person’s name, check marks, signature, printed name, and handwritten date filled in on Section I only.
 
 ## Privacy
 
@@ -24,12 +26,18 @@ The JSON file includes the name, optional provider name, date, a PNG of the sign
 - The form does not upload or store signatures on a server.
 - The signed file stays on the device until the person downloads or shares it.
 
+## Source of the blank page
+
+The background is page 3 (Plan Signatures) of the public NCDHHS PCP Template, “NC DMH/DD/SUS PCP: (1/1/2022 Version),” from [https://www.ncdhhs.gov/pcp-template-blank/](https://www.ncdhhs.gov/pcp-template-blank/).
+
 ## Local testing
 
-Open `index.html` in a browser. The form works without a network connection.
-
-Use only obviously fake values when testing, such as `Test Client A` and `Test Provider LLC`.
+Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Test Client A` and `Test Provider LLC`.
 
 ## Files
 
-- `index.html` — the complete form (styles and script are inline; no third-party scripts or trackers). A copy of the open-licensed Dancing Script font is embedded so typed signatures look consistent on phones.
+- `index.html` — the form (styles and script are in the page)
+- `pdf-lib.min.js` — local copy of pdf-lib (no CDN)
+- `assets/plan-signatures-blank.pdf` — official blank Plan Signatures page
+- `assets/plan-signatures-blank.png` — the same blank page, used to build the image download
+- `assets/HomemadeApple-Regular.ttf` — open-licensed handwriting font (SIL Open Font License; see `assets/OFL-HomemadeApple.txt`)

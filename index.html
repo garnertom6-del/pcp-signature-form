@@ -4,10 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Sign an acknowledgment of your Person-Centered Plan and crisis plan. Nothing is sent to a server.">
+  <meta name="description" content="Sign the official Plan Signatures page of your Person-Centered Plan. Nothing is sent to a server.">
   <title>Person-Centered Plan (PCP) Signature</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d5c4d'/%3E%3Cpath d='M9 17.5l4 4 10-11' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
+    @font-face {
+      font-family: HomemadeApple;
+      src: url("assets/HomemadeApple-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
     :root {
       --bg: #eef2f1;
       --card: #ffffff;
@@ -20,20 +27,11 @@
       --warn: #8a1f11;
       --warn-bg: #fdecea;
       --focus: #0b6e99;
+      --pen: #1a2744;
       --radius: 12px;
       --btn-h: 52px;
     }
-
-    @font-face {
-      font-family: "AdoptedSignature";
-      src: url("data:font/woff2;base64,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") format("woff2");
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-
     * { box-sizing: border-box; }
-
     html, body {
       margin: 0;
       padding: 0;
@@ -43,29 +41,16 @@
       font-size: 16px;
       line-height: 1.45;
     }
-
     body {
       padding: 16px 16px 40px;
       padding-left: max(16px, env(safe-area-inset-left));
       padding-right: max(16px, env(safe-area-inset-right));
     }
-
-    main {
-      max-width: 40rem;
-      margin: 0 auto;
-    }
-
-    h1 {
-      font-size: 1.45rem;
-      line-height: 1.25;
-      margin: 0 0 12px;
-    }
-
-    .lead, .privacy, .hint, label, .ack p {
-      margin: 0;
-    }
-
-    .privacy {
+    main { max-width: 40rem; margin: 0 auto; }
+    h1 { font-size: 1.45rem; line-height: 1.25; margin: 0 0 12px; }
+    h2 { font-size: 1.05rem; margin: 0 0 8px; }
+    p { margin: 0; }
+    .privacy, .note {
       background: var(--teal-soft);
       border: 1px solid #b7d4cc;
       color: var(--teal-dark);
@@ -74,47 +59,24 @@
       margin: 0 0 16px;
       font-size: 0.95rem;
     }
-
-    .ack {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      margin: 0 0 20px;
-    }
-
-    .ack h2 {
-      font-size: 1.05rem;
-      margin: 0 0 8px;
-    }
-
-    .ack p { color: var(--ink); }
-
-    .card {
+    .note { background: #fff; border-color: var(--line); color: var(--muted); }
+    .card, .ack {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--radius);
       padding: 16px;
       margin: 0 0 16px;
     }
-
-    .field {
-      margin: 0 0 16px;
-    }
-
+    .field { margin: 0 0 16px; }
     .field:last-child { margin-bottom: 0; }
-
-    label.field-label,
-    .field-label {
+    label.field-label, .field-label, legend.field-label {
       display: block;
       font-weight: 650;
       margin-bottom: 6px;
     }
-
+    fieldset.plain { border: 0; padding: 0; margin: 0 0 16px; }
     .optional { font-weight: 500; color: var(--muted); }
-
-    input[type="text"],
-    input[type="date"] {
+    input[type="text"], input[type="date"] {
       width: 100%;
       min-height: 48px;
       padding: 10px 12px;
@@ -124,13 +86,34 @@
       color: var(--ink);
       background: #fff;
     }
-
     input:focus {
       outline: 3px solid var(--focus);
       outline-offset: 2px;
       border-color: var(--focus);
     }
-
+    .choice {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      margin: 0 0 12px;
+    }
+    .choice input[type="checkbox"], .choice input[type="radio"] {
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
+      margin-top: 2px;
+      accent-color: var(--teal);
+    }
+    .yesno { display: flex; gap: 16px; flex-wrap: wrap; }
+    .yesno label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 48px;
+      font-weight: 650;
+      padding: 0 8px 0 0;
+    }
+    .yesno input { width: 24px; height: 24px; accent-color: var(--teal); }
     .toggle {
       display: flex;
       width: 100%;
@@ -139,60 +122,34 @@
       overflow: hidden;
       background: #fff;
     }
-
     .toggle label {
       flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
       min-height: 48px;
-      padding: 8px 10px;
+      padding: 0;
       text-align: center;
       font-weight: 650;
       font-size: 0.95rem;
       cursor: pointer;
       color: var(--teal-dark);
     }
-
-    .toggle input {
-      position: absolute;
-      opacity: 0;
-      pointer-events: none;
-    }
-
+    .toggle input { position: absolute; opacity: 0; pointer-events: none; }
     .toggle label:first-of-type { border-right: 1.5px solid var(--teal); }
-
-    .toggle input:focus-visible + span {
-      outline: 3px solid var(--focus);
-      outline-offset: -3px;
+    .toggle input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
+    .toggle label > span, .toggle input:checked + span {
+      display: flex; align-items: center; justify-content: center;
+      width: 100%; min-height: 48px;
     }
-
-    .toggle input:checked + span {
-      background: var(--teal);
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      min-height: 48px;
-    }
-
-    .toggle label > span {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      min-height: 48px;
-    }
-
+    .toggle input:checked + span { background: var(--teal); color: #fff; }
     .pad-wrap {
       border: 1.5px solid #8a9b94;
       border-radius: 10px;
       background: #fff;
       overflow: hidden;
     }
-
-    canvas#signature-pad {
+    canvas.sig-pad {
       display: block;
       width: 100%;
       height: 180px;
@@ -200,7 +157,6 @@
       cursor: crosshair;
       background: #fff;
     }
-
     .pad-actions {
       display: flex;
       justify-content: space-between;
@@ -208,8 +164,7 @@
       gap: 8px;
       margin-top: 8px;
     }
-
-    .linkish {
+    .linkish, .office-link {
       background: none;
       border: 0;
       color: var(--teal);
@@ -220,13 +175,17 @@
       padding: 8px 4px;
       cursor: pointer;
     }
-
-    .linkish:focus {
+    .office-link {
+      display: inline-block;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .linkish:focus, .office-link:focus {
       outline: 3px solid var(--focus);
       outline-offset: 2px;
       border-radius: 6px;
     }
-
     .adopt-preview {
       min-height: 120px;
       border: 1.5px dashed #8a9b94;
@@ -238,62 +197,19 @@
       padding: 16px;
       text-align: center;
     }
-
     .adopt-preview .script {
-      font-family: AdoptedSignature, "Segoe Script", "Snell Roundhand", "Apple Chancery", "Bradley Hand", "Lucida Handwriting", cursive;
+      font-family: HomemadeApple, cursive;
       font-size: 2rem;
-      line-height: 1.2;
-      color: #111;
+      line-height: 1.3;
+      color: var(--pen);
       word-break: break-word;
+      transform: rotate(-2.5deg);
     }
-
-    .adopt-preview .placeholder {
-      color: var(--muted);
-    }
-
-    .consent {
-      display: flex;
-      gap: 12px;
-      align-items: flex-start;
-      margin: 4px 0 0;
-    }
-
-    .consent input[type="checkbox"] {
-      width: 24px;
-      height: 24px;
-      min-width: 24px;
-      margin-top: 2px;
-      accent-color: var(--teal);
-    }
-
-    .consent label { font-size: 0.98rem; }
-
-    .status {
-      min-height: 1.4em;
-      margin: 0 0 12px;
-      font-weight: 650;
-    }
-
-    .status.error {
-      color: var(--warn);
-      background: var(--warn-bg);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-
-    .status.ok {
-      color: var(--teal-dark);
-      background: var(--teal-soft);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-
-    .actions {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
+    .adopt-preview .placeholder { color: var(--muted); }
+    .status { min-height: 1.4em; margin: 0 0 12px; font-weight: 650; }
+    .status.error { color: var(--warn); background: var(--warn-bg); border-radius: 8px; padding: 10px 12px; }
+    .status.ok { color: var(--teal-dark); background: var(--teal-soft); border-radius: 8px; padding: 10px 12px; }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
     button.btn {
       width: 100%;
       min-height: var(--btn-h);
@@ -305,92 +221,62 @@
       font-size: 1.05rem;
       cursor: pointer;
     }
-
-    button.btn:focus {
-      outline: 3px solid var(--focus);
-      outline-offset: 2px;
-    }
-
-    button.btn-primary {
-      background: var(--teal);
-      color: #fff;
-    }
-
+    button.btn:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+    button.btn-primary { background: var(--teal); color: #fff; }
     button.btn-primary:hover { background: var(--teal-dark); }
-
-    button.btn-secondary {
-      background: #fff;
-      color: var(--teal-dark);
-      border: 2px solid var(--teal);
-    }
-
-    button.btn-ghost {
-      background: transparent;
-      color: var(--teal-dark);
-      border: 2px solid #9bb3ac;
-    }
-
-    footer {
-      margin-top: 20px;
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-
-    #print-sheet {
-      display: none;
-    }
-
-    @media print {
-      body {
-        background: #fff;
-        padding: 0;
-      }
-      main > :not(#print-sheet) { display: none !important; }
-      #print-sheet {
-        display: block;
-        padding: 24px;
-        color: #000;
-      }
-      #print-sheet h1 { margin-bottom: 16px; }
-      #print-sheet img.sig {
-        max-width: 100%;
-        height: auto;
-        border: 1px solid #333;
-        display: block;
-        margin: 12px 0;
-      }
-      #print-sheet .meta { margin: 8px 0; }
-    }
+    button.btn-secondary { background: #fff; color: var(--teal-dark); border: 2px solid var(--teal); }
+    button.btn-ghost { background: transparent; color: var(--teal-dark); border: 2px solid #9bb3ac; }
+    footer { margin-top: 18px; color: var(--muted); font-size: 0.9rem; }
+    footer p { margin: 0 0 10px; }
+    .hint { color: var(--muted); }
   </style>
 </head>
 <body>
   <main>
     <h1>Person-Centered Plan (PCP) Signature</h1>
-    <p class="privacy">This page stays on your phone or computer. Nothing you enter is sent to a server. When you are done, download or share the signed file and send it back to your care team.</p>
-
-    <section class="ack" aria-labelledby="ack-heading">
-      <h2 id="ack-heading">Acknowledgment</h2>
-      <p id="ack-text">I have reviewed my Person-Centered Plan (PCP) and my crisis plan. I understand the goals, services, and supports in these plans. I agree with this plan of care. I can ask questions and request changes at any time.</p>
-    </section>
+    <p class="privacy">This page stays on your phone or computer. Nothing you enter is sent to a server. When you are done, download or share the signed Plan Signatures page and send it back to your care team.</p>
+    <p class="note">This fills Section I of the official NC Plan Signatures page. Your name is added at the top. Date of birth, Medicaid ID, and record number are left blank for your care team. Sections II through IV are left blank for staff.</p>
 
     <form id="sign-form" class="card" novalidate>
       <div class="field">
         <label class="field-label" for="full-name">Full name</label>
         <input type="text" id="full-name" name="fullName" autocomplete="name" required maxlength="200" placeholder="Type your full name">
       </div>
-
       <div class="field">
-        <label class="field-label" for="provider-name">Provider name <span class="optional">(optional)</span></label>
+        <label class="field-label" for="provider-name">Provider name <span class="optional">(optional, for the office proof file only)</span></label>
         <input type="text" id="provider-name" name="providerName" autocomplete="organization" maxlength="200" placeholder="Optional">
       </div>
-
       <div class="field">
         <label class="field-label" for="sign-date">Date</label>
         <input type="date" id="sign-date" name="signatureDate" required>
       </div>
 
-      <fieldset class="field" style="border:0;padding:0;margin:0 0 16px;">
-        <legend class="field-label">Signature</legend>
+      <fieldset class="plain" aria-labelledby="section-i-label">
+        <legend class="field-label" id="section-i-label">Section I — Person receiving services</legend>
+        <div class="choice">
+          <input type="checkbox" id="chk-agree" name="agreeWithPcp" required>
+          <label for="chk-agree">I confirm and agree with my involvement in the development of this PCP. My signature means that I agree with the services and supports to be provided.</label>
+        </div>
+        <div class="choice">
+          <input type="checkbox" id="chk-providers" name="choiceOfProviders" required>
+          <label for="chk-providers">I understand that I have the choice of service providers and may change service providers at any time, by contacting the person responsible for this PCP.</label>
+        </div>
+        <div class="choice">
+          <input type="checkbox" id="chk-idd" name="iddChoice">
+          <label for="chk-idd">For I/DD services only (optional — leave unchecked if this does not apply): I confirm and understand that I have the choice of seeking care in an intermediate care facility for individuals with intellectual/developmental disabilities (I/DD) instead of participating in the Community Alternatives Program for individuals with I/DD.</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="plain">
+        <legend class="field-label">Legally responsible person: Self?</legend>
+        <div class="yesno">
+          <label><input type="radio" name="lrp-self" id="lrp-yes" value="yes" required> Yes</label>
+          <label><input type="radio" name="lrp-self" id="lrp-no" value="no"> No</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="plain">
+        <legend class="field-label">Your signature</legend>
         <div class="toggle" role="radiogroup" aria-label="Signature method">
           <label>
             <input type="radio" name="sig-method" id="method-drawn" value="drawn" checked>
@@ -406,24 +292,69 @@
       <div id="draw-panel" class="field">
         <label class="field-label" for="signature-pad">Draw your signature</label>
         <div class="pad-wrap">
-          <canvas id="signature-pad" width="343" height="180" role="img" aria-label="Signature drawing pad. Draw with your finger or mouse."></canvas>
+          <canvas id="signature-pad" class="sig-pad" width="343" height="180" role="img" aria-label="Signature drawing pad. Draw with your finger or mouse."></canvas>
         </div>
         <div class="pad-actions">
-          <span class="hint" id="pad-hint">Use your finger or mouse.</span>
+          <span class="hint">Use your finger or mouse.</span>
           <button type="button" class="linkish" id="clear-pad">Clear signature</button>
         </div>
       </div>
-
       <div id="adopt-panel" class="field" hidden>
         <p class="field-label" id="adopt-label">Adopted signature preview</p>
         <div class="adopt-preview" aria-labelledby="adopt-label">
           <p id="adopt-script" class="placeholder">Type your full name above to preview your signature.</p>
         </div>
-        <p class="hint" style="margin-top:8px;color:var(--muted);">This uses the name you typed, in a script style, as your adopted signature.</p>
+        <p class="hint" style="margin-top:8px;">This uses the name you typed, in a natural handwriting style, as your adopted signature.</p>
+      </div>
+
+      <div id="lrp-panel" hidden>
+        <h2>Legally responsible person</h2>
+        <p class="hint" style="margin-bottom:12px;">Fill this in only if you are not your own legally responsible person.</p>
+        <div class="field">
+          <label class="field-label" for="lrp-name">Printed name of legally responsible person</label>
+          <input type="text" id="lrp-name" name="lrpPrintName" maxlength="200" autocomplete="name">
+        </div>
+        <div class="field">
+          <label class="field-label" for="lrp-relationship">Relationship to the individual</label>
+          <input type="text" id="lrp-relationship" name="lrpRelationship" maxlength="120">
+        </div>
+        <div class="field">
+          <label class="field-label" for="lrp-date">Date</label>
+          <input type="date" id="lrp-date" name="lrpSignatureDate">
+        </div>
+        <fieldset class="plain">
+          <legend class="field-label">Legally responsible person signature</legend>
+          <div class="toggle" role="radiogroup" aria-label="LRP signature method">
+            <label>
+              <input type="radio" name="lrp-sig-method" id="lrp-method-drawn" value="drawn" checked>
+              <span>Draw signature</span>
+            </label>
+            <label>
+              <input type="radio" name="lrp-sig-method" id="lrp-method-adopted" value="adopted">
+              <span>Type and adopt</span>
+            </label>
+          </div>
+        </fieldset>
+        <div id="lrp-draw-panel" class="field">
+          <label class="field-label" for="lrp-signature-pad">Draw the legally responsible person’s signature</label>
+          <div class="pad-wrap">
+            <canvas id="lrp-signature-pad" class="sig-pad" width="343" height="180" role="img" aria-label="Legally responsible person signature pad."></canvas>
+          </div>
+          <div class="pad-actions">
+            <span class="hint">Use your finger or mouse.</span>
+            <button type="button" class="linkish" id="clear-lrp-pad">Clear signature</button>
+          </div>
+        </div>
+        <div id="lrp-adopt-panel" class="field" hidden>
+          <p class="field-label" id="lrp-adopt-label">Adopted signature preview</p>
+          <div class="adopt-preview" aria-labelledby="lrp-adopt-label">
+            <p id="lrp-adopt-script" class="placeholder">Type the printed name above to preview the signature.</p>
+          </div>
+        </div>
       </div>
 
       <div class="field">
-        <div class="consent">
+        <div class="choice">
           <input type="checkbox" id="consent" name="consent" required>
           <label for="consent">I agree that the signature above is my electronic signature, and that it has the same effect as signing on paper. I have reviewed and agree with my Person-Centered Plan and crisis plan.</label>
         </div>
@@ -431,447 +362,486 @@
     </form>
 
     <div class="status" id="status" role="status" aria-live="polite"></div>
-
     <div class="actions">
-      <button type="button" class="btn btn-primary" id="btn-json">Download signed copy (JSON)</button>
-      <button type="button" class="btn btn-secondary" id="btn-image">Download as image / PDF</button>
-      <button type="button" class="btn btn-secondary" id="btn-print">Print / Save as PDF</button>
+      <button type="button" class="btn btn-primary" id="btn-pdf">Download signed copy (PDF)</button>
+      <button type="button" class="btn btn-secondary" id="btn-image">Download as image (PNG)</button>
       <button type="button" class="btn btn-ghost" id="btn-share">Share</button>
     </div>
-
     <footer>
-      <p>Your signed file includes your name, optional provider name, the date, a picture of your signature, and a security hash. Keep a copy for your records.</p>
+      <p>Your signed PDF is the official Plan Signatures page. Date of birth, Medicaid ID, and record number stay blank so your care team can add them. Staff complete Sections II through IV.</p>
+      <p><button type="button" class="office-link" id="btn-json">Download proof file (for office use)</button></p>
     </footer>
-
-    <section id="print-sheet" aria-hidden="true"></section>
   </main>
-
+  <script src="pdf-lib.min.js"></script>
   <script>
     (function () {
       "use strict";
 
-      var ACK_TEXT = document.getElementById("ack-text").textContent.trim();
-      var DOCUMENT_TYPE = "PCP_Signature_Acknowledgment";
+      var INK = "#1a2744";
+      var INK_RGB = [0.10, 0.15, 0.27];
       var TITLE = "Person-Centered Plan (PCP) Signature";
-      var SCRIPT_FONT = 'AdoptedSignature, "Segoe Script", "Snell Roundhand", "Apple Chancery", "Bradley Hand", "Lucida Handwriting", cursive';
+      var ACK_TEXT = "I confirm and agree with my involvement in the development of this PCP. My signature means that I agree with the services and supports to be provided.";
+      var PAGE_H = 792;
+      var PAGE_W = 612;
+      var FIELDS = {
+        headerName: { x: 62, baselineTop: 46.8, maxW: 130, size: 10 },
+        checks: {
+          agree: { x: 53.28, top: 76.8, size: 6.96 },
+          providers: { x: 53.28, top: 95.18, size: 6.96 },
+          idd: { x: 53.28, top: 113.54, size: 6.96 },
+          selfYes: { x: 194.78, top: 147.98, size: 6.96 },
+          selfNo: { x: 225.77, top: 147.98, size: 6.96 }
+        },
+        person: {
+          sig: { x: 76.5, lineTop: 175.82, maxW: 168, h: 13, hang: 2 },
+          print: { x: 298, baselineTop: 174.3, maxW: 170, size: 9 },
+          date: { x: 512, lineTop: 175.82, maxW: 50, hang: 1.8 }
+        },
+        lrp: {
+          sig: { x: 76.5, lineTop: 205.7, maxW: 168, h: 13, hang: 2 },
+          print: { x: 298, baselineTop: 204.18, maxW: 170, size: 9 },
+          date: { x: 512, lineTop: 205.7, maxW: 50, hang: 1.8 },
+          relationship: { x: 152, baselineTop: 224.0, maxW: 138, size: 9 }
+        }
+      };
 
       var nameInput = document.getElementById("full-name");
       var providerInput = document.getElementById("provider-name");
       var dateInput = document.getElementById("sign-date");
       var consent = document.getElementById("consent");
+      var chkAgree = document.getElementById("chk-agree");
+      var chkProviders = document.getElementById("chk-providers");
+      var chkIdd = document.getElementById("chk-idd");
+      var lrpPanel = document.getElementById("lrp-panel");
+      var lrpName = document.getElementById("lrp-name");
+      var lrpRel = document.getElementById("lrp-relationship");
+      var lrpDate = document.getElementById("lrp-date");
       var drawPanel = document.getElementById("draw-panel");
       var adoptPanel = document.getElementById("adopt-panel");
       var adoptScript = document.getElementById("adopt-script");
+      var lrpDrawPanel = document.getElementById("lrp-draw-panel");
+      var lrpAdoptPanel = document.getElementById("lrp-adopt-panel");
+      var lrpAdoptScript = document.getElementById("lrp-adopt-script");
       var statusEl = document.getElementById("status");
-      var printSheet = document.getElementById("print-sheet");
-      var canvas = document.getElementById("signature-pad");
-      var ctx = canvas.getContext("2d");
 
-      var drawing = false;
-      var lastX = 0;
-      var lastY = 0;
-      var inkLength = 0;
+      var assets = { pdf: null, font: null, blankImg: null, ready: null };
 
       function todayLocalISO() {
         var d = new Date();
-        var m = String(d.getMonth() + 1).padStart(2, "0");
-        var day = String(d.getDate()).padStart(2, "0");
-        return d.getFullYear() + "-" + m + "-" + day;
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       }
-
       dateInput.value = todayLocalISO();
+      lrpDate.value = todayLocalISO();
 
-      function method() {
-        var selected = document.querySelector('input[name="sig-method"]:checked');
-        return selected ? selected.value : "drawn";
+      function formatMDYYYY(iso) {
+        if (!iso) return "";
+        var p = iso.split("-");
+        if (p.length !== 3) return iso;
+        return String(Number(p[1])) + "/" + String(Number(p[2])) + "/" + p[0];
       }
 
+      function method(name) {
+        var el = document.querySelector('input[name="' + name + '"]:checked');
+        return el ? el.value : "drawn";
+      }
+      function lrpSelf() {
+        var el = document.querySelector('input[name="lrp-self"]:checked');
+        return el ? el.value : "";
+      }
       function setStatus(message, kind) {
         statusEl.textContent = message || "";
         statusEl.className = "status" + (kind ? " " + kind : "");
       }
 
-      function fitCanvas() {
-        var cssWidth = canvas.clientWidth || 343;
-        var cssHeight = canvas.clientHeight || 180;
+      function hashSeed(str) {
+        var h = 2166136261;
+        for (var i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0) || 1;
+      }
+      function rngFrom(seed) {
+        var s = seed;
+        return function () {
+          s = (Math.imul(16807, s) + 0) % 2147483647;
+          if (s <= 0) s += 2147483646;
+          return (s - 1) / 2147483646;
+        };
+      }
+
+      function renderHandwriting(text, opts) {
+        opts = opts || {};
+        var width = opts.width || 1000;
+        var height = opts.height || 240;
+        var baseSize = opts.fontSize || 72;
+        var dpr = 2;
+        var canvas = document.createElement("canvas");
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        var ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+        var rand = rngFrom(hashSeed(text + (opts.salt || "")));
+        var tilt = ((opts.tilt != null ? opts.tilt : -3.2) + (rand() - 0.5) * 1.4) * Math.PI / 180;
+        ctx.translate(12, height * 0.72);
+        ctx.rotate(tilt);
+        ctx.fillStyle = INK;
+        var x = 0;
+        for (var i = 0; i < text.length; i++) {
+          var ch = text[i];
+          var size = baseSize * (0.95 + rand() * 0.08);
+          ctx.font = size + "px HomemadeApple, cursive";
+          ctx.textBaseline = "alphabetic";
+          var yj = (rand() - 0.5) * baseSize * 0.05;
+          ctx.save();
+          ctx.translate(x, yj);
+          ctx.rotate((rand() - 0.5) * 0.03);
+          ctx.fillText(ch, 0, 0);
+          ctx.restore();
+          var w = ctx.measureText(ch).width;
+          x += w + (rand() - 0.4) * baseSize * 0.025;
+        }
+        return tightPng(canvas, dpr);
+      }
+
+      function tightPng(source, dpr) {
+        var ctx = source.getContext("2d");
+        var w = source.width, h = source.height;
+        var data = ctx.getImageData(0, 0, w, h).data;
+        var minX = w, minY = h, maxX = 0, maxY = 0, found = false;
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            if (data[(y * w + x) * 4 + 3] > 20) {
+              found = true;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (!found) return source.toDataURL("image/png");
+        var pad = 4 * (dpr || 1);
+        minX = Math.max(0, minX - pad);
+        minY = Math.max(0, minY - pad);
+        maxX = Math.min(w - 1, maxX + pad);
+        maxY = Math.min(h - 1, maxY + pad);
+        var cw = maxX - minX + 1, ch = maxY - minY + 1;
+        var out = document.createElement("canvas");
+        out.width = cw;
+        out.height = ch;
+        out.getContext("2d").drawImage(source, minX, minY, cw, ch, 0, 0, cw, ch);
+        return out.toDataURL("image/png");
+      }
+
+      function SignaturePad(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
+        this.strokes = [];
+        this.current = null;
+        this.inkLength = 0;
+        this._drawing = false;
+        var self = this;
+        this._onDown = function (e) { self.start(e); };
+        this._onMove = function (e) { self.move(e); };
+        this._onUp = function (e) { self.end(e); };
+        canvas.addEventListener("pointerdown", this._onDown);
+        canvas.addEventListener("pointermove", this._onMove);
+        canvas.addEventListener("pointerup", this._onUp);
+        canvas.addEventListener("pointercancel", this._onUp);
+        canvas.addEventListener("pointerleave", this._onUp);
+        window.addEventListener("resize", function () { self.fit(); });
+        this.fit();
+      }
+      SignaturePad.prototype.fit = function () {
+        var cssW = this.canvas.clientWidth || 343;
+        var cssH = this.canvas.clientHeight || 180;
         var dpr = Math.max(window.devicePixelRatio || 1, 1);
-        var needW = Math.round(cssWidth * dpr);
-        var needH = Math.round(cssHeight * dpr);
-        if (canvas.width === needW && canvas.height === needH) {
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = "#111111";
-          return;
+        this.canvas.width = Math.round(cssW * dpr);
+        this.canvas.height = Math.round(cssH * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.redraw();
+      };
+      SignaturePad.prototype.pos = function (e) {
+        var r = this.canvas.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top, t: (typeof performance !== "undefined" ? performance.now() : Date.now()) };
+      };
+      SignaturePad.prototype.start = function (e) {
+        if (e.buttons !== undefined && e.buttons !== 1 && e.pointerType === "mouse") return;
+        e.preventDefault();
+        this._drawing = true;
+        var p = this.pos(e);
+        p.w = 2.4;
+        this.current = [p];
+        this.strokes.push(this.current);
+        if (this.canvas.setPointerCapture) {
+          try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
         }
-        var prev = inkLength > 0 ? canvas.toDataURL("image/png") : null;
-        canvas.width = needW;
-        canvas.height = needH;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "#111111";
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, cssWidth, cssHeight);
-        if (prev) {
-          var img = new Image();
-          img.onload = function () {
-            ctx.drawImage(img, 0, 0, cssWidth, cssHeight);
-          };
-          img.src = prev;
+        this.redraw();
+      };
+      SignaturePad.prototype.move = function (e) {
+        if (!this._drawing || !this.current) return;
+        e.preventDefault();
+        var p = this.pos(e);
+        var prev = this.current[this.current.length - 1];
+        var dist = Math.hypot(p.x - prev.x, p.y - prev.y);
+        if (dist < 0.4) return;
+        var dt = Math.max(1, p.t - prev.t);
+        var v = dist / dt;
+        var raw = 3.1 - Math.min(v, 1.8) / 1.8 * 2.2;
+        if (raw < 0.85) raw = 0.85;
+        p.w = prev.w * 0.65 + raw * 0.35;
+        this.current.push(p);
+        this.inkLength += dist;
+        this.redraw();
+      };
+      SignaturePad.prototype.end = function (e) {
+        if (!this._drawing) return;
+        this._drawing = false;
+        if (this.current && this.current.length === 1) this.inkLength += 8;
+        this.current = null;
+        if (e && this.canvas.releasePointerCapture) {
+          try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) {}
         }
-      }
-
-      function pointerPos(event) {
-        var rect = canvas.getBoundingClientRect();
-        return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-      }
-
-      function startDraw(event) {
-        if (event.buttons !== undefined && event.buttons !== 1 && event.pointerType === "mouse") return;
-        event.preventDefault();
-        drawing = true;
-        var p = pointerPos(event);
-        lastX = p.x;
-        lastY = p.y;
-        ctx.beginPath();
-        ctx.moveTo(lastX, lastY);
-        ctx.lineTo(lastX + 0.01, lastY + 0.01);
-        ctx.stroke();
-        inkLength += 0.01;
-        if (canvas.setPointerCapture) {
-          try { canvas.setPointerCapture(event.pointerId); } catch (e) {}
+        this.redraw();
+      };
+      SignaturePad.prototype.clear = function () {
+        this.strokes = [];
+        this.current = null;
+        this.inkLength = 0;
+        this.redraw();
+      };
+      SignaturePad.prototype.smooth = function (pts) {
+        if (pts.length < 3) return pts.slice();
+        var out = [pts[0]];
+        for (var i = 1; i < pts.length - 1; i++) {
+          var p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+          out.push({
+            x: (p0.x + 2 * p1.x + p2.x) / 4,
+            y: (p0.y + 2 * p1.y + p2.y) / 4,
+            w: p1.w,
+            t: p1.t
+          });
         }
-      }
-
-      function moveDraw(event) {
-        if (!drawing) return;
-        event.preventDefault();
-        var p = pointerPos(event);
-        ctx.beginPath();
-        ctx.moveTo(lastX, lastY);
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
-        inkLength += Math.hypot(p.x - lastX, p.y - lastY);
-        lastX = p.x;
-        lastY = p.y;
-      }
-
-      function endDraw(event) {
-        if (!drawing) return;
-        drawing = false;
-        if (event && canvas.releasePointerCapture) {
-          try { canvas.releasePointerCapture(event.pointerId); } catch (e) {}
-        }
-      }
-
-      function clearPad() {
-        var cssWidth = canvas.clientWidth || 343;
-        var cssHeight = canvas.clientHeight || 180;
+        out.push(pts[pts.length - 1]);
+        return out;
+      };
+      SignaturePad.prototype.redraw = function () {
+        var ctx = this.ctx;
+        var w = this.canvas.clientWidth || 343;
+        var h = this.canvas.clientHeight || 180;
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         ctx.restore();
-        fitCanvas();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, cssWidth, cssHeight);
-        inkLength = 0;
-      }
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = INK;
+        ctx.fillStyle = INK;
+        for (var s = 0; s < this.strokes.length; s++) {
+          var raw = this.strokes[s];
+          if (!raw.length) continue;
+          var pts = this.smooth(raw);
+          if (pts.length === 1) {
+            ctx.beginPath();
+            ctx.arc(pts[0].x, pts[0].y, (pts[0].w || 2) / 2, 0, Math.PI * 2);
+            ctx.fill();
+            continue;
+          }
+          for (var i = 1; i < pts.length; i++) {
+            var a = pts[i - 1], b = pts[i];
+            var midX = (a.x + b.x) / 2;
+            var midY = (a.y + b.y) / 2;
+            ctx.beginPath();
+            ctx.lineWidth = b.w || 2;
+            if (i === 1) ctx.moveTo(a.x, a.y);
+            else ctx.moveTo((pts[i - 2].x + a.x) / 2, (pts[i - 2].y + a.y) / 2);
+            ctx.quadraticCurveTo(a.x, a.y, midX, midY);
+            ctx.stroke();
+          }
+        }
+      };
+      SignaturePad.prototype.toPng = function () {
+        if (!this.strokes.length) return null;
+        var cssW = this.canvas.clientWidth || 343;
+        var cssH = this.canvas.clientHeight || 180;
+        var dpr = 2;
+        var c = document.createElement("canvas");
+        c.width = cssW * dpr;
+        c.height = cssH * dpr;
+        var ctx = c.getContext("2d");
+        ctx.scale(dpr, dpr);
+        var saved = { canvas: this.canvas, ctx: this.ctx };
+        this.ctx = ctx;
+        this.redraw();
+        this.ctx = saved.ctx;
+        return tightPng(c, dpr);
+      };
 
-      canvas.addEventListener("pointerdown", startDraw);
-      canvas.addEventListener("pointermove", moveDraw);
-      canvas.addEventListener("pointerup", endDraw);
-      canvas.addEventListener("pointercancel", endDraw);
-      canvas.addEventListener("pointerleave", endDraw);
-      window.addEventListener("resize", fitCanvas);
-      document.getElementById("clear-pad").addEventListener("click", clearPad);
+      var personPad = new SignaturePad(document.getElementById("signature-pad"));
+      var lrpPad = new SignaturePad(document.getElementById("lrp-signature-pad"));
+      document.getElementById("clear-pad").addEventListener("click", function () { personPad.clear(); });
+      document.getElementById("clear-lrp-pad").addEventListener("click", function () { lrpPad.clear(); });
 
-      function updateAdoptPreview() {
-        var name = nameInput.value.trim();
-        if (!name) {
-          adoptScript.className = "placeholder";
-          adoptScript.textContent = "Type your full name above to preview your signature.";
+      function updateAdopt(el, name, emptyText) {
+        var n = (name || "").trim();
+        if (!n) {
+          el.className = "placeholder";
+          el.textContent = emptyText;
         } else {
-          adoptScript.className = "script";
-          adoptScript.textContent = name;
+          el.className = "script";
+          el.textContent = n;
         }
       }
-
       function updateMethodPanels() {
-        var drawn = method() === "drawn";
+        var drawn = method("sig-method") === "drawn";
         drawPanel.hidden = !drawn;
         adoptPanel.hidden = drawn;
-        if (!drawn) updateAdoptPreview();
-        if (drawn) fitCanvas();
+        if (!drawn) updateAdopt(adoptScript, nameInput.value, "Type your full name above to preview your signature.");
+        else personPad.fit();
       }
-
-      document.querySelectorAll('input[name="sig-method"]').forEach(function (el) {
-        el.addEventListener("change", updateMethodPanels);
-      });
-      nameInput.addEventListener("input", updateAdoptPreview);
+      function updateLrpMethodPanels() {
+        var drawn = method("lrp-sig-method") === "drawn";
+        lrpDrawPanel.hidden = !drawn;
+        lrpAdoptPanel.hidden = drawn;
+        if (!drawn) updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature.");
+        else lrpPad.fit();
+      }
+      function updateLrpVisibility() {
+        var show = lrpSelf() === "no";
+        lrpPanel.hidden = !show;
+        if (show) updateLrpMethodPanels();
+      }
+      document.querySelectorAll('input[name="sig-method"]').forEach(function (el) { el.addEventListener("change", updateMethodPanels); });
+      document.querySelectorAll('input[name="lrp-sig-method"]').forEach(function (el) { el.addEventListener("change", updateLrpMethodPanels); });
+      document.querySelectorAll('input[name="lrp-self"]').forEach(function (el) { el.addEventListener("change", updateLrpVisibility); });
+      nameInput.addEventListener("input", function () { updateAdopt(adoptScript, nameInput.value, "Type your full name above to preview your signature."); });
+      lrpName.addEventListener("input", function () { updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature."); });
 
       function whenFontReady() {
         if (!document.fonts || !document.fonts.load) return Promise.resolve();
-        return document.fonts.load("72px AdoptedSignature").then(function () {
-          return document.fonts.ready;
-        }).catch(function () { return null; });
+        return document.fonts.load("72px HomemadeApple").then(function () { return document.fonts.ready; }).catch(function () { return null; });
       }
-
-      function renderAdoptedPng(name) {
-        var c = document.createElement("canvas");
-        var dpr = 2;
-        var width = 900;
-        var height = 240;
-        c.width = width * dpr;
-        c.height = height * dpr;
-        var c2 = c.getContext("2d");
-        c2.scale(dpr, dpr);
-        c2.fillStyle = "#ffffff";
-        c2.fillRect(0, 0, width, height);
-        c2.fillStyle = "#111111";
-        var size = 72;
-        c2.font = size + "px " + SCRIPT_FONT;
-        var max = width - 48;
-        while (size > 28 && c2.measureText(name).width > max) {
-          size -= 2;
-          c2.font = size + "px " + SCRIPT_FONT;
-        }
-        c2.textBaseline = "middle";
-        c2.fillText(name, 24, height / 2, max);
-        return c.toDataURL("image/png");
+      function loadAssets() {
+        if (assets.ready) return assets.ready;
+        assets.ready = Promise.all([
+          fetch("assets/plan-signatures-blank.pdf").then(function (r) { if (!r.ok) throw new Error("pdf"); return r.arrayBuffer(); }),
+          fetch("assets/HomemadeApple-Regular.ttf").then(function (r) { if (!r.ok) throw new Error("font"); return r.arrayBuffer(); }),
+          new Promise(function (resolve, reject) {
+            var img = new Image();
+            img.onload = function () { resolve(img); };
+            img.onerror = function () { reject(new Error("png")); };
+            img.src = "assets/plan-signatures-blank.png";
+          }),
+          whenFontReady()
+        ]).then(function (vals) {
+          assets.pdf = vals[0];
+          assets.font = vals[1];
+          assets.blankImg = vals[2];
+          return assets;
+        });
+        return assets.ready;
       }
+      loadAssets().catch(function () {
+        setStatus("The form files did not load. Check your connection and refresh the page.", "error");
+      });
 
-      function signaturePng() {
-        if (method() === "adopted") {
-          return renderAdoptedPng(nameInput.value.trim());
+      function signaturePngFor(kind) {
+        if (kind === "lrp") {
+          if (method("lrp-sig-method") === "adopted") {
+            return renderHandwriting(lrpName.value.trim(), { fontSize: 70, salt: "lrp" });
+          }
+          return lrpPad.toPng();
         }
-        return canvas.toDataURL("image/png");
+        if (method("sig-method") === "adopted") {
+          return renderHandwriting(nameInput.value.trim(), { fontSize: 70, salt: "person" });
+        }
+        return personPad.toPng();
+      }
+      function datePng(iso, salt) {
+        return renderHandwriting(formatMDYYYY(iso), { width: 700, height: 180, fontSize: 64, tilt: -2.2, salt: salt || "date" });
       }
 
       function validate() {
         var errors = [];
         var focusEl = null;
-        if (!nameInput.value.trim()) {
-          errors.push("Enter your full name.");
-          focusEl = focusEl || nameInput;
+        if (!nameInput.value.trim()) { errors.push("Enter your full name."); focusEl = focusEl || nameInput; }
+        if (!dateInput.value) { errors.push("Enter the date."); focusEl = focusEl || dateInput; }
+        if (!chkAgree.checked || !chkProviders.checked) {
+          errors.push("Check the first two boxes in Section I to agree with your plan and your choice of providers.");
+          focusEl = focusEl || chkAgree;
         }
-        if (!dateInput.value) {
-          errors.push("Enter the date.");
-          focusEl = focusEl || dateInput;
-        }
-        if (method() === "drawn" && inkLength < 12) {
+        if (!lrpSelf()) { errors.push("Say whether you are your own legally responsible person."); focusEl = focusEl || document.getElementById("lrp-yes"); }
+        if (method("sig-method") === "drawn" && personPad.inkLength < 12) {
           errors.push("Draw your signature, or switch to Type and adopt.");
-          focusEl = focusEl || canvas;
+          focusEl = focusEl || document.getElementById("signature-pad");
         }
-        if (method() === "adopted" && !nameInput.value.trim()) {
+        if (method("sig-method") === "adopted" && !nameInput.value.trim()) {
           errors.push("Type your full name to adopt a signature.");
           focusEl = focusEl || nameInput;
         }
-        if (!consent.checked) {
-          errors.push("Check the box to agree to use your electronic signature.");
-          focusEl = focusEl || consent;
+        if (lrpSelf() === "no") {
+          if (!lrpName.value.trim()) { errors.push("Enter the legally responsible person’s printed name."); focusEl = focusEl || lrpName; }
+          if (!lrpRel.value.trim()) { errors.push("Enter the relationship to the individual."); focusEl = focusEl || lrpRel; }
+          if (!lrpDate.value) { errors.push("Enter the legally responsible person’s date."); focusEl = focusEl || lrpDate; }
+          if (method("lrp-sig-method") === "drawn" && lrpPad.inkLength < 12) {
+            errors.push("Draw the legally responsible person’s signature, or switch to Type and adopt.");
+            focusEl = focusEl || document.getElementById("lrp-signature-pad");
+          }
+          if (method("lrp-sig-method") === "adopted" && !lrpName.value.trim()) {
+            errors.push("Type the legally responsible person’s name to adopt a signature.");
+            focusEl = focusEl || lrpName;
+          }
         }
+        if (!consent.checked) { errors.push("Check the box to agree to use your electronic signature."); focusEl = focusEl || consent; }
         return { ok: errors.length === 0, errors: errors, focusEl: focusEl };
       }
 
       function hex(buffer) {
-        var bytes = new Uint8Array(buffer);
-        var out = "";
-        for (var i = 0; i < bytes.length; i++) {
-          out += bytes[i].toString(16).padStart(2, "0");
-        }
+        var bytes = new Uint8Array(buffer), out = "";
+        for (var i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
         return out;
       }
-
       function sha256Hex(text) {
-        var data = new TextEncoder().encode(text);
-        return crypto.subtle.digest("SHA-256", data).then(hex);
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(hex);
       }
 
-      function basePayload(signaturePngDataUrl, signedAt) {
-        return {
-          documentType: DOCUMENT_TYPE,
-          schemaVersion: 1,
-          title: TITLE,
-          acknowledgment: ACK_TEXT,
-          fullName: nameInput.value.trim(),
-          providerName: providerInput.value.trim(),
-          signatureDate: dateInput.value,
-          signatureMethod: method(),
-          signaturePngDataUrl: signaturePngDataUrl,
-          signedAt: signedAt,
-          userAgent: navigator.userAgent,
-          consentAccepted: true
-        };
-      }
-
-      function buildSignedRecord() {
-        var wait = method() === "adopted" ? whenFontReady() : Promise.resolve();
-        return wait.then(function () {
+      function buildRecord() {
+        return whenFontReady().then(function () {
           var signedAt = new Date().toISOString();
-          var png = signaturePng();
-          var base = basePayload(png, signedAt);
+          var personSig = signaturePngFor("person");
+          var base = {
+            documentType: "PCP_Plan_Signatures_Section_I",
+            schemaVersion: 2,
+            title: TITLE,
+            acknowledgment: ACK_TEXT,
+            fullName: nameInput.value.trim(),
+            providerName: providerInput.value.trim(),
+            signatureDate: dateInput.value,
+            signatureMethod: method("sig-method"),
+            signaturePngDataUrl: personSig,
+            signedAt: signedAt,
+            userAgent: navigator.userAgent,
+            consentAccepted: true,
+            sectionI: {
+              agreeWithPcp: !!chkAgree.checked,
+              choiceOfProviders: !!chkProviders.checked,
+              iddChoice: !!chkIdd.checked,
+              legallyResponsibleSelf: lrpSelf() === "yes",
+              lrpPrintName: lrpSelf() === "no" ? lrpName.value.trim() : "",
+              lrpRelationship: lrpSelf() === "no" ? lrpRel.value.trim() : "",
+              lrpSignatureDate: lrpSelf() === "no" ? lrpDate.value : "",
+              lrpSignatureMethod: lrpSelf() === "no" ? method("lrp-sig-method") : "",
+              lrpSignaturePngDataUrl: lrpSelf() === "no" ? signaturePngFor("lrp") : ""
+            }
+          };
           var canonical = JSON.stringify(base);
           return sha256Hex(canonical).then(function (hash) {
             base.payloadHashSha256 = hash;
             return { record: base, canonical: canonical };
           });
         });
-      }
-
-      function stampFilename(ext) {
-        return "PCP-Signature-" + (dateInput.value || todayLocalISO()) + "." + ext;
-      }
-
-      function downloadBlob(blob, filename) {
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        a.rel = "noopener";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-      }
-
-      function wrapText(context, text, x, y, maxWidth, lineHeight) {
-        var words = text.split(" ");
-        var line = "";
-        var used = 0;
-        for (var n = 0; n < words.length; n++) {
-          var test = line ? line + " " + words[n] : words[n];
-          if (context.measureText(test).width > maxWidth && line) {
-            context.fillText(line, x, y);
-            line = words[n];
-            y += lineHeight;
-            used += 1;
-          } else {
-            line = test;
-          }
-        }
-        if (line) {
-          context.fillText(line, x, y);
-          y += lineHeight;
-        }
-        return y;
-      }
-
-      function formatDisplayDate(iso) {
-        if (!iso) return "";
-        var parts = iso.split("-");
-        if (parts.length !== 3) return iso;
-        var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-        try {
-          return d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-        } catch (e) {
-          return iso;
-        }
-      }
-
-      function buildReceiptPng(record) {
-        var width = 900;
-        var margin = 48;
-        var maxWidth = width - margin * 2;
-        var measure = document.createElement("canvas").getContext("2d");
-        measure.font = "20px sans-serif";
-        var ackLines = Math.max(3, Math.ceil(measure.measureText(record.acknowledgment).width / maxWidth) + 1);
-
-        var img = new Image();
-        return new Promise(function (resolve, reject) {
-          img.onload = function () {
-            var sigH = 160;
-            var height = 220 + ackLines * 28 + 280 + sigH;
-            var c = document.createElement("canvas");
-            c.width = width;
-            c.height = height;
-            var c2 = c.getContext("2d");
-            c2.fillStyle = "#ffffff";
-            c2.fillRect(0, 0, width, height);
-            c2.fillStyle = "#0d5c4d";
-            c2.fillRect(0, 0, width, 10);
-            var y = 56;
-            c2.fillStyle = "#122018";
-            c2.font = "bold 32px sans-serif";
-            c2.fillText(TITLE, margin, y);
-            y += 36;
-            c2.font = "16px sans-serif";
-            c2.fillStyle = "#3d4f47";
-            c2.fillText("Electronic signature acknowledgment", margin, y);
-            y += 28;
-            c2.strokeStyle = "#c5d0cb";
-            c2.beginPath();
-            c2.moveTo(margin, y);
-            c2.lineTo(width - margin, y);
-            c2.stroke();
-            y += 36;
-            c2.fillStyle = "#122018";
-            c2.font = "20px sans-serif";
-            y = wrapText(c2, record.acknowledgment, margin, y, maxWidth, 28);
-            y += 16;
-            c2.font = "18px sans-serif";
-            c2.fillText("Full name: " + record.fullName, margin, y); y += 28;
-            c2.fillText("Provider: " + (record.providerName || "Not provided"), margin, y); y += 28;
-            c2.fillText("Date: " + formatDisplayDate(record.signatureDate), margin, y); y += 28;
-            c2.fillText("Signature method: " + (record.signatureMethod === "adopted" ? "Typed and adopted" : "Drawn"), margin, y); y += 24;
-            var sigW = Math.min(maxWidth, 640);
-            c2.strokeStyle = "#8a9b94";
-            c2.strokeRect(margin, y, sigW, sigH);
-            c2.fillStyle = "#ffffff";
-            c2.fillRect(margin + 1, y + 1, sigW - 2, sigH - 2);
-            var ratio = Math.min((sigW - 16) / img.width, (sigH - 16) / img.height);
-            var dw = img.width * ratio;
-            var dh = img.height * ratio;
-            c2.drawImage(img, margin + (sigW - dw) / 2, y + (sigH - dh) / 2, dw, dh);
-            y += sigH + 32;
-            c2.font = "14px monospace";
-            c2.fillStyle = "#122018";
-            y = wrapText(c2, "Signed at: " + record.signedAt, margin, y, maxWidth, 20);
-            y = wrapText(c2, "SHA-256: " + record.payloadHashSha256, margin, y, maxWidth, 20);
-            y += 8;
-            c2.font = "14px sans-serif";
-            c2.fillStyle = "#3d4f47";
-            wrapText(c2, "This acknowledgment was signed electronically on the person's device. Nothing was sent to a server.", margin, y, maxWidth, 20);
-            resolve(c.toDataURL("image/png"));
-          };
-          img.onerror = function () { reject(new Error("Could not draw the signature image.")); };
-          img.src = record.signaturePngDataUrl;
-        });
-      }
-
-      function fillPrintSheet(record, receiptPng) {
-        var provider = record.providerName ? escapeHtml(record.providerName) : "Not provided";
-        var methodLabel = record.signatureMethod === "adopted" ? "Typed and adopted" : "Drawn";
-        printSheet.innerHTML =
-          "<h1>" + escapeHtml(TITLE) + "</h1>" +
-          "<p>" + escapeHtml(record.acknowledgment) + "</p>" +
-          "<p class='meta'><strong>Full name:</strong> " + escapeHtml(record.fullName) + "</p>" +
-          "<p class='meta'><strong>Provider:</strong> " + provider + "</p>" +
-          "<p class='meta'><strong>Date:</strong> " + escapeHtml(formatDisplayDate(record.signatureDate)) + "</p>" +
-          "<p class='meta'><strong>Signature method:</strong> " + methodLabel + "</p>" +
-          "<p><img class='sig' alt='Signature' src='" + receiptPng.replace(/'/g, "%27") + "'></p>" +
-          "<p class='meta'>Signed at: " + escapeHtml(record.signedAt) + "</p>" +
-          "<p class='meta'>SHA-256: " + escapeHtml(record.payloadHashSha256) + "</p>" +
-          "<p>This acknowledgment was signed electronically on the person's device. Nothing was sent to a server.</p>";
-      }
-
-      function escapeHtml(value) {
-        return String(value)
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      function dataUrlToBlob(dataUrl) {
-        var parts = dataUrl.split(",");
-        var mime = parts[0].match(/:(.*?);/)[1];
-        var binary = atob(parts[1]);
-        var bytes = new Uint8Array(binary.length);
-        for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        return new Blob([bytes], { type: mime });
       }
 
       function requireValid() {
@@ -882,72 +852,262 @@
           return null;
         }
         setStatus("");
-        return buildSignedRecord();
+        return buildRecord();
       }
 
+      function stampFilename(ext) { return "PCP-Plan-Signatures-" + (dateInput.value || todayLocalISO()) + "." + ext; }
+      function downloadBlob(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = filename; a.rel = "noopener";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      }
+      function dataUrlToBytes(dataUrl) {
+        var bin = atob(dataUrl.split(",")[1]);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+      function dataUrlToBlob(dataUrl) {
+        var parts = dataUrl.split(",");
+        var mime = parts[0].match(/:(.*?);/)[1];
+        return new Blob([dataUrlToBytes(dataUrl)], { type: mime });
+      }
+      function loadImage(dataUrl) {
+        return new Promise(function (resolve, reject) {
+          var img = new Image();
+          img.onload = function () { resolve(img); };
+          img.onerror = function () { reject(new Error("image")); };
+          img.src = dataUrl;
+        });
+      }
+
+      function drawCheckPdf(page, box) {
+        var rgb = window.PDFLib.rgb;
+        var cap = window.PDFLib.LineCapStyle.Round;
+        var ink = rgb(INK_RGB[0], INK_RGB[1], INK_RGB[2]);
+        var p1 = { x: box.x + 1.3, y: PAGE_H - (box.top + 3.6) };
+        var p2 = { x: box.x + 2.9, y: PAGE_H - (box.top + 5.6) };
+        var p3 = { x: box.x + 5.7, y: PAGE_H - (box.top + 1.4) };
+        page.drawLine({ start: p1, end: p2, thickness: 0.95, color: ink, lineCap: cap });
+        page.drawLine({ start: p2, end: p3, thickness: 0.95, color: ink, lineCap: cap });
+      }
+      function fitImage(img, maxW, maxH) {
+        var a = img.width / img.height;
+        var h = maxH, w = h * a;
+        if (w > maxW) { w = maxW; h = w / a; }
+        return { w: w, h: h };
+      }
+
+      function overlayPdf(page, fonts, images, record) {
+        var rgb = window.PDFLib.rgb;
+        page.drawText(record.fullName, {
+          x: FIELDS.headerName.x,
+          y: PAGE_H - FIELDS.headerName.baselineTop,
+          size: FIELDS.headerName.size,
+          font: fonts.helvetica,
+          color: rgb(0, 0, 0),
+          maxWidth: FIELDS.headerName.maxW
+        });
+        if (record.sectionI.agreeWithPcp) drawCheckPdf(page, FIELDS.checks.agree);
+        if (record.sectionI.choiceOfProviders) drawCheckPdf(page, FIELDS.checks.providers);
+        if (record.sectionI.iddChoice) drawCheckPdf(page, FIELDS.checks.idd);
+        if (record.sectionI.legallyResponsibleSelf) drawCheckPdf(page, FIELDS.checks.selfYes);
+        else drawCheckPdf(page, FIELDS.checks.selfNo);
+
+        function placeSig(img, field) {
+          var dim = fitImage(img, field.maxW, field.h);
+          var top = field.lineTop - dim.h + field.hang;
+          page.drawImage(img, { x: field.x, y: PAGE_H - (top + dim.h), width: dim.w, height: dim.h });
+        }
+        function placeDate(img, field) {
+          var dim = fitImage(img, field.maxW, 12.5);
+          var top = field.lineTop - dim.h + field.hang;
+          page.drawImage(img, { x: field.x, y: PAGE_H - (top + dim.h), width: dim.w, height: dim.h });
+        }
+        function placePrint(text, field) {
+          if (!text) return;
+          var size = field.size;
+          while (size > 7 && fonts.helvetica.widthOfTextAtSize(text, size) > field.maxW) size -= 0.3;
+          page.drawText(text, {
+            x: field.x, y: PAGE_H - field.baselineTop, size: size,
+            font: fonts.helvetica, color: rgb(0, 0, 0), maxWidth: field.maxW
+          });
+        }
+        placeSig(images.personSig, FIELDS.person.sig);
+        placePrint(record.fullName, FIELDS.person.print);
+        placeDate(images.personDate, FIELDS.person.date);
+        if (!record.sectionI.legallyResponsibleSelf) {
+          placeSig(images.lrpSig, FIELDS.lrp.sig);
+          placePrint(record.sectionI.lrpPrintName, FIELDS.lrp.print);
+          placeDate(images.lrpDate, FIELDS.lrp.date);
+          placePrint(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
+        }
+      }
+
+      function prepareImages(record) {
+        return whenFontReady().then(function () {
+          var personDate = datePng(record.signatureDate, "person-date");
+          var jobs = [loadImage(record.signaturePngDataUrl), loadImage(personDate)];
+          if (!record.sectionI.legallyResponsibleSelf) {
+            jobs.push(loadImage(record.sectionI.lrpSignaturePngDataUrl));
+            jobs.push(loadImage(datePng(record.sectionI.lrpSignatureDate, "lrp-date")));
+          }
+          return Promise.all(jobs).then(function (imgs) {
+            return {
+              personSig: imgs[0],
+              personDate: imgs[1],
+              lrpSig: imgs[2] || null,
+              lrpDate: imgs[3] || null,
+              personDateUrl: personDate
+            };
+          });
+        });
+      }
+
+      function buildPdfBlob(record) {
+        return loadAssets().then(function () {
+          return prepareImages(record).then(function (imgs) {
+            var PDFLib = window.PDFLib;
+            return PDFLib.PDFDocument.load(assets.pdf).then(function (pdf) {
+              return Promise.all([
+                pdf.embedFont(PDFLib.StandardFonts.Helvetica),
+                pdf.embedPng(dataUrlToBytes(record.signaturePngDataUrl)),
+                pdf.embedPng(dataUrlToBytes(imgs.personDateUrl)),
+                record.sectionI.legallyResponsibleSelf ? Promise.resolve(null) : pdf.embedPng(dataUrlToBytes(record.sectionI.lrpSignaturePngDataUrl)),
+                record.sectionI.legallyResponsibleSelf ? Promise.resolve(null) : pdf.embedPng(dataUrlToBytes(datePng(record.sectionI.lrpSignatureDate, "lrp-date")))
+              ]).then(function (emb) {
+                var page = pdf.getPages()[0];
+                overlayPdf(page, { helvetica: emb[0] }, {
+                  personSig: emb[1], personDate: emb[2], lrpSig: emb[3], lrpDate: emb[4]
+                }, record);
+                return pdf.save();
+              });
+            }).then(function (bytes) {
+              return new Blob([bytes], { type: "application/pdf" });
+            });
+          });
+        });
+      }
+
+      function buildPagePng(record) {
+        return loadAssets().then(function () {
+          return prepareImages(record).then(function (imgs) {
+            var scale = 150 / 72;
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.round(PAGE_W * scale);
+            canvas.height = Math.round(PAGE_H * scale);
+            var ctx = canvas.getContext("2d");
+            ctx.drawImage(assets.blankImg, 0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#000";
+            function textAt(str, field) {
+              if (!str) return;
+              var size = field.size * scale;
+              ctx.font = size + "px Helvetica, Arial, sans-serif";
+              ctx.textBaseline = "alphabetic";
+              ctx.fillStyle = "#000";
+              ctx.fillText(str, field.x * scale, field.baselineTop * scale, field.maxW * scale);
+            }
+            function check(box) {
+              ctx.strokeStyle = INK;
+              ctx.lineWidth = 0.95 * scale;
+              ctx.lineCap = "round";
+              ctx.lineJoin = "round";
+              ctx.beginPath();
+              ctx.moveTo((box.x + 1.3) * scale, (box.top + 3.6) * scale);
+              ctx.lineTo((box.x + 2.9) * scale, (box.top + 5.6) * scale);
+              ctx.lineTo((box.x + 5.7) * scale, (box.top + 1.4) * scale);
+              ctx.stroke();
+            }
+            function place(img, field, maxH) {
+              var dim = fitImage(img, field.maxW, maxH || field.h);
+              var top = field.lineTop - dim.h + field.hang;
+              ctx.drawImage(img, field.x * scale, top * scale, dim.w * scale, dim.h * scale);
+            }
+            textAt(record.fullName, FIELDS.headerName);
+            if (record.sectionI.agreeWithPcp) check(FIELDS.checks.agree);
+            if (record.sectionI.choiceOfProviders) check(FIELDS.checks.providers);
+            if (record.sectionI.iddChoice) check(FIELDS.checks.idd);
+            if (record.sectionI.legallyResponsibleSelf) check(FIELDS.checks.selfYes);
+            else check(FIELDS.checks.selfNo);
+            place(imgs.personSig, FIELDS.person.sig);
+            textAt(record.fullName, FIELDS.person.print);
+            place(imgs.personDate, FIELDS.person.date, 12.5);
+            if (!record.sectionI.legallyResponsibleSelf) {
+              place(imgs.lrpSig, FIELDS.lrp.sig);
+              textAt(record.sectionI.lrpPrintName, FIELDS.lrp.print);
+              place(imgs.lrpDate, FIELDS.lrp.date, 12.5);
+              textAt(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
+            }
+            return dataUrlToBlob(canvas.toDataURL("image/png"));
+          });
+        });
+      }
+
+      document.getElementById("btn-pdf").addEventListener("click", function () {
+        var pending = requireValid();
+        if (!pending) return;
+        pending.then(function (built) {
+          return buildPdfBlob(built.record).then(function (blob) {
+            downloadBlob(blob, stampFilename("pdf"));
+            setStatus("Signed PDF downloaded. Send that file back to your care team.", "ok");
+          });
+        }).catch(function () {
+          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
+        });
+      });
+      document.getElementById("btn-image").addEventListener("click", function () {
+        var pending = requireValid();
+        if (!pending) return;
+        pending.then(function (built) {
+          return buildPagePng(built.record).then(function (blob) {
+            downloadBlob(blob, stampFilename("png"));
+            setStatus("Image downloaded. You can also download the signed PDF.", "ok");
+          });
+        }).catch(function () {
+          setStatus("Could not create the image. Try again.", "error");
+        });
+      });
       document.getElementById("btn-json").addEventListener("click", function () {
         var pending = requireValid();
         if (!pending) return;
         pending.then(function (built) {
           var json = JSON.stringify(built.record, null, 2);
           downloadBlob(new Blob([json], { type: "application/json" }), stampFilename("json"));
-          setStatus("Signed copy downloaded. Send that file back to your care team.", "ok");
+          setStatus("Office proof file downloaded.", "ok");
         }).catch(function () {
-          setStatus("Could not create the signed file. Try again.", "error");
+          setStatus("Could not create the proof file. Try again.", "error");
         });
       });
-
-      document.getElementById("btn-image").addEventListener("click", function () {
-        var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          return buildReceiptPng(built.record).then(function (pngUrl) {
-            fillPrintSheet(built.record, built.record.signaturePngDataUrl);
-            downloadBlob(dataUrlToBlob(pngUrl), stampFilename("png"));
-            setStatus("Image downloaded. To make a PDF, use Print / Save as PDF.", "ok");
-          });
-        }).catch(function () {
-          setStatus("Could not create the image. Try again.", "error");
-        });
-      });
-
-      document.getElementById("btn-print").addEventListener("click", function () {
-        var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          fillPrintSheet(built.record, built.record.signaturePngDataUrl);
-          setStatus("Opening the print dialog. Choose Save as PDF if you want a PDF copy.", "ok");
-          setTimeout(function () { window.print(); }, 50);
-        }).catch(function () {
-          setStatus("Could not prepare the printable page. Try again.", "error");
-        });
-      });
-
       document.getElementById("btn-share").addEventListener("click", function () {
         var pending = requireValid();
         if (!pending) return;
         pending.then(function (built) {
-          var json = JSON.stringify(built.record, null, 2);
-          var jsonFile = new File([json], stampFilename("json"), { type: "application/json" });
-          return buildReceiptPng(built.record).then(function (pngUrl) {
-            var pngFile = new File([dataUrlToBlob(pngUrl)], stampFilename("png"), { type: "image/png" });
+          return Promise.all([buildPdfBlob(built.record), buildPagePng(built.record)]).then(function (files) {
+            var pdfFile = new File([files[0]], stampFilename("pdf"), { type: "application/pdf" });
+            var pngFile = new File([files[1]], stampFilename("png"), { type: "image/png" });
             if (!navigator.share) {
-              downloadBlob(new Blob([json], { type: "application/json" }), stampFilename("json"));
-              downloadBlob(dataUrlToBlob(pngUrl), stampFilename("png"));
-              setStatus("Sharing is not available in this browser. The signed files were downloaded so you can text or email them.", "ok");
+              downloadBlob(files[0], stampFilename("pdf"));
+              setStatus("Sharing is not available in this browser. The signed PDF was downloaded so you can text or email it.", "ok");
               return;
             }
-            var shareJson = { title: TITLE, text: "Signed Person-Centered Plan acknowledgment", files: [jsonFile] };
-            var sharePng = { title: TITLE, text: "Signed Person-Centered Plan acknowledgment", files: [pngFile] };
-            var payload = (navigator.canShare && navigator.canShare(shareJson)) ? shareJson
+            var sharePdf = { title: TITLE, text: "Signed Plan Signatures page", files: [pdfFile] };
+            var sharePng = { title: TITLE, text: "Signed Plan Signatures page", files: [pngFile] };
+            var payload = (navigator.canShare && navigator.canShare(sharePdf)) ? sharePdf
               : (navigator.canShare && navigator.canShare(sharePng)) ? sharePng
-              : { title: TITLE, text: "Signed Person-Centered Plan acknowledgment. Please also send the downloaded file." };
+              : null;
+            if (!payload) {
+              downloadBlob(files[0], stampFilename("pdf"));
+              setStatus("This phone could not share the file directly. The signed PDF was downloaded so you can send it yourself.", "ok");
+              return;
+            }
             return navigator.share(payload).then(function () {
-              setStatus("Share sheet opened. Send the signed file back to your care team.", "ok");
+              setStatus("Share sheet opened. Send the signed PDF back to your care team.", "ok");
             }).catch(function (err) {
               if (err && err.name === "AbortError") return;
-              downloadBlob(new Blob([json], { type: "application/json" }), stampFilename("json"));
-              setStatus("Could not open Share. The signed JSON file was downloaded so you can send it yourself.", "ok");
+              downloadBlob(files[0], stampFilename("pdf"));
+              setStatus("Could not open Share. The signed PDF was downloaded so you can send it yourself.", "ok");
             });
           });
         }).catch(function () {
@@ -955,8 +1115,8 @@
         });
       });
 
-      fitCanvas();
       updateMethodPanels();
+      updateLrpVisibility();
     })();
   </script>
 </body>
