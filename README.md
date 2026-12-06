@@ -12,7 +12,7 @@ https://garnertom6-del.github.io/pcp-signature-form/
 
 1. Open the link on a phone or computer.
 2. Enter your full name and the date (it starts as today and can be changed).
-3. Check the Section I boxes that apply. The I/DD box is optional and can be left unchecked if it does not apply.
+3. Check the Section I boxes to agree with your plan and your choice of providers.
 4. Say whether you are your own legally responsible person. If not, add that person’s printed name, relationship, signature, and date.
 5. Draw a signature, or type a name and adopt a handwriting-style signature.
 6. Check the box agreeing to use an electronic signature.

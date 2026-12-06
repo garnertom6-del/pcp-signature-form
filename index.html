@@ -261,10 +261,6 @@
           <input type="checkbox" id="chk-providers" name="choiceOfProviders" required>
           <label for="chk-providers">I understand that I have the choice of service providers and may change service providers at any time, by contacting the person responsible for this PCP.</label>
         </div>
-        <div class="choice">
-          <input type="checkbox" id="chk-idd" name="iddChoice">
-          <label for="chk-idd">For I/DD services only (optional — leave unchecked if this does not apply): I confirm and understand that I have the choice of seeking care in an intermediate care facility for individuals with intellectual/developmental disabilities (I/DD) instead of participating in the Community Alternatives Program for individuals with I/DD.</label>
-        </div>
       </fieldset>
 
       <fieldset class="plain">
@@ -411,7 +407,6 @@
       var consent = document.getElementById("consent");
       var chkAgree = document.getElementById("chk-agree");
       var chkProviders = document.getElementById("chk-providers");
-      var chkIdd = document.getElementById("chk-idd");
       var lrpPanel = document.getElementById("lrp-panel");
       var lrpName = document.getElementById("lrp-name");
       var lrpRel = document.getElementById("lrp-relationship");
@@ -827,7 +822,7 @@
             sectionI: {
               agreeWithPcp: !!chkAgree.checked,
               choiceOfProviders: !!chkProviders.checked,
-              iddChoice: !!chkIdd.checked,
+              iddChoice: false,
               legallyResponsibleSelf: lrpSelf() === "yes",
               lrpPrintName: lrpSelf() === "no" ? lrpName.value.trim() : "",
               lrpRelationship: lrpSelf() === "no" ? lrpRel.value.trim() : "",
@@ -912,7 +907,6 @@
         });
         if (record.sectionI.agreeWithPcp) drawCheckPdf(page, FIELDS.checks.agree);
         if (record.sectionI.choiceOfProviders) drawCheckPdf(page, FIELDS.checks.providers);
-        if (record.sectionI.iddChoice) drawCheckPdf(page, FIELDS.checks.idd);
         if (record.sectionI.legallyResponsibleSelf) drawCheckPdf(page, FIELDS.checks.selfYes);
         else drawCheckPdf(page, FIELDS.checks.selfNo);
 
@@ -1028,7 +1022,6 @@
             textAt(record.fullName, FIELDS.headerName);
             if (record.sectionI.agreeWithPcp) check(FIELDS.checks.agree);
             if (record.sectionI.choiceOfProviders) check(FIELDS.checks.providers);
-            if (record.sectionI.iddChoice) check(FIELDS.checks.idd);
             if (record.sectionI.legallyResponsibleSelf) check(FIELDS.checks.selfYes);
             else check(FIELDS.checks.selfNo);
             place(imgs.personSig, FIELDS.person.sig);
