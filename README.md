@@ -18,7 +18,7 @@ https://garnertom6-del.github.io/pcp-signature-form/
 6. Check the box agreeing to use an electronic signature.
 7. Tap **Download signed copy (PDF)** — this is the main file to send back — or Share. You can also download a picture of the page. An office proof file (JSON) is available at the bottom of the page.
 
-The signed PDF is the official Plan Signatures page with the person’s name, check marks, signature, printed name, and handwritten date filled in on Section I only.
+The signed PDF is the official Plan Signatures page with the person’s name, check marks, signature, printed name, and date (MM/DD/YYYY, in a clear unconnected handwriting style) filled in on Section I only.
 
 ## Privacy
 
@@ -40,4 +40,5 @@ Serve this folder with a simple local web server and open the site in a browser.
 - `pdf-lib.min.js` — local copy of pdf-lib (no CDN)
 - `assets/plan-signatures-blank.pdf` — official blank Plan Signatures page
 - `assets/plan-signatures-blank.png` — the same blank page, used to build the image download
-- `assets/HomemadeApple-Regular.ttf` — open-licensed handwriting font (SIL Open Font License; see `assets/OFL-HomemadeApple.txt`)
+- `assets/HomemadeApple-Regular.ttf` — open-licensed cursive font used for adopted signatures (SIL Open Font License; see `assets/OFL-HomemadeApple.txt`)
+- `assets/PatrickHand-Regular.ttf` — open-licensed print handwriting font used for dates, so digits stay separate (SIL Open Font License; see `assets/OFL-PatrickHand.txt`)

@@ -15,6 +15,13 @@
       font-style: normal;
       font-display: swap;
     }
+    @font-face {
+      font-family: PatrickHand;
+      src: url("assets/PatrickHand-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
     :root {
       --bg: #eef2f1;
       --card: #ffffff;
@@ -391,12 +398,12 @@
         person: {
           sig: { x: 76.5, lineTop: 175.82, maxW: 168, h: 13, hang: 2 },
           print: { x: 298, baselineTop: 174.3, maxW: 170, size: 9 },
-          date: { x: 512, lineTop: 175.82, maxW: 50, hang: 1.8 }
+          date: { x: 518.4, lineTop: 175.82, maxW: 44.64, hang: 1.8 }
         },
         lrp: {
           sig: { x: 76.5, lineTop: 205.7, maxW: 168, h: 13, hang: 2 },
           print: { x: 298, baselineTop: 204.18, maxW: 170, size: 9 },
-          date: { x: 512, lineTop: 205.7, maxW: 50, hang: 1.8 },
+          date: { x: 518.4, lineTop: 205.7, maxW: 44.64, hang: 1.8 },
           relationship: { x: 152, baselineTop: 224.0, maxW: 138, size: 9 }
         }
       };
@@ -432,7 +439,7 @@
         if (!iso) return "";
         var p = iso.split("-");
         if (p.length !== 3) return iso;
-        return String(Number(p[1])) + "/" + String(Number(p[2])) + "/" + p[0];
+        return p[1].padStart(2, "0") + "/" + p[2].padStart(2, "0") + "/" + p[0];
       }
 
       function method(name) {
@@ -716,7 +723,10 @@
 
       function whenFontReady() {
         if (!document.fonts || !document.fonts.load) return Promise.resolve();
-        return document.fonts.load("72px HomemadeApple").then(function () { return document.fonts.ready; }).catch(function () { return null; });
+        return Promise.all([
+          document.fonts.load("72px HomemadeApple"),
+          document.fonts.load("64px PatrickHand")
+        ]).then(function () { return document.fonts.ready; }).catch(function () { return null; });
       }
       function loadAssets() {
         if (assets.ready) return assets.ready;
@@ -755,7 +765,70 @@
         return personPad.toPng();
       }
       function datePng(iso, salt) {
-        return renderHandwriting(formatMDYYYY(iso), { width: 700, height: 180, fontSize: 64, tilt: -2.2, salt: salt || "date" });
+        return renderDate(formatMDYYYY(iso));
+      }
+
+      // Date digits use a print handwriting font with no connecting strokes and
+      // a fixed gap, so a 1 cannot run through a 0 and "01" cannot be read as "11".
+      // The official page already prints the slashes; only the digits are drawn,
+      // in the month, day, and year slots on the Date line.
+      function renderDate(text) {
+        var parts = String(text || "").split("/");
+        if (parts.length !== 3) parts = ["", "", text || ""];
+        var PT = 24;
+        var lineW = 44.64;
+        var lineH = 12.5;
+        var width = Math.round(lineW * PT);
+        var height = Math.round(lineH * PT);
+        var dpr = 2;
+        var canvas = document.createElement("canvas");
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        var ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = INK;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        var slots = [
+          { text: parts[0], x: 0.15, w: 9.85 },
+          { text: parts[1], x: 12.15, w: 10.4 },
+          { text: parts[2], x: 24.7, w: 19.79 }
+        ];
+        var baseline = height - 2.35 * PT;
+        for (var s = 0; s < slots.length; s++) {
+          drawSpacedDigits(ctx, slots[s].text, slots[s].x * PT, slots[s].w * PT, baseline, PT);
+        }
+        return canvas.toDataURL("image/png");
+      }
+      function drawSpacedDigits(ctx, str, slotX, slotW, baseline, PT) {
+        if (!str) return;
+        var size = 9.7 * PT;
+        var minGap = 0.95 * PT;
+        function metrics(fontSize) {
+          ctx.font = fontSize + "px PatrickHand, 'Patrick Hand', sans-serif";
+          var widths = [];
+          var total = 0;
+          for (var i = 0; i < str.length; i++) {
+            var w = ctx.measureText(str[i]).width;
+            widths.push(w);
+            total += w;
+          }
+          var gap = minGap;
+          if (str.length > 1) total += gap * (str.length - 1);
+          return { widths: widths, gap: gap, total: total, fontSize: fontSize };
+        }
+        var m = metrics(size);
+        if (m.total > slotW) {
+          var scale = slotW / m.total;
+          m = metrics(size * scale);
+        }
+        var x = slotX + Math.max(0, (slotW - m.total) / 2);
+        ctx.font = m.fontSize + "px PatrickHand, 'Patrick Hand', sans-serif";
+        for (var i = 0; i < str.length; i++) {
+          ctx.fillText(str[i], x, baseline);
+          x += m.widths[i] + (i < str.length - 1 ? m.gap : 0);
+        }
       }
 
       function validate() {
