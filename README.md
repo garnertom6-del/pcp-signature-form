@@ -18,7 +18,7 @@ https://garnertom6-del.github.io/pcp-signature-form/
 6. Check the box agreeing to use an electronic signature.
 7. Tap **Download signed copy (PDF)** — this is the main file to send back — or Share. You can also download a picture of the page. An office proof file (JSON) is available at the bottom of the page.
 
-The signed PDF is the official Plan Signatures page with the person’s name, check marks, signature, printed name, and date (MM/DD/YYYY, in a clear unconnected, slightly slanted handwriting style that fills the date line) filled in on Section I only.
+The signed PDF is the official Plan Signatures page with the person’s name, check marks, signature, printed name, and date (MM/DD/YYYY, in the same slanted cursive hand as the signature, with digits kept clearly separate) filled in on Section I only.
 
 ## Privacy
 

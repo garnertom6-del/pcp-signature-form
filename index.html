@@ -795,10 +795,11 @@
         return renderDate(formatMDYYYY(iso));
       }
 
-      // Date digits use a print handwriting font with no connecting strokes and
-      // a fixed gap, so a 1 cannot run through a 0 and "01" cannot be read as "11".
-      // The official page already prints the slashes; only the digits are drawn,
-      // in the month, day, and year slots on the Date line.
+      // Dates use the same slanted Homemade Apple cursive as the signature,
+      // at the larger line-filling size. Each digit is a separate glyph.
+      // The 1's lead-in stroke is trimmed, and glyphs are spaced from ink
+      // edge to ink edge, so a 1 cannot run through a 0 and "01" cannot
+      // be read as "11". The official page already prints the slashes.
       function renderDate(text) {
         var parts = String(text || "").split("/");
         if (parts.length !== 3) parts = ["", "", text || ""];
@@ -815,55 +816,135 @@
         var ctx = canvas.getContext("2d");
         ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, width, height);
-        ctx.fillStyle = INK;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        // Leave a little extra room on the right of month/day so a rightward
-        // cursive slant cannot run a 1 into a printed slash or a neighboring 0.
         var slots = [
-          { text: parts[0], x: 0.2, w: 9.0 },
-          { text: parts[1], x: 12.55, w: 9.35 },
-          { text: parts[2], x: 25.3, w: 18.8 }
+          { text: parts[0], x: 0.25, w: 8.9 },
+          { text: parts[1], x: 12.6, w: 9.2 },
+          { text: parts[2], x: 25.4, w: 18.6 }
         ];
         var baseline = height - hang * PT;
-        ctx.save();
-        ctx.translate(0, baseline);
-        // Rightward italic shear, matching the cursive signature lean, without
-        // tilting the baseline off the date line.
-        ctx.transform(1, 0, -Math.tan(9.5 * Math.PI / 180), 1, 0, 0);
         for (var s = 0; s < slots.length; s++) {
-          drawSpacedDigits(ctx, slots[s].text, slots[s].x * PT, slots[s].w * PT, 0, PT);
+          drawCursiveDateSlot(ctx, slots[s].text, slots[s].x * PT, slots[s].w * PT, baseline, PT, dpr);
         }
-        ctx.restore();
         return canvas.toDataURL("image/png");
       }
-      function drawSpacedDigits(ctx, str, slotX, slotW, baseline, PT) {
+      function inkBounds(ctx, w, h, dpr) {
+        var data = ctx.getImageData(0, 0, w, h).data;
+        var minX = w, minY = h, maxX = 0, maxY = 0, found = false;
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            if (data[(y * w + x) * 4 + 3] > 20) {
+              found = true;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (!found) return { left: 0, top: 0, right: 0, bottom: 0, found: false };
+        return { left: minX / dpr, top: minY / dpr, right: (maxX + 1) / dpr, bottom: (maxY + 1) / dpr, found: true };
+      }
+      function trimOneLeadIn(ctx, w, h, dpr) {
+        var img = ctx.getImageData(0, 0, w, h);
+        var px = img.data;
+        var minX = w, minY = h, maxX = 0, maxY = 0, found = false;
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            if (px[(y * w + x) * 4 + 3] > 20) {
+              found = true;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (!found) return;
+        // Cut the upper-left entry stroke so it cannot run through the
+        // preceding 0, without losing the cursive 1's downward slant.
+        var cut = minX + Math.floor((maxX - minX) * 0.22);
+        var midy = minY + Math.floor((maxY - minY) * 0.58);
+        for (var y = minY; y <= midy; y++) {
+          for (var x = minX; x <= cut; x++) px[(y * w + x) * 4 + 3] = 0;
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+      function makeCursiveDigit(ch, fontSize, dpr) {
+        var pad = Math.ceil(fontSize * 0.55);
+        var w = Math.ceil(fontSize * 2.2) + pad * 2;
+        var h = Math.ceil(fontSize * 2.2) + pad * 2;
+        var c = document.createElement("canvas");
+        c.width = w * dpr;
+        c.height = h * dpr;
+        var g = c.getContext("2d");
+        g.scale(dpr, dpr);
+        g.clearRect(0, 0, w, h);
+        g.font = fontSize + "px HomemadeApple, cursive";
+        g.textBaseline = "alphabetic";
+        g.textAlign = "left";
+        g.fillStyle = INK;
+        var originX = pad;
+        var baseline = pad + fontSize * 0.95;
+        g.fillText(ch, originX, baseline);
+        if (ch === "1") trimOneLeadIn(g, c.width, c.height, dpr);
+        var ink = inkBounds(g, c.width, c.height, dpr);
+        return {
+          canvas: c,
+          dpr: dpr,
+          originX: originX,
+          baseline: baseline,
+          ink: ink,
+          advance: g.measureText(ch).width
+        };
+      }
+      function layoutCursiveDigits(str, fontSize, minGap, dpr) {
+        var glyphs = [];
+        var origins = [];
+        var i;
+        for (i = 0; i < str.length; i++) glyphs.push(makeCursiveDigit(str[i], fontSize, dpr));
+        var x = 0;
+        for (i = 0; i < glyphs.length; i++) {
+          var g = glyphs[i];
+          var inkLeft = g.ink.found ? (g.ink.left - g.originX) : 0;
+          var inkRight = g.ink.found ? (g.ink.right - g.originX) : g.advance;
+          if (i === 0) {
+            x = -inkLeft;
+          } else {
+            var prev = glyphs[i - 1];
+            var prevRight = origins[i - 1] + (prev.ink.found ? (prev.ink.right - prev.originX) : prev.advance);
+            var extra = (g.canvas && str[i] === "1") ? minGap * 0.35 : 0;
+            x = prevRight + minGap + extra - inkLeft;
+          }
+          origins.push(x);
+        }
+        var last = glyphs[glyphs.length - 1];
+        var lastRight = origins[origins.length - 1] + (last.ink.found ? (last.ink.right - last.originX) : last.advance);
+        var firstLeft = origins[0] + (glyphs[0].ink.found ? (glyphs[0].ink.left - glyphs[0].originX) : 0);
+        return { glyphs: glyphs, origins: origins, width: lastRight - firstLeft, left: firstLeft, right: lastRight };
+      }
+      function drawCursiveDateSlot(ctx, str, slotX, slotW, baseline, PT, dpr) {
         if (!str) return;
         var size = 11.8 * PT;
-        var minGap = 1.2 * PT;
-        function metrics(fontSize) {
-          ctx.font = fontSize + "px PatrickHand, 'Patrick Hand', sans-serif";
-          var widths = [];
-          var total = 0;
-          for (var i = 0; i < str.length; i++) {
-            var w = ctx.measureText(str[i]).width;
-            widths.push(w);
-            total += w;
-          }
-          var gap = minGap;
-          if (str.length > 1) total += gap * (str.length - 1);
-          return { widths: widths, gap: gap, total: total, fontSize: fontSize };
+        var minGap = 0.16 * size;
+        var layout = layoutCursiveDigits(str, size, minGap, dpr);
+        if (layout.width > slotW) {
+          var scaled = size * (slotW / layout.width);
+          // Keep a real ink gap after shrinking so 01 cannot collapse toward 11.
+          minGap = Math.max(0.14 * scaled, 0.9 * PT * (scaled / size));
+          layout = layoutCursiveDigits(str, scaled, minGap, dpr);
+          size = scaled;
         }
-        var m = metrics(size);
-        if (m.total > slotW) {
-          m = metrics(size * (slotW / m.total));
-        }
-        // Sit toward the left of the slot so the slanted tops stay off the slash.
-        var x = slotX + Math.max(0, (slotW - m.total) * 0.15);
-        ctx.font = m.fontSize + "px PatrickHand, 'Patrick Hand', sans-serif";
-        for (var i = 0; i < str.length; i++) {
-          ctx.fillText(str[i], x, baseline);
-          x += m.widths[i] + (i < str.length - 1 ? m.gap : 0);
+        var x0 = slotX + Math.max(0, (slotW - layout.width) * 0.12) - layout.left;
+        for (var i = 0; i < layout.glyphs.length; i++) {
+          var g = layout.glyphs[i];
+          var origin = x0 + layout.origins[i];
+          ctx.drawImage(
+            g.canvas,
+            origin - g.originX,
+            baseline - g.baseline,
+            g.canvas.width / g.dpr,
+            g.canvas.height / g.dpr
+          );
         }
       }
 
