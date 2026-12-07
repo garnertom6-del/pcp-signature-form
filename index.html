@@ -396,14 +396,14 @@
           selfNo: { x: 225.77, top: 147.98, size: 6.96 }
         },
         person: {
-          sig: { x: 76.5, lineTop: 175.82, maxW: 168, h: 13, hang: 2 },
+          sig: { x: 75.2, lineTop: 175.82, maxW: 172.5, h: 12.8, hang: 1.6 },
           print: { x: 298, baselineTop: 174.3, maxW: 170, size: 9 },
-          date: { x: 518.4, lineTop: 175.82, maxW: 44.64, hang: 1.8 }
+          date: { x: 518.4, lineTop: 175.82, maxW: 44.64, maxH: 16.5, hang: 1.8 }
         },
         lrp: {
-          sig: { x: 76.5, lineTop: 205.7, maxW: 168, h: 13, hang: 2 },
+          sig: { x: 75.2, lineTop: 205.7, maxW: 172.5, h: 12.8, hang: 1.6 },
           print: { x: 298, baselineTop: 204.18, maxW: 170, size: 9 },
-          date: { x: 518.4, lineTop: 205.7, maxW: 44.64, hang: 1.8 },
+          date: { x: 518.4, lineTop: 205.7, maxW: 44.64, maxH: 16.5, hang: 1.8 },
           relationship: { x: 152, baselineTop: 224.0, maxW: 138, size: 9 }
         }
       };
@@ -474,35 +474,60 @@
 
       function renderHandwriting(text, opts) {
         opts = opts || {};
-        var width = opts.width || 1000;
-        var height = opts.height || 240;
         var baseSize = opts.fontSize || 72;
         var dpr = 2;
+        var rand = rngFrom(hashSeed(text + (opts.salt || "")));
+        var measure = document.createElement("canvas").getContext("2d");
+        var widths = [];
+        var natural = 0;
+        for (var i = 0; i < text.length; i++) {
+          var size = baseSize * (0.95 + rand() * 0.08);
+          measure.font = size + "px HomemadeApple, cursive";
+          var w = measure.measureText(text[i]).width;
+          widths.push({ ch: text[i], size: size, w: w });
+          natural += w;
+        }
+        var minGap = baseSize * 0.02;
+        var maxGap = baseSize * 0.4;
+        var gaps = Math.max(0, text.length - 1);
+        var gap = minGap;
+        // Stretch short adopted signatures along the line; shrink long ones to fit.
+        var targetAspect = opts.targetAspect || 0;
+        if (targetAspect > 0 && text.length > 0) {
+          var cropH = baseSize * 0.82;
+          var targetW = targetAspect * cropH;
+          if (gaps > 0) {
+            var needed = (targetW - natural) / gaps;
+            if (needed > maxGap) gap = maxGap;
+            else if (needed > minGap) gap = needed;
+            else gap = minGap;
+          }
+        }
+        var total = natural + gap * gaps + baseSize * 0.35;
+        var width = Math.max(opts.width || 1000, Math.ceil(total + 40));
+        var height = opts.height || 240;
         var canvas = document.createElement("canvas");
         canvas.width = width * dpr;
         canvas.height = height * dpr;
         var ctx = canvas.getContext("2d");
         ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, width, height);
-        var rand = rngFrom(hashSeed(text + (opts.salt || "")));
         var tilt = ((opts.tilt != null ? opts.tilt : -3.2) + (rand() - 0.5) * 1.4) * Math.PI / 180;
-        ctx.translate(12, height * 0.72);
+        ctx.translate(16, height * 0.72);
         ctx.rotate(tilt);
         ctx.fillStyle = INK;
+        ctx.textBaseline = "alphabetic";
         var x = 0;
-        for (var i = 0; i < text.length; i++) {
-          var ch = text[i];
-          var size = baseSize * (0.95 + rand() * 0.08);
-          ctx.font = size + "px HomemadeApple, cursive";
-          ctx.textBaseline = "alphabetic";
+        for (var i = 0; i < widths.length; i++) {
+          var item = widths[i];
           var yj = (rand() - 0.5) * baseSize * 0.05;
           ctx.save();
           ctx.translate(x, yj);
           ctx.rotate((rand() - 0.5) * 0.03);
-          ctx.fillText(ch, 0, 0);
+          ctx.font = item.size + "px HomemadeApple, cursive";
+          ctx.fillText(item.ch, 0, 0);
           ctx.restore();
-          var w = ctx.measureText(ch).width;
-          x += w + (rand() - 0.4) * baseSize * 0.025;
+          x += item.w + (i < widths.length - 1 ? gap : 0);
         }
         return tightPng(canvas, dpr);
       }
@@ -753,14 +778,16 @@
       });
 
       function signaturePngFor(kind) {
+        var field = kind === "lrp" ? FIELDS.lrp.sig : FIELDS.person.sig;
+        var aspect = field.maxW / field.h;
         if (kind === "lrp") {
           if (method("lrp-sig-method") === "adopted") {
-            return renderHandwriting(lrpName.value.trim(), { fontSize: 70, salt: "lrp" });
+            return renderHandwriting(lrpName.value.trim(), { fontSize: 70, salt: "lrp", targetAspect: aspect });
           }
           return lrpPad.toPng();
         }
         if (method("sig-method") === "adopted") {
-          return renderHandwriting(nameInput.value.trim(), { fontSize: 70, salt: "person" });
+          return renderHandwriting(nameInput.value.trim(), { fontSize: 70, salt: "person", targetAspect: aspect });
         }
         return personPad.toPng();
       }
@@ -777,7 +804,8 @@
         if (parts.length !== 3) parts = ["", "", text || ""];
         var PT = 24;
         var lineW = 44.64;
-        var lineH = 12.5;
+        var lineH = 16.5;
+        var hang = 1.8;
         var width = Math.round(lineW * PT);
         var height = Math.round(lineH * PT);
         var dpr = 2;
@@ -790,21 +818,29 @@
         ctx.fillStyle = INK;
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";
+        // Leave a little extra room on the right of month/day so a rightward
+        // cursive slant cannot run a 1 into a printed slash or a neighboring 0.
         var slots = [
-          { text: parts[0], x: 0.15, w: 9.85 },
-          { text: parts[1], x: 12.15, w: 10.4 },
-          { text: parts[2], x: 24.7, w: 19.79 }
+          { text: parts[0], x: 0.2, w: 9.0 },
+          { text: parts[1], x: 12.55, w: 9.35 },
+          { text: parts[2], x: 25.3, w: 18.8 }
         ];
-        var baseline = height - 2.35 * PT;
+        var baseline = height - hang * PT;
+        ctx.save();
+        ctx.translate(0, baseline);
+        // Rightward italic shear, matching the cursive signature lean, without
+        // tilting the baseline off the date line.
+        ctx.transform(1, 0, -Math.tan(9.5 * Math.PI / 180), 1, 0, 0);
         for (var s = 0; s < slots.length; s++) {
-          drawSpacedDigits(ctx, slots[s].text, slots[s].x * PT, slots[s].w * PT, baseline, PT);
+          drawSpacedDigits(ctx, slots[s].text, slots[s].x * PT, slots[s].w * PT, 0, PT);
         }
+        ctx.restore();
         return canvas.toDataURL("image/png");
       }
       function drawSpacedDigits(ctx, str, slotX, slotW, baseline, PT) {
         if (!str) return;
-        var size = 9.7 * PT;
-        var minGap = 0.95 * PT;
+        var size = 11.8 * PT;
+        var minGap = 1.2 * PT;
         function metrics(fontSize) {
           ctx.font = fontSize + "px PatrickHand, 'Patrick Hand', sans-serif";
           var widths = [];
@@ -820,10 +856,10 @@
         }
         var m = metrics(size);
         if (m.total > slotW) {
-          var scale = slotW / m.total;
-          m = metrics(size * scale);
+          m = metrics(size * (slotW / m.total));
         }
-        var x = slotX + Math.max(0, (slotW - m.total) / 2);
+        // Sit toward the left of the slot so the slanted tops stay off the slash.
+        var x = slotX + Math.max(0, (slotW - m.total) * 0.15);
         ctx.font = m.fontSize + "px PatrickHand, 'Patrick Hand', sans-serif";
         for (var i = 0; i < str.length; i++) {
           ctx.fillText(str[i], x, baseline);
@@ -961,9 +997,10 @@
         page.drawLine({ start: p1, end: p2, thickness: 0.95, color: ink, lineCap: cap });
         page.drawLine({ start: p2, end: p3, thickness: 0.95, color: ink, lineCap: cap });
       }
-      function fitImage(img, maxW, maxH) {
+      function fitImage(img, maxW, maxH, maxStretch) {
         var a = img.width / img.height;
         var h = maxH, w = h * a;
+        if (maxStretch && w < maxW) w = Math.min(maxW, w * maxStretch);
         if (w > maxW) { w = maxW; h = w / a; }
         return { w: w, h: h };
       }
@@ -984,12 +1021,12 @@
         else drawCheckPdf(page, FIELDS.checks.selfNo);
 
         function placeSig(img, field) {
-          var dim = fitImage(img, field.maxW, field.h);
+          var dim = fitImage(img, field.maxW, field.h, 1.7);
           var top = field.lineTop - dim.h + field.hang;
           page.drawImage(img, { x: field.x, y: PAGE_H - (top + dim.h), width: dim.w, height: dim.h });
         }
         function placeDate(img, field) {
-          var dim = fitImage(img, field.maxW, 12.5);
+          var dim = fitImage(img, field.maxW, field.maxH || 16.5);
           var top = field.lineTop - dim.h + field.hang;
           page.drawImage(img, { x: field.x, y: PAGE_H - (top + dim.h), width: dim.w, height: dim.h });
         }
@@ -1087,8 +1124,8 @@
               ctx.lineTo((box.x + 5.7) * scale, (box.top + 1.4) * scale);
               ctx.stroke();
             }
-            function place(img, field, maxH) {
-              var dim = fitImage(img, field.maxW, maxH || field.h);
+            function place(img, field, maxH, maxStretch) {
+              var dim = fitImage(img, field.maxW, maxH || field.maxH || field.h, maxStretch);
               var top = field.lineTop - dim.h + field.hang;
               ctx.drawImage(img, field.x * scale, top * scale, dim.w * scale, dim.h * scale);
             }
@@ -1097,13 +1134,13 @@
             if (record.sectionI.choiceOfProviders) check(FIELDS.checks.providers);
             if (record.sectionI.legallyResponsibleSelf) check(FIELDS.checks.selfYes);
             else check(FIELDS.checks.selfNo);
-            place(imgs.personSig, FIELDS.person.sig);
+            place(imgs.personSig, FIELDS.person.sig, null, 1.7);
             textAt(record.fullName, FIELDS.person.print);
-            place(imgs.personDate, FIELDS.person.date, 12.5);
+            place(imgs.personDate, FIELDS.person.date);
             if (!record.sectionI.legallyResponsibleSelf) {
-              place(imgs.lrpSig, FIELDS.lrp.sig);
+              place(imgs.lrpSig, FIELDS.lrp.sig, null, 1.7);
               textAt(record.sectionI.lrpPrintName, FIELDS.lrp.print);
-              place(imgs.lrpDate, FIELDS.lrp.date, 12.5);
+              place(imgs.lrpDate, FIELDS.lrp.date);
               textAt(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
             }
             return dataUrlToBlob(canvas.toDataURL("image/png"));
