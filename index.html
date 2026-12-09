@@ -397,12 +397,15 @@
         },
         person: {
           sig: { x: 75.2, lineTop: 175.82, maxW: 172.5, h: 12.8, hang: 1.6 },
-          print: { x: 298, baselineTop: 174.3, maxW: 170, size: 9 },
+          // Same signature as sig, scaled uniformly onto this underline.
+          // The parenthetical above and the (Print Name) caption below leave
+          // less room than the Signature line, so the copy is slightly shorter.
+          print: { x: 295.0, lineTop: 175.82, maxW: 172.5, h: 10.2, hang: 1.6 },
           date: { x: 518.4, lineTop: 175.82, maxW: 44.64, maxH: 16.5, hang: 1.8 }
         },
         lrp: {
           sig: { x: 75.2, lineTop: 205.7, maxW: 172.5, h: 12.8, hang: 1.6 },
-          print: { x: 298, baselineTop: 204.18, maxW: 170, size: 9 },
+          print: { x: 295.0, lineTop: 205.7, maxW: 172.5, h: 10.2, hang: 1.6 },
           date: { x: 518.4, lineTop: 205.7, maxW: 44.64, maxH: 16.5, hang: 1.8 },
           relationship: { x: 152, baselineTop: 224.0, maxW: 138, size: 9 }
         }
@@ -1085,6 +1088,10 @@
         if (w > maxW) { w = maxW; h = w / a; }
         return { w: w, h: h };
       }
+      function fitUniform(dim, maxW, maxH) {
+        var s = Math.min(maxW / dim.w, maxH / dim.h, 1);
+        return { w: dim.w * s, h: dim.h * s };
+      }
 
       function overlayPdf(page, fonts, images, record) {
         var rgb = window.PDFLib.rgb;
@@ -1101,8 +1108,9 @@
         if (record.sectionI.legallyResponsibleSelf) drawCheckPdf(page, FIELDS.checks.selfYes);
         else drawCheckPdf(page, FIELDS.checks.selfNo);
 
-        function placeSig(img, field) {
-          var dim = fitImage(img, field.maxW, field.h, 1.7);
+        function placeSig(img, field, dim) {
+          dim = dim || fitImage(img, field.maxW, field.h, 1.7);
+          if (dim.w > field.maxW + 0.01 || dim.h > field.h + 0.01) dim = fitUniform(dim, field.maxW, field.h);
           var top = field.lineTop - dim.h + field.hang;
           page.drawImage(img, { x: field.x, y: PAGE_H - (top + dim.h), width: dim.w, height: dim.h });
         }
@@ -1120,12 +1128,14 @@
             font: fonts.helvetica, color: rgb(0, 0, 0), maxWidth: field.maxW
           });
         }
-        placeSig(images.personSig, FIELDS.person.sig);
-        placePrint(record.fullName, FIELDS.person.print);
+        var personBox = fitImage(images.personSig, FIELDS.person.sig.maxW, FIELDS.person.sig.h, 1.7);
+        placeSig(images.personSig, FIELDS.person.sig, personBox);
+        placeSig(images.personSig, FIELDS.person.print, personBox);
         placeDate(images.personDate, FIELDS.person.date);
         if (!record.sectionI.legallyResponsibleSelf) {
-          placeSig(images.lrpSig, FIELDS.lrp.sig);
-          placePrint(record.sectionI.lrpPrintName, FIELDS.lrp.print);
+          var lrpBox = fitImage(images.lrpSig, FIELDS.lrp.sig.maxW, FIELDS.lrp.sig.h, 1.7);
+          placeSig(images.lrpSig, FIELDS.lrp.sig, lrpBox);
+          placeSig(images.lrpSig, FIELDS.lrp.print, lrpBox);
           placeDate(images.lrpDate, FIELDS.lrp.date);
           placePrint(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
         }
@@ -1205,8 +1215,10 @@
               ctx.lineTo((box.x + 5.7) * scale, (box.top + 1.4) * scale);
               ctx.stroke();
             }
-            function place(img, field, maxH, maxStretch) {
-              var dim = fitImage(img, field.maxW, maxH || field.maxH || field.h, maxStretch);
+            function place(img, field, maxH, maxStretch, dim) {
+              var limitH = maxH || field.maxH || field.h;
+              dim = dim || fitImage(img, field.maxW, limitH, maxStretch);
+              if (dim.w > field.maxW + 0.01 || dim.h > limitH + 0.01) dim = fitUniform(dim, field.maxW, limitH);
               var top = field.lineTop - dim.h + field.hang;
               ctx.drawImage(img, field.x * scale, top * scale, dim.w * scale, dim.h * scale);
             }
@@ -1215,12 +1227,14 @@
             if (record.sectionI.choiceOfProviders) check(FIELDS.checks.providers);
             if (record.sectionI.legallyResponsibleSelf) check(FIELDS.checks.selfYes);
             else check(FIELDS.checks.selfNo);
-            place(imgs.personSig, FIELDS.person.sig, null, 1.7);
-            textAt(record.fullName, FIELDS.person.print);
+            var personBox = fitImage(imgs.personSig, FIELDS.person.sig.maxW, FIELDS.person.sig.h, 1.7);
+            place(imgs.personSig, FIELDS.person.sig, null, 1.7, personBox);
+            place(imgs.personSig, FIELDS.person.print, null, 1.7, personBox);
             place(imgs.personDate, FIELDS.person.date);
             if (!record.sectionI.legallyResponsibleSelf) {
-              place(imgs.lrpSig, FIELDS.lrp.sig, null, 1.7);
-              textAt(record.sectionI.lrpPrintName, FIELDS.lrp.print);
+              var lrpBox = fitImage(imgs.lrpSig, FIELDS.lrp.sig.maxW, FIELDS.lrp.sig.h, 1.7);
+              place(imgs.lrpSig, FIELDS.lrp.sig, null, 1.7, lrpBox);
+              place(imgs.lrpSig, FIELDS.lrp.print, null, 1.7, lrpBox);
               place(imgs.lrpDate, FIELDS.lrp.date);
               textAt(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
             }
