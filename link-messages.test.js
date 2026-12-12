@@ -9,9 +9,10 @@ var PHONE = "+15555550199";
 var EMAIL = "office@example.com";
 
 function assertBodyHasLink(decoded, link) {
-  assert.ok(decoded.indexOf(link) !== -1, "decoded body is missing the full link:\n" + decoded);
-  assert.ok(decoded.endsWith(link), "link should be the last line");
-  assert.ok(decoded.indexOf("\n" + link) !== -1, "link should be on its own line");
+  assert.strictEqual(decoded.indexOf("\n"), -1, "SMS and Quo text must be one line: " + decoded);
+  assert.strictEqual(decoded.indexOf("\r"), -1, "SMS and Quo text must not contain a carriage return");
+  assert.ok(decoded.indexOf(": " + link) !== -1, "decoded body is missing the full link: " + decoded);
+  assert.ok(decoded.endsWith(link), "link should end the message");
 }
 
 test("rawcdn preview link is absolute and keeps for=client and reply", function () {
@@ -39,6 +40,8 @@ test("a reply that is not a phone number is left off the link", function () {
 test("sms, mailto, and clipboard bodies contain the full link on Android and iOS", function () {
   var link = messages.clientLink(RAW, REPLY);
   var body = messages.inviteBody(link);
+  assert.ok(body.indexOf("send the file back: " + link) !== -1, body);
+  assert.strictEqual(body.indexOf("back.:"), -1);
   assertBodyHasLink(body, link);
 
   ["android", "ios"].forEach(function (platform) {

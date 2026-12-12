@@ -34,7 +34,8 @@
   }
 
   function withLink(text, link) {
-    return String(text || "").replace(/\s+$/, "") + "\n" + link;
+    var lead = String(text || "").replace(/[\r\n]+/g, " ").replace(/[\s:.]+$/, "");
+    return lead + ": " + link;
   }
 
   function inviteBody(link) {
