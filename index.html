@@ -83,7 +83,7 @@
     }
     fieldset.plain { border: 0; padding: 0; margin: 0 0 16px; }
     .optional { font-weight: 500; color: var(--muted); }
-    input[type="text"], input[type="date"], input[type="time"], input[type="email"], input[type="tel"] {
+    input[type="text"], input[type="date"], input[type="time"], input[type="email"], input[type="tel"], textarea {
       width: 100%;
       min-height: 48px;
       padding: 10px 12px;
@@ -231,7 +231,7 @@
     .status.error { color: var(--warn); background: var(--warn-bg); border-radius: 8px; padding: 10px 12px; }
     .status.ok { color: var(--teal-dark); background: var(--teal-soft); border-radius: 8px; padding: 10px 12px; }
     .actions { display: flex; flex-direction: column; gap: 10px; }
-    button.btn {
+    button.btn, a.btn {
       width: 100%;
       min-height: var(--btn-h);
       padding: 12px 16px;
@@ -241,15 +241,20 @@
       font-weight: 700;
       font-size: 1.05rem;
       cursor: pointer;
+      box-sizing: border-box;
     }
-    button.btn:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
-    button.btn-primary { background: var(--teal); color: #fff; }
-    button.btn-primary:hover { background: var(--teal-dark); }
-    button.btn-secondary { background: #fff; color: var(--teal-dark); border: 2px solid var(--teal); }
-    button.btn-ghost { background: transparent; color: var(--teal-dark); border: 2px solid #9bb3ac; }
+    button.btn:focus, a.btn:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+    button.btn-primary, a.btn-primary { background: var(--teal); color: #fff; }
+    button.btn-primary:hover, a.btn-primary:hover { background: var(--teal-dark); }
+    button.btn-secondary, a.btn-secondary { background: #fff; color: var(--teal-dark); border: 2px solid var(--teal); }
+    button.btn-ghost, a.btn-ghost { background: transparent; color: var(--teal-dark); border: 2px solid #9bb3ac; }
     footer { margin-top: 18px; color: var(--muted); font-size: 0.9rem; }
     footer p { margin: 0 0 10px; }
     .hint { color: var(--muted); margin: 0 0 8px; }
+    textarea { min-height: 8rem; font-family: inherit; }
+    ol.hint { margin: 12px 0 0; padding-left: 1.2rem; }
+    ol.hint li { margin: 0 0 4px; }
+    a.btn { text-decoration: none; display: flex; align-items: center; justify-content: center; }
     .choice-stack { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
     .choice-stack .btn { min-height: 64px; font-size: 1.12rem; line-height: 1.25; }
     .file-btn { display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -270,22 +275,52 @@
         <button type="button" class="btn btn-ghost" id="go-send">Send link to client</button>
       </div>
       <div id="send-link-panel" hidden>
-        <p class="hint" style="margin-top:16px;">Type the phone number or email here. It is not saved, and it is not put in the link. The link only opens this page for the client.</p>
+        <p class="hint" style="margin-top:16px;">Type where to reach the client. That phone number and email are not saved, and they are not put in the link.</p>
         <div class="field">
-          <label class="field-label" for="send-phone">Phone number</label>
-          <input type="tel" id="send-phone" inputmode="tel" autocomplete="off" placeholder="For a text">
+          <label class="field-label" for="send-phone">Client phone number</label>
+          <input type="tel" id="send-phone" inputmode="tel" autocomplete="off" placeholder="For a text from your phone">
         </div>
         <div class="field">
-          <label class="field-label" for="send-email">Email</label>
+          <label class="field-label" for="send-email">Client email</label>
           <input type="email" id="send-email" autocomplete="off" placeholder="For an email">
+        </div>
+        <div class="field">
+          <label class="field-label" for="quo-number">Agency Quo number <span class="optional">(optional)</span></label>
+          <input type="tel" id="quo-number" inputmode="tel" autocomplete="off" placeholder="Business line, such as +15555550100">
+          <p class="hint">This is the provider’s business number, not a client number. If you type it, the link includes it so the client’s text reply is addressed to that line. It is not saved on this page.</p>
         </div>
         <div class="choice-stack">
           <button type="button" class="btn btn-primary" id="send-text">Text</button>
           <button type="button" class="btn btn-secondary" id="send-mail">Email</button>
           <button type="button" class="btn btn-ghost" id="send-both">Both</button>
         </div>
+        <div id="send-from" hidden>
+          <fieldset class="plain">
+            <legend class="field-label">Send from</legend>
+            <div class="yesno">
+              <label><input type="radio" name="send-from" id="send-from-quo" value="quo" checked> Agency Quo line (recommended)</label>
+              <label><input type="radio" name="send-from" id="send-from-phone" value="phone"> My phone</label>
+            </div>
+          </fieldset>
+          <button type="button" class="btn btn-primary" id="send-go">Continue</button>
+        </div>
+        <div id="quo-text-panel" hidden>
+          <p class="field-label">Message</p>
+          <textarea id="quo-message" readonly rows="6"></textarea>
+          <div class="choice-stack">
+            <button type="button" class="btn btn-primary" id="copy-message">Copy message</button>
+            <a class="btn btn-secondary file-btn" id="open-quo" href="https://my.quo.com/inbox/" target="_blank" rel="noopener noreferrer">Open Quo</a>
+          </div>
+          <ol class="hint">
+            <li>Copy the message.</li>
+            <li>Open Quo.</li>
+            <li>Pick the provider’s line.</li>
+            <li>Paste the message and send.</li>
+          </ol>
+        </div>
+        <p class="hint" id="work-email-note" hidden>Send the email from the provider’s work email.</p>
         <div id="send-next" hidden>
-          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email.</p>
+          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email from the provider’s work email.</p>
           <button type="button" class="btn btn-primary" id="send-mail-next">Open email</button>
         </div>
       </div>
@@ -1809,10 +1844,30 @@
           setStatus("Could not create the proof file. Try again.", "error");
         });
       });
+      var sendFromChoice = "quo";
+      var QUO_INBOX = "https://my.quo.com/inbox/";
+      function phoneParam(value) {
+        var n = digitsOnly(value);
+        var digits = n.replace(/\D/g, "");
+        if (digits.length < 10 || digits.length > 15) return "";
+        return n.charAt(0) === "+" ? "+" + digits : "+" + digits;
+      }
+      function replyFromPage() {
+        var field = document.getElementById("quo-number");
+        return field ? phoneParam(field.value) : "";
+      }
+      function replyFromUrl() {
+        var raw = "";
+        try { raw = new URL(window.location.href).searchParams.get("reply") || ""; } catch (e) { raw = ""; }
+        return phoneParam(raw);
+      }
       function clientPageLink() {
         var url = new URL(window.location.href);
         url.hash = "";
-        url.search = "?for=client";
+        url.search = "";
+        url.searchParams.set("for", "client");
+        var reply = replyFromPage();
+        if (reply) url.searchParams.set("reply", reply);
         return url.toString();
       }
       function digitsOnly(value) {
@@ -1896,6 +1951,9 @@
         document.getElementById("btn-image").hidden = true;
         if (next === "client") {
           blurb.textContent = "Sign Section I. Your name fills the Print Name line. The date is already filled in. When you are done, send the PDF back.";
+          var replyTo = replyFromUrl();
+          var backPhone = document.getElementById("back-phone");
+          if (replyTo && backPhone && !backPhone.value) backPhone.value = replyTo;
           qpInclude.checked = false;
           updateQpVisibility();
           form.hidden = false;
@@ -1996,22 +2054,73 @@
 
       document.getElementById("go-client").addEventListener("click", function () { setMode("client"); });
       document.getElementById("go-qp").addEventListener("click", function () { setMode("qp"); });
+      var pendingSendKind = "";
+      function showSendFrom(kind) {
+        pendingSendKind = kind;
+        document.getElementById("send-from").hidden = false;
+        document.getElementById("quo-text-panel").hidden = true;
+        document.getElementById("work-email-note").hidden = true;
+        document.getElementById("send-next").hidden = true;
+        document.getElementById(sendFromChoice === "phone" ? "send-from-phone" : "send-from-quo").checked = true;
+      }
+      function copyMessage() {
+        var text = document.getElementById("quo-message").value;
+        var done = function () { setStatus("Message copied. Open Quo, pick the provider’s line, paste, and send.", "ok"); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () {
+            document.getElementById("quo-message").focus();
+            document.getElementById("quo-message").select();
+            setStatus("Select the message and copy it, then open Quo.", "ok");
+          });
+          return;
+        }
+        document.getElementById("quo-message").focus();
+        document.getElementById("quo-message").select();
+        done();
+      }
+      function runSend(kind) {
+        var fromQuo = sendFromChoice !== "phone";
+        var body = linkBody();
+        document.getElementById("quo-text-panel").hidden = true;
+        document.getElementById("work-email-note").hidden = true;
+        document.getElementById("send-next").hidden = true;
+        if (fromQuo && (kind === "text" || kind === "both")) {
+          document.getElementById("quo-message").value = body;
+          document.getElementById("quo-text-panel").hidden = false;
+          document.getElementById("open-quo").href = QUO_INBOX;
+        }
+        if (!fromQuo && (kind === "text" || kind === "both")) openSms(document.getElementById("send-phone").value, body);
+        if (kind === "email") {
+          if (fromQuo) document.getElementById("work-email-note").hidden = false;
+          openMail(document.getElementById("send-email").value, LINK_SUBJECT, body);
+        }
+        if (kind === "both") {
+          document.querySelector("#send-next .hint").textContent = fromQuo
+            ? "The text is ready. Next, open the email from the provider’s work email."
+            : "The text is ready. Next, open the email.";
+          document.getElementById("send-next").hidden = false;
+        }
+      }
       document.getElementById("go-send").addEventListener("click", function () {
         document.getElementById("send-link-panel").hidden = false;
+        document.getElementById("send-from").hidden = true;
+        document.getElementById("quo-text-panel").hidden = true;
+        document.getElementById("work-email-note").hidden = true;
         document.getElementById("send-next").hidden = true;
       });
       document.getElementById("back-start").addEventListener("click", function () { setMode("start"); });
-      document.getElementById("send-text").addEventListener("click", function () {
-        openSms(document.getElementById("send-phone").value, linkBody());
+      document.getElementById("send-text").addEventListener("click", function () { showSendFrom("text"); });
+      document.getElementById("send-mail").addEventListener("click", function () { showSendFrom("email"); });
+      document.getElementById("send-both").addEventListener("click", function () { showSendFrom("both"); });
+      document.querySelectorAll('input[name="send-from"]').forEach(function (input) {
+        input.addEventListener("change", function () {
+          if (input.checked) sendFromChoice = input.value === "phone" ? "phone" : "quo";
+        });
       });
-      document.getElementById("send-mail").addEventListener("click", function () {
-        openMail(document.getElementById("send-email").value, LINK_SUBJECT, linkBody());
-      });
-      document.getElementById("send-both").addEventListener("click", function () {
-        document.getElementById("send-next").hidden = false;
-        openSms(document.getElementById("send-phone").value, linkBody());
-      });
+      document.getElementById("send-go").addEventListener("click", function () { runSend(pendingSendKind || "text"); });
+      document.getElementById("copy-message").addEventListener("click", copyMessage);
       document.getElementById("send-mail-next").addEventListener("click", function () {
+        document.getElementById("work-email-note").hidden = sendFromChoice === "phone";
         openMail(document.getElementById("send-email").value, LINK_SUBJECT, linkBody());
       });
       document.getElementById("client-download").addEventListener("click", function () {

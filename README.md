@@ -11,7 +11,7 @@ https://garnertom6-del.github.io/pcp-signature-form/
 ## How to use it
 
 1. Open the link on a phone or computer. Choose Client signs (Section I), QP finishes (Section II), or Send link to client.
-2. Send link opens the phone’s text or email app. The link only opens the client page. It does not include a name, phone number, or other client information, and the number or email you type is not saved.
+2. Send link asks Text, Email, or Both, then Send from. Agency Quo line is the default: copy the message, open Quo at the inbox, pick the provider’s line, and paste. My phone still opens the device text or email app. The client’s number and email are not saved and are not put in the link. An optional agency Quo number can be added as `?reply=` so the client’s text reply is addressed to that business line. Email from Quo is still the device mail app, sent from the provider’s work email.
 3. The client signs Section I only: name (Print Name), finger signature or a handwriting style, and today’s date in that style. Send back uses the phone share sheet when it can, and otherwise downloads the PDF and opens a text or email for them to attach that file.
 4. The QP opens that PDF in the browser, adds the optional header lines, and signs Section II. The client’s Section I is left as signed. A file that is not this page’s Plan Signatures PDF is turned away.
 5. Header lines the QP leaves empty stay blank. The client’s style covers the person receiving services and, when needed, the legally responsible person. The QP picks a separate style. Adopted signatures end on the last letter. Time next to a date stays off unless that signer turns it on.
