@@ -1,8 +1,8 @@
 # Person-Centered Plan (PCP) Signature Form
 
-A phone-friendly web form a person can open on their phone to sign Section I of the official NC DMH/DD/SUS **Plan Signatures** page (1/1/2022 Version).
+A phone-friendly web form for signing the official NC DMH/DD/SUS **Plan Signatures** page (1/1/2022 Version).
 
-**This repository contains no client or patient information.** The form is blank. Date of birth, Medicaid ID, and record number are left empty for the care team to fill in. Sections II through IV are left blank for staff. Nothing is sent to a server.
+**This repository contains no client or patient information.** The bundled page is a blank form. Anything left empty on the form stays blank on the PDF. Nothing is sent to a server, and the page does not save what you type.
 
 ## Live form
 
@@ -11,28 +11,31 @@ https://garnertom6-del.github.io/pcp-signature-form/
 ## How to use it
 
 1. Open the link on a phone or computer.
-2. Enter your full name and the date (it starts as today and can be changed).
-3. Check the Section I boxes to agree with your plan and your choice of providers.
-4. Say whether you are your own legally responsible person. If not, add that person’s printed name, relationship, signature, and date.
-5. Draw a signature, or type a name and adopt a handwriting-style signature.
-6. Check the box agreeing to use an electronic signature.
-7. Tap **Download signed copy (PDF)** — this is the main file to send back — or Share. You can also download a picture of the page. An office proof file (JSON) is available at the bottom of the page.
+2. Optionally enter the name, date of birth, Medicaid ID, and record number that should appear on the top line. Leave any of them empty and that spot stays blank.
+3. Pick a signature style. Adopted signatures and every date use that style.
+4. Enter the date (it starts as today and can be changed).
+5. Check the Section I boxes to agree with the plan and the choice of providers.
+6. Say whether you are your own legally responsible person. If not, add that person’s name, relationship, signature, and date.
+7. Draw a signature, or type a name and adopt one in the style you picked. On Section I, that same signature is placed on both the Signature line and the (Print Name) line.
+8. Optionally add Section II: the person responsible for the PCP can draw or adopt a signature, add a date, and type the case management agency.
+9. Check the box agreeing to use an electronic signature.
+10. Tap **Download signed copy (PDF)** — this is the main file to send back — or Share. You can also download a picture of the page. An office proof file (JSON) is available at the bottom of the page.
 
-The signed PDF is the official Plan Signatures page with the person’s name at the top in plain text, check marks, and — on each Section I signature row — the same signature on both the Signature line and the (Print Name) line, plus the date (MM/DD/YYYY, in the same slanted cursive hand as the signature, with digits kept clearly separate). Only Section I is filled in.
+The signed PDF is the official Plan Signatures page. Section I keeps the person’s signature on the Signature line and the (Print Name) line, with a slanted cursive date in the chosen style. Section II, when included, puts that signature on the line labeled “(Person responsible for the PCP),” the agency name on its line, and a matching cursive date. Sections III and IV stay blank. The I/DD services box is never selected.
 
 ## Privacy
 
 - No names, IDs, or provider data are built into this page.
-- The form does not upload or store signatures on a server.
-- The signed file stays on the device until the person downloads or shares it.
+- The form does not upload, log, or store what you type. There is no account and no saved draft.
+- The signed file stays on the device until you download or share it.
 
 ## Source of the blank page
 
-The background is page 3 (Plan Signatures) of the public NCDHHS PCP Template, “NC DMH/DD/SUS PCP: (1/1/2022 Version),” from [https://www.ncdhhs.gov/pcp-template-blank/](https://www.ncdhhs.gov/pcp-template-blank/).
+The background is the Plan Signatures page of the public NCDHHS PCP template, “NC DMH/DD/SUS PCP: (1/1/2022 Version),” from [https://www.ncdhhs.gov/pcp-template-blank/](https://www.ncdhhs.gov/pcp-template-blank/). A copy of that blank page is bundled in this repository. It contains no client data.
 
 ## Local testing
 
-Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Test Client A` and `Test Provider LLC`.
+Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Jane Example` and `Example Care Agency`.
 
 ## Files
 
@@ -40,5 +43,5 @@ Serve this folder with a simple local web server and open the site in a browser.
 - `pdf-lib.min.js` — local copy of pdf-lib (no CDN)
 - `assets/plan-signatures-blank.pdf` — official blank Plan Signatures page
 - `assets/plan-signatures-blank.png` — the same blank page, used to build the image download
-- `assets/HomemadeApple-Regular.ttf` — open-licensed cursive font used for adopted signatures (SIL Open Font License; see `assets/OFL-HomemadeApple.txt`)
-- `assets/PatrickHand-Regular.ttf` — open-licensed print handwriting font used for dates, so digits stay separate (SIL Open Font License; see `assets/OFL-PatrickHand.txt`)
+- `assets/HomemadeApple-Regular.ttf`, `GreatVibes-Regular.ttf`, `Allura-Regular.ttf`, `Sacramento-Regular.ttf`, `AlexBrush-Regular.ttf`, `MrDafoe-Regular.ttf`, `Arizonia-Regular.ttf` — open-licensed handwriting fonts for the signature styles (SIL Open Font License; see `assets/OFL-HomemadeApple.txt` and `assets/OFL-signature-fonts.txt`)
+- `assets/PatrickHand-Regular.ttf` — open-licensed handwriting font kept with its license (`assets/OFL-PatrickHand.txt`)
