@@ -251,6 +251,7 @@
     footer { margin-top: 18px; color: var(--muted); font-size: 0.9rem; }
     footer p { margin: 0 0 10px; }
     .hint { color: var(--muted); margin: 0 0 8px; }
+    .link-url { word-break: break-all; font-weight: 650; margin: 0 0 8px; }
     textarea { min-height: 8rem; font-family: inherit; }
     ol.hint { margin: 12px 0 0; padding-left: 1.2rem; }
     ol.hint li { margin: 0 0 4px; }
@@ -304,24 +305,34 @@
           </fieldset>
           <button type="button" class="btn btn-primary" id="send-go">Continue</button>
         </div>
-        <div id="quo-text-panel" hidden>
-          <p class="field-label">Message</p>
-          <textarea id="quo-message" readonly rows="6"></textarea>
-          <div class="choice-stack">
-            <button type="button" class="btn btn-primary" id="copy-message">Copy message</button>
-            <a class="btn btn-secondary file-btn" id="open-quo" href="https://my.quo.com/inbox/" target="_blank" rel="noopener noreferrer">Open Quo</a>
+        <div id="send-actions" hidden>
+          <p class="hint">The text or email only goes out after you press Send in that app.</p>
+          <p class="field-label">Link</p>
+          <p id="link-visible" class="link-url"></p>
+          <button type="button" class="btn btn-secondary" id="copy-link">Copy link</button>
+          <div id="quo-text-panel" hidden>
+            <p class="field-label">Message</p>
+            <textarea id="quo-message" readonly rows="6"></textarea>
+            <div class="choice-stack">
+              <button type="button" class="btn btn-primary" id="copy-message">Copy message</button>
+              <a class="btn btn-secondary file-btn" id="open-quo" href="https://my.quo.com/inbox/" target="_blank" rel="noopener noreferrer">Open Quo</a>
+            </div>
+            <ol class="hint">
+              <li>Copy the message.</li>
+              <li>Open Quo.</li>
+              <li>Pick the provider’s line.</li>
+              <li>Paste the message and send.</li>
+            </ol>
           </div>
-          <ol class="hint">
-            <li>Copy the message.</li>
-            <li>Open Quo.</li>
-            <li>Pick the provider’s line.</li>
-            <li>Paste the message and send.</li>
-          </ol>
-        </div>
-        <p class="hint" id="work-email-note" hidden>Send the email from the provider’s work email.</p>
-        <div id="send-next" hidden>
-          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email from the provider’s work email.</p>
-          <button type="button" class="btn btn-primary" id="send-mail-next">Open email</button>
+          <div id="phone-text-action" hidden>
+            <a class="btn btn-primary" id="do-sms">1. Send text</a>
+          </div>
+          <div id="email-actions" hidden>
+            <a class="btn btn-primary" id="do-mailto">2. Send email</a>
+            <a class="btn btn-secondary" id="do-gmail" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+            <a class="btn btn-secondary" id="do-outlook" target="_blank" rel="noopener noreferrer">Open in Outlook</a>
+            <p class="hint" id="work-email-note" hidden>Send the email from the provider’s work email.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -582,9 +593,14 @@
           <button type="button" class="btn btn-ghost" id="back-both">Both</button>
           <button type="button" class="btn btn-secondary" id="client-download">Download PDF</button>
         </div>
-        <div id="back-next" hidden>
-          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email and attach the PDF if it is not already attached.</p>
-          <button type="button" class="btn btn-primary" id="back-mail-next">Open email</button>
+        <div id="back-actions" hidden>
+          <p class="hint">The text or email only goes out after you press Send in that app. Attach the downloaded PDF if it is not already attached.</p>
+          <p id="back-link-visible" class="link-url"></p>
+          <button type="button" class="btn btn-secondary" id="back-copy-link">Copy link</button>
+          <a class="btn btn-primary" id="back-do-sms">1. Send text</a>
+          <a class="btn btn-primary" id="back-do-mailto">2. Send email</a>
+          <a class="btn btn-secondary" id="back-gmail" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+          <a class="btn btn-secondary" id="back-outlook" target="_blank" rel="noopener noreferrer">Open in Outlook</a>
         </div>
       </div>
       <div id="qp-send" hidden>
@@ -604,9 +620,14 @@
           <button type="button" class="btn btn-secondary" id="qp-mail">Email</button>
           <button type="button" class="btn btn-ghost" id="qp-both">Both</button>
         </div>
-        <div id="qp-next" hidden>
-          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email and attach the PDF if it is not already attached.</p>
-          <button type="button" class="btn btn-primary" id="qp-mail-next">Open email</button>
+        <div id="qp-actions" hidden>
+          <p class="hint">The text or email only goes out after you press Send in that app. Attach the downloaded PDF if it is not already attached.</p>
+          <p id="qp-link-visible" class="link-url"></p>
+          <button type="button" class="btn btn-secondary" id="qp-copy-link">Copy link</button>
+          <a class="btn btn-primary" id="qp-do-sms">1. Send text</a>
+          <a class="btn btn-primary" id="qp-do-mailto">2. Send email</a>
+          <a class="btn btn-secondary" id="qp-gmail" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+          <a class="btn btn-secondary" id="qp-outlook" target="_blank" rel="noopener noreferrer">Open in Outlook</a>
         </div>
       </div>
       <button type="button" class="btn btn-ghost" id="btn-image">Download as image (PNG)</button>
@@ -617,6 +638,7 @@
     </footer>
   </main>
   <script src="pdf-lib.min.js"></script>
+  <script src="link-messages.js"></script>
   <script>
     (function () {
       "use strict";
@@ -1861,58 +1883,62 @@
         try { raw = new URL(window.location.href).searchParams.get("reply") || ""; } catch (e) { raw = ""; }
         return phoneParam(raw);
       }
-      function clientPageLink() {
-        var url = new URL(window.location.href);
-        url.hash = "";
-        url.search = "";
-        url.searchParams.set("for", "client");
-        var reply = replyFromPage();
-        if (reply) url.searchParams.set("reply", reply);
-        return url.toString();
-      }
       function digitsOnly(value) {
         return String(value || "").replace(/[^\d+]/g, "");
       }
-      function openSms(number, body) {
-        window.location.href = "sms:" + digitsOnly(number) + "?&body=" + encodeURIComponent(body);
+      function clientPageLink() {
+        return window.LinkMessages.clientLink(window.location.href, replyFromPage());
       }
-      function openMail(email, subject, body) {
-        var addr = String(email || "").trim();
-        window.location.href = "mailto:" + encodeURIComponent(addr) + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      function smsPlatform() {
+        var ua = navigator.userAgent || "";
+        if (/iPad|iPhone|iPod/.test(ua)) return "ios";
+        return "android";
+      }
+      function openSms(number, body) {
+        window.location.href = window.LinkMessages.smsHref(number, body, smsPlatform());
       }
       var LINK_SUBJECT = "Please sign your plan signatures page";
       function linkBody() {
-        return "Please sign your plan signatures page. Open this link, sign, and send the file back. The link does not include your name or any other information.\n\n" + clientPageLink();
+        return window.LinkMessages.inviteBody(clientPageLink());
       }
       var BACK_SUBJECT = "Signed plan signatures page";
       function backBody() {
-        return "I signed my plan signatures page. If the PDF is not already attached, attach the file that downloaded on this phone.";
+        return window.LinkMessages.withLink("I signed my plan signatures page. If the PDF is not already attached, attach the file that downloaded on this phone.", clientPageLink());
       }
-      function sharePdf(blob, text) {
-        var file = new File([blob], stampFilename("pdf"), { type: "application/pdf" });
-        var payload = { title: TITLE, text: text, files: [file] };
-        if (!navigator.share || !navigator.canShare || !navigator.canShare(payload)) return Promise.resolve(false);
-        return navigator.share(payload).then(function () { return true; }).catch(function (err) {
-          if (err && err.name === "AbortError") return true;
-          return false;
-        });
+      function finishedBody() {
+        return window.LinkMessages.withLink("The finished Plan Signatures page is ready. Attach the downloaded PDF if it is not already attached.", clientPageLink());
       }
-      function deliverPdf(kind, phone, email, nextEl) {
-        return makePdf().then(function (blob) {
+      function copyText(text, okMessage) {
+        var done = function () { setStatus(okMessage, "ok"); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { done(); });
+          return;
+        }
+        done();
+      }
+      function showLink(el, link) {
+        el.textContent = link;
+      }
+      function showReturnActions(kind, phone, email, subject, body, ids) {
+        var wantText = kind === "text" || kind === "both";
+        var wantEmail = kind === "email" || kind === "both";
+        document.getElementById(ids.box).hidden = false;
+        showLink(document.getElementById(ids.link), clientPageLink());
+        document.getElementById(ids.sms).hidden = !wantText;
+        document.getElementById(ids.mailto).hidden = !wantEmail;
+        document.getElementById(ids.gmail).hidden = !wantEmail;
+        document.getElementById(ids.outlook).hidden = !wantEmail;
+        if (wantText) document.getElementById(ids.sms).href = window.LinkMessages.smsHref(phone, body, smsPlatform());
+        if (wantEmail) armEmail(document.getElementById(ids.mailto), document.getElementById(ids.gmail), document.getElementById(ids.outlook), email, subject, body);
+      }
+      function prepareReturn(kind, phoneId, emailId, subject, body, ids) {
+        var pending = makePdf();
+        if (!pending) return;
+        pending.then(function (blob) {
           if (!blob) return;
-          var text = backBody();
-          return sharePdf(blob, text).then(function (shared) {
-            if (shared) {
-              if (kind === "both" && nextEl) nextEl.hidden = false;
-              setStatus("Share sheet opened. Send the PDF from there. If it is not attached, download the PDF and attach that file.", "ok");
-              return;
-            }
-            downloadBlob(blob, stampFilename("pdf"));
-            if (kind === "text" || kind === "both") openSms(phone, text);
-            if (kind === "email") openMail(email, BACK_SUBJECT, text);
-            if (kind === "both" && nextEl) nextEl.hidden = false;
-            setStatus("The PDF downloaded on this phone. Attach that file in the text or email. This page does not send it for you.", "ok");
-          });
+          downloadBlob(blob, stampFilename("pdf"));
+          showReturnActions(kind, document.getElementById(phoneId).value, document.getElementById(emailId).value, subject, body, ids);
+          setStatus("PDF downloaded. Use one button at a time. The message only goes out after you press Send in that app.", "ok");
         }).catch(function () {
           setStatus("Could not create the signed PDF. Refresh and try again.", "error");
         });
@@ -2058,55 +2084,52 @@
       function showSendFrom(kind) {
         pendingSendKind = kind;
         document.getElementById("send-from").hidden = false;
-        document.getElementById("quo-text-panel").hidden = true;
-        document.getElementById("work-email-note").hidden = true;
-        document.getElementById("send-next").hidden = true;
+        document.getElementById("send-actions").hidden = true;
         document.getElementById(sendFromChoice === "phone" ? "send-from-phone" : "send-from-quo").checked = true;
       }
       function copyMessage() {
         var text = document.getElementById("quo-message").value;
-        var done = function () { setStatus("Message copied. Open Quo, pick the provider’s line, paste, and send.", "ok"); };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(done).catch(function () {
-            document.getElementById("quo-message").focus();
-            document.getElementById("quo-message").select();
-            setStatus("Select the message and copy it, then open Quo.", "ok");
-          });
-          return;
-        }
-        document.getElementById("quo-message").focus();
-        document.getElementById("quo-message").select();
-        done();
+        copyText(text, "Message copied. It includes the full link on its own line. Open Quo, pick the provider’s line, paste, and send.");
+      }
+      function armEmail(mailtoEl, gmailEl, outlookEl, email, subject, body) {
+        mailtoEl.href = window.LinkMessages.mailtoHref(email, subject, body);
+        gmailEl.href = window.LinkMessages.gmailHref(email, subject, body);
+        outlookEl.href = window.LinkMessages.outlookHref(email, subject, body);
       }
       function runSend(kind) {
         var fromQuo = sendFromChoice !== "phone";
         var body = linkBody();
-        document.getElementById("quo-text-panel").hidden = true;
-        document.getElementById("work-email-note").hidden = true;
-        document.getElementById("send-next").hidden = true;
-        if (fromQuo && (kind === "text" || kind === "both")) {
+        var link = clientPageLink();
+        var wantText = kind === "text" || kind === "both";
+        var wantEmail = kind === "email" || kind === "both";
+        document.getElementById("send-actions").hidden = false;
+        showLink(document.getElementById("link-visible"), link);
+        document.getElementById("quo-text-panel").hidden = !(fromQuo && wantText);
+        document.getElementById("phone-text-action").hidden = !(!fromQuo && wantText);
+        document.getElementById("email-actions").hidden = !wantEmail;
+        document.getElementById("work-email-note").hidden = !(fromQuo && wantEmail);
+        if (fromQuo && wantText) {
           document.getElementById("quo-message").value = body;
-          document.getElementById("quo-text-panel").hidden = false;
           document.getElementById("open-quo").href = QUO_INBOX;
         }
-        if (!fromQuo && (kind === "text" || kind === "both")) openSms(document.getElementById("send-phone").value, body);
-        if (kind === "email") {
-          if (fromQuo) document.getElementById("work-email-note").hidden = false;
-          openMail(document.getElementById("send-email").value, LINK_SUBJECT, body);
+        if (!fromQuo && wantText) {
+          document.getElementById("do-sms").href = window.LinkMessages.smsHref(document.getElementById("send-phone").value, body, smsPlatform());
         }
-        if (kind === "both") {
-          document.querySelector("#send-next .hint").textContent = fromQuo
-            ? "The text is ready. Next, open the email from the provider’s work email."
-            : "The text is ready. Next, open the email.";
-          document.getElementById("send-next").hidden = false;
+        if (wantEmail) {
+          armEmail(
+            document.getElementById("do-mailto"),
+            document.getElementById("do-gmail"),
+            document.getElementById("do-outlook"),
+            document.getElementById("send-email").value,
+            LINK_SUBJECT,
+            body
+          );
         }
       }
       document.getElementById("go-send").addEventListener("click", function () {
         document.getElementById("send-link-panel").hidden = false;
         document.getElementById("send-from").hidden = true;
-        document.getElementById("quo-text-panel").hidden = true;
-        document.getElementById("work-email-note").hidden = true;
-        document.getElementById("send-next").hidden = true;
+        document.getElementById("send-actions").hidden = true;
       });
       document.getElementById("back-start").addEventListener("click", function () { setMode("start"); });
       document.getElementById("send-text").addEventListener("click", function () { showSendFrom("text"); });
@@ -2119,9 +2142,8 @@
       });
       document.getElementById("send-go").addEventListener("click", function () { runSend(pendingSendKind || "text"); });
       document.getElementById("copy-message").addEventListener("click", copyMessage);
-      document.getElementById("send-mail-next").addEventListener("click", function () {
-        document.getElementById("work-email-note").hidden = sendFromChoice === "phone";
-        openMail(document.getElementById("send-email").value, LINK_SUBJECT, linkBody());
+      document.getElementById("copy-link").addEventListener("click", function () {
+        copyText(clientPageLink(), "Link copied.");
       });
       document.getElementById("client-download").addEventListener("click", function () {
         makePdf().then(function (blob) {
@@ -2132,29 +2154,27 @@
           setStatus("Could not create the signed PDF. Refresh and try again.", "error");
         });
       });
+      var backIds = { box: "back-actions", link: "back-link-visible", sms: "back-do-sms", mailto: "back-do-mailto", gmail: "back-gmail", outlook: "back-outlook" };
+      var qpIds = { box: "qp-actions", link: "qp-link-visible", sms: "qp-do-sms", mailto: "qp-do-mailto", gmail: "qp-gmail", outlook: "qp-outlook" };
+      document.getElementById("back-copy-link").addEventListener("click", function () { copyText(clientPageLink(), "Link copied."); });
+      document.getElementById("qp-copy-link").addEventListener("click", function () { copyText(clientPageLink(), "Link copied."); });
       document.getElementById("back-text").addEventListener("click", function () {
-        deliverPdf("text", document.getElementById("back-phone").value, "", null);
+        prepareReturn("text", "back-phone", "back-email", BACK_SUBJECT, backBody(), backIds);
       });
       document.getElementById("back-mail").addEventListener("click", function () {
-        deliverPdf("email", "", document.getElementById("back-email").value, null);
+        prepareReturn("email", "back-phone", "back-email", BACK_SUBJECT, backBody(), backIds);
       });
       document.getElementById("back-both").addEventListener("click", function () {
-        deliverPdf("both", document.getElementById("back-phone").value, "", document.getElementById("back-next"));
-      });
-      document.getElementById("back-mail-next").addEventListener("click", function () {
-        openMail(document.getElementById("back-email").value, BACK_SUBJECT, backBody());
+        prepareReturn("both", "back-phone", "back-email", BACK_SUBJECT, backBody(), backIds);
       });
       document.getElementById("qp-text").addEventListener("click", function () {
-        deliverPdf("text", document.getElementById("qp-send-phone").value, "", null);
+        prepareReturn("text", "qp-send-phone", "qp-send-email", "Finished plan signatures page", finishedBody(), qpIds);
       });
       document.getElementById("qp-mail").addEventListener("click", function () {
-        deliverPdf("email", "", document.getElementById("qp-send-email").value, null);
+        prepareReturn("email", "qp-send-phone", "qp-send-email", "Finished plan signatures page", finishedBody(), qpIds);
       });
       document.getElementById("qp-both").addEventListener("click", function () {
-        deliverPdf("both", document.getElementById("qp-send-phone").value, "", document.getElementById("qp-next"));
-      });
-      document.getElementById("qp-mail-next").addEventListener("click", function () {
-        openMail(document.getElementById("qp-send-email").value, "Finished plan signatures page", "The finished Plan Signatures page is attached, or attach the PDF that downloaded on this phone.");
+        prepareReturn("both", "qp-send-phone", "qp-send-email", "Finished plan signatures page", finishedBody(), qpIds);
       });
       document.getElementById("qp-file").addEventListener("change", function () {
         var file = this.files && this.files[0];

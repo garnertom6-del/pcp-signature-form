@@ -11,7 +11,7 @@ https://garnertom6-del.github.io/pcp-signature-form/
 ## How to use it
 
 1. Open the link on a phone or computer. Choose Client signs (Section I), QP finishes (Section II), or Send link to client.
-2. Send link asks Text, Email, or Both, then Send from. Agency Quo line is the default: copy the message, open Quo at the inbox, pick the provider’s line, and paste. My phone still opens the device text or email app. The client’s number and email are not saved and are not put in the link. An optional agency Quo number can be added as `?reply=` so the client’s text reply is addressed to that business line. Email from Quo is still the device mail app, sent from the provider’s work email.
+2. Send link asks Text, Email, or Both, then Send from. Agency Quo line is the default: copy the message, open Quo at the inbox, pick the provider’s line, and paste. My phone opens one text or one email at a time. Both shows “1. Send text” and “2. Send email” as separate taps, plus Open in Gmail and Open in Outlook. The full link is on its own line at the end of the message, and Copy link copies that address. Nothing is sent until you press Send in the other app. The client’s number and email are not saved and are not put in the link. An optional agency Quo number can be added as `?reply=` so the client’s text reply is addressed to that business line. On GitHub Pages the link uses the Pages address. On a commit preview it uses that preview address.
 3. The client signs Section I only: name (Print Name), finger signature or a handwriting style, and today’s date in that style. Send back uses the phone share sheet when it can, and otherwise downloads the PDF and opens a text or email for them to attach that file.
 4. The QP opens that PDF in the browser, adds the optional header lines, and signs Section II. The client’s Section I is left as signed. A file that is not this page’s Plan Signatures PDF is turned away.
 5. Header lines the QP leaves empty stay blank. The client’s style covers the person receiving services and, when needed, the legally responsible person. The QP picks a separate style. Adopted signatures end on the last letter. Time next to a date stays off unless that signer turns it on.
@@ -30,7 +30,7 @@ The background is the Plan Signatures page of the public NCDHHS PCP template, �
 
 ## Local testing
 
-Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Jane Example` and `Example Care Agency`.
+Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Jane Example` and `Example Care Agency`. Check the text and email links with `node --test link-messages.test.js`.
 
 ## Files
 
