@@ -12,7 +12,7 @@ https://garnertom6-del.github.io/pcp-signature-form/
 
 1. Open the link on a phone or computer.
 2. Optionally enter the name, date of birth, Medicaid ID, and record number that should appear on the top line. Leave any of them empty and that spot stays blank.
-3. Pick a signature style. Your signature and the legally responsible person’s signature and dates use it. The person responsible for the PCP has a separate style, which starts different and stays different unless you choose the same one on purpose. Adopted signatures end after the last letter.
+3. Pick a signature style. Your signature and the legally responsible person’s signature and dates use it. The person responsible for the PCP has a separate style, which starts different and stays different unless you choose the same one on purpose. Adopted signatures end on the last letter. The font’s trailing swash is trimmed off, on the style samples and on the page.
 4. Enter the date (it starts as today and can be changed). Time next to a date is off unless you turn it on for that signer. Turning it on fills the current time, and you can change it.
 5. Check the Section I boxes to agree with the plan and the choice of providers.
 6. Say whether you are your own legally responsible person. If not, add that person’s name, relationship, signature, and date.

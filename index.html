@@ -700,6 +700,8 @@
         ctx.rotate(tilt * 0.35);
         ctx.fillStyle = INK;
         ctx.textBaseline = "alphabetic";
+        var lastInk = glyphs.length - 1;
+        while (lastInk > 0 && glyphs[lastInk].ch === " ") lastInk--;
         var x = 0;
         for (var g = 0; g < glyphs.length; g++) {
           var item = glyphs[g];
@@ -708,16 +710,95 @@
           ctx.translate(x, yj);
           ctx.rotate((rand() - 0.5) * style.rotJitter);
           ctx.font = item.size + "px " + style.font + ", cursive";
-          ctx.fillText(item.ch, 0, 0);
-          if (style.pressure > 0.2) {
-            ctx.globalAlpha = 0.35 + style.pressure * 0.25;
-            ctx.translate(item.size * 0.012, item.size * 0.02);
+          if (g === lastInk && !opts.noTrim && item.ch !== " ") {
+            drawTrimmedGlyph(ctx, item, style);
+          } else {
             ctx.fillText(item.ch, 0, 0);
+            if (style.pressure > 0.2) {
+              ctx.globalAlpha = 0.35 + style.pressure * 0.25;
+              ctx.translate(item.size * 0.012, item.size * 0.02);
+              ctx.fillText(item.ch, 0, 0);
+            }
           }
           ctx.restore();
           x += item.w + (g < glyphs.length - 1 ? gap : 0);
         }
         return tightPng(canvas, dpr);
+      }
+
+      // These script fonts draw the last letter with a long exit stroke.
+      // Keep the tall body of that letter and clear the stroke past it.
+      function drawTrimmedGlyph(ctx, item, style) {
+        var size = item.size;
+        var tw = Math.ceil(size * 4);
+        var th = Math.ceil(size * 3);
+        var scale = 2;
+        var c = document.createElement("canvas");
+        c.width = tw * scale;
+        c.height = th * scale;
+        var t = c.getContext("2d");
+        t.scale(scale, scale);
+        t.font = size + "px " + style.font + ", cursive";
+        t.fillStyle = INK;
+        t.textBaseline = "alphabetic";
+        var ox = size * 0.5;
+        var oy = size * 1.7;
+        t.fillText(item.ch, ox, oy);
+        if (style.pressure > 0.2) {
+          t.globalAlpha = 0.35 + style.pressure * 0.25;
+          t.fillText(item.ch, ox + size * 0.012, oy + size * 0.02);
+        }
+        clipExitSwash(c);
+        ctx.drawImage(c, -ox, -oy, tw, th);
+      }
+      function clipExitSwash(source) {
+        var sctx = source.getContext("2d");
+        var w = source.width;
+        var h = source.height;
+        var image = sctx.getImageData(0, 0, w, h);
+        var pix = image.data;
+        var cols = new Array(w);
+        for (var i = 0; i < w; i++) cols[i] = [];
+        var minX = w, maxX = 0, minY = h, maxY = 0;
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            if (pix[(y * w + x) * 4 + 3] > 30) {
+              cols[x].push(y);
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX <= minX) return;
+        var gh = maxY - minY + 1;
+        var width = maxX - minX + 1;
+        var body = minX;
+        for (var x = maxX; x >= minX; x--) {
+          var ys = cols[x];
+          if (ys.length && ys[ys.length - 1] - ys[0] + 1 >= gh * 0.42) {
+            body = x;
+            break;
+          }
+        }
+        var tail = maxX - body;
+        if (tail < width * 0.08) return;
+        if (tail > width * 0.48) body = maxX - Math.round(width * 0.48);
+        var cut = body + Math.max(2, Math.round(width * 0.03));
+        var bodyBottom = minY;
+        for (var bx = minX; bx <= body; bx++) {
+          if (cols[bx].length) bodyBottom = Math.max(bodyBottom, cols[bx][cols[bx].length - 1]);
+        }
+        for (var cx = cut; cx < w; cx++) {
+          var col = cols[cx];
+          for (var k = 0; k < col.length; k++) {
+            var py = col[k];
+            if (py > bodyBottom - 2) continue;
+            pix[(py * w + cx) * 4 + 3] = 0;
+          }
+        }
+        sctx.putImageData(image, 0, 0);
       }
 
       function tightPng(source, dpr) {
@@ -1042,7 +1123,7 @@
         loose.tracking = Math.max(style.tracking, 0.06);
         loose.gapMin = Math.max(style.gapMin, 0.02);
         loose.gapMax = Math.max(style.gapMax, 0.1);
-        return renderHandwriting(label, { style: loose, salt: "time", fontSize: 70, targetAspect: 0 });
+        return renderHandwriting(label, { style: loose, salt: "time", fontSize: 70, targetAspect: 0, noTrim: true });
       }
       function datePng(iso, style) {
         return renderDate(formatMDYYYY(iso), style);
