@@ -69,6 +69,19 @@ test("sms, mailto, and clipboard bodies contain the full link on Android and iOS
   assertBodyHasLink(messages.decodeQueryBody(outlook, "body"), link);
 });
 
+test("client send-back file share uses a one-line note with no link", function () {
+  var text = messages.attachText();
+  assert.strictEqual(text, "Signed PCP signatures page attached.");
+  assert.strictEqual(text.indexOf("\n"), -1);
+  assert.strictEqual(text.indexOf("http"), -1);
+  assert.strictEqual(text.indexOf("for=client"), -1);
+  ["android", "ios"].forEach(function (platform) {
+    var decoded = messages.decodeSmsBody(messages.smsHref("+15555550100", text, platform), platform);
+    assert.strictEqual(decoded, text);
+  });
+  assert.strictEqual(messages.decodeQueryBody(messages.mailtoHref("office@example.com", "Signed plan signatures page", text), "body"), text);
+});
+
 test("send-back text keeps the full link in sms and mail", function () {
   var link = messages.clientLink(messages.PAGES_URL, REPLY);
   var body = messages.withLink("I signed my plan signatures page. Attach the downloaded PDF if it is not already attached.", link);

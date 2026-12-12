@@ -42,6 +42,13 @@
     return withLink("Please sign your plan signatures page. Open this link, sign, and send the file back.", link);
   }
 
+  var ATTACH_TEXT = "Signed PCP signatures page attached.";
+  var SIGNED_PDF_NAME = "PCP-signatures-signed.pdf";
+
+  function attachText() {
+    return ATTACH_TEXT;
+  }
+
   function smsHref(number, body, platform) {
     var n = String(number || "").replace(/[^\d+]/g, "");
     var encoded = encodeURIComponent(body);
@@ -89,6 +96,9 @@
     clientLink: clientLink,
     withLink: withLink,
     inviteBody: inviteBody,
+    ATTACH_TEXT: ATTACH_TEXT,
+    SIGNED_PDF_NAME: SIGNED_PDF_NAME,
+    attachText: attachText,
     smsHref: smsHref,
     mailtoHref: mailtoHref,
     gmailHref: gmailHref,
