@@ -38,6 +38,7 @@
       --btn-h: 52px;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body {
       margin: 0;
       padding: 0;
@@ -82,7 +83,7 @@
     }
     fieldset.plain { border: 0; padding: 0; margin: 0 0 16px; }
     .optional { font-weight: 500; color: var(--muted); }
-    input[type="text"], input[type="date"] {
+    input[type="text"], input[type="date"], input[type="time"], input[type="email"], input[type="tel"] {
       width: 100%;
       min-height: 48px;
       padding: 10px 12px;
@@ -248,36 +249,88 @@
     button.btn-ghost { background: transparent; color: var(--teal-dark); border: 2px solid #9bb3ac; }
     footer { margin-top: 18px; color: var(--muted); font-size: 0.9rem; }
     footer p { margin: 0 0 10px; }
-    .hint { color: var(--muted); }
+    .hint { color: var(--muted); margin: 0 0 8px; }
+    .choice-stack { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+    .choice-stack .btn { min-height: 64px; font-size: 1.12rem; line-height: 1.25; }
+    .file-btn { display: flex; align-items: center; justify-content: center; text-align: center; }
+    input.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   </style>
 </head>
 <body>
   <main>
     <h1>Person-Centered Plan (PCP) Signature</h1>
-    <p class="privacy">This page stays on your phone or computer. Nothing you enter is sent to a server. When you are done, download or share the signed Plan Signatures page and send it back to your care team.</p>
-    <p class="note">This fills the official NC Plan Signatures page. Name, date of birth, Medicaid ID, and record number are optional. Anything you leave blank stays blank. Nothing you type is stored or sent anywhere.</p>
+    <p class="privacy">This page stays on your phone or computer. Nothing you enter is sent to a server, and nothing is saved on this page. Blank lines stay blank.</p>
+    <p class="note" id="top-note">Two steps. The client signs Section I. Then the person responsible for the PCP opens that PDF and finishes Section II.</p>
 
-    <form id="sign-form" class="card" novalidate>
-      <div class="field">
-        <label class="field-label" for="full-name">Full name <span class="optional">(optional — this is the Name line at the top)</span></label>
-        <input type="text" id="full-name" name="fullName" autocomplete="name" maxlength="80" placeholder="Leave blank to leave Name empty">
+    <section id="start-screen" class="card">
+      <h2>What do you need to do?</h2>
+      <div class="choice-stack">
+        <button type="button" class="btn btn-primary" id="go-client">Client signs (Section I)</button>
+        <button type="button" class="btn btn-secondary" id="go-qp">QP finishes (Section II)</button>
+        <button type="button" class="btn btn-ghost" id="go-send">Send link to client</button>
       </div>
-      <div class="field">
-        <label class="field-label" for="dob">Date of birth <span class="optional">(optional)</span></label>
-        <input type="date" id="dob" name="dob">
+      <div id="send-link-panel" hidden>
+        <p class="hint" style="margin-top:16px;">Type the phone number or email here. It is not saved, and it is not put in the link. The link only opens this page for the client.</p>
+        <div class="field">
+          <label class="field-label" for="send-phone">Phone number</label>
+          <input type="tel" id="send-phone" inputmode="tel" autocomplete="off" placeholder="For a text">
+        </div>
+        <div class="field">
+          <label class="field-label" for="send-email">Email</label>
+          <input type="email" id="send-email" autocomplete="off" placeholder="For an email">
+        </div>
+        <div class="choice-stack">
+          <button type="button" class="btn btn-primary" id="send-text">Text</button>
+          <button type="button" class="btn btn-secondary" id="send-mail">Email</button>
+          <button type="button" class="btn btn-ghost" id="send-both">Both</button>
+        </div>
+        <div id="send-next" hidden>
+          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email.</p>
+          <button type="button" class="btn btn-primary" id="send-mail-next">Open email</button>
+        </div>
       </div>
-      <div class="field">
-        <label class="field-label" for="medicaid-id">Medicaid ID <span class="optional">(optional)</span></label>
-        <input type="text" id="medicaid-id" name="medicaidId" maxlength="20" inputmode="text" autocomplete="off" placeholder="Leave blank to leave this empty">
+    </section>
+
+    <p class="note" id="mode-blurb" hidden></p>
+    <button type="button" class="linkish" id="back-start" hidden>Back to start</button>
+
+    <div id="qp-upload" class="card" hidden>
+      <h2>Open the client’s PDF</h2>
+      <p class="hint">Choose the Plan Signatures file the client sent back. It stays on this phone. It is not uploaded anywhere.</p>
+      <label class="btn btn-primary file-btn" for="qp-file">Choose the PDF</label>
+      <input class="file-input" type="file" id="qp-file" accept="application/pdf,.pdf">
+      <p class="status error" id="qp-file-error" hidden></p>
+    </div>
+
+    <form id="sign-form" class="card" novalidate hidden>
+      <div class="field" id="client-name-field">
+        <label class="field-label" for="sign-name">Your name</label>
+        <p class="hint">This is the Print Name on the page. If you pick a handwriting style, this name is your signature too. If you draw, that drawing is your signature and your Print Name.</p>
+        <input type="text" id="sign-name" name="signName" autocomplete="name" maxlength="80" placeholder="Type your name">
       </div>
-      <div class="field">
-        <label class="field-label" for="record-number">Record # <span class="optional">(optional)</span></label>
-        <input type="text" id="record-number" name="recordNumber" maxlength="16" autocomplete="off" placeholder="Leave blank to leave this empty">
+      <div id="office-fields">
+        <div class="field">
+          <label class="field-label" for="full-name">Full name <span class="optional">(optional — this is the Name line at the top)</span></label>
+          <input type="text" id="full-name" name="fullName" autocomplete="off" maxlength="80" placeholder="Leave blank to leave Name empty">
+        </div>
+        <div class="field">
+          <label class="field-label" for="dob">Date of birth <span class="optional">(optional)</span></label>
+          <input type="date" id="dob" name="dob">
+        </div>
+        <div class="field">
+          <label class="field-label" for="medicaid-id">Medicaid ID <span class="optional">(optional)</span></label>
+          <input type="text" id="medicaid-id" name="medicaidId" maxlength="20" inputmode="text" autocomplete="off" placeholder="Leave blank to leave this empty">
+        </div>
+        <div class="field">
+          <label class="field-label" for="record-number">Record # <span class="optional">(optional)</span></label>
+          <input type="text" id="record-number" name="recordNumber" maxlength="16" autocomplete="off" placeholder="Leave blank to leave this empty">
+        </div>
+        <div class="field">
+          <label class="field-label" for="provider-name">Provider name <span class="optional">(optional, for the office proof file only)</span></label>
+          <input type="text" id="provider-name" name="providerName" autocomplete="off" maxlength="200" placeholder="Optional">
+        </div>
       </div>
-      <div class="field">
-        <label class="field-label" for="provider-name">Provider name <span class="optional">(optional, for the office proof file only)</span></label>
-        <input type="text" id="provider-name" name="providerName" autocomplete="organization" maxlength="200" placeholder="Optional">
-      </div>
+      <div id="client-block">
       <div class="field">
         <label class="field-label" for="sign-date">Date</label>
         <input type="date" id="sign-date" name="signatureDate" required>
@@ -293,7 +346,7 @@
 
       <fieldset class="plain">
         <legend class="field-label">Signature style</legend>
-        <p class="hint" style="margin-bottom:8px;">This style is for your signature, the legally responsible person’s signature, and those dates. The person responsible for the PCP picks a different style below. A drawn signature stays the drawing you make.</p>
+        <p class="hint" style="margin-bottom:8px;">Pick a handwriting style, or draw below. A drawn signature stays the drawing you make. The date is filled in for today in the same style. You can change it.</p>
         <div class="style-grid" id="style-grid" role="radiogroup" aria-label="Signature style"></div>
       </fieldset>
 
@@ -402,6 +455,7 @@
           </div>
         </div>
       </div>
+      </div>
 
       <div id="qp-panel" class="field">
         <h2>Person responsible for the PCP</h2>
@@ -475,13 +529,55 @@
     </form>
 
     <div class="status" id="status" role="status" aria-live="polite"></div>
-    <div class="actions">
-      <button type="button" class="btn btn-primary" id="btn-pdf">Download signed copy (PDF)</button>
-      <button type="button" class="btn btn-secondary" id="btn-image">Download as image (PNG)</button>
-      <button type="button" class="btn btn-ghost" id="btn-share">Share</button>
+    <div class="actions" id="done-actions" hidden>
+      <div id="client-send">
+        <h2>Send the signed page back</h2>
+        <p class="hint">On a phone, this opens the share sheet so you can send the PDF by text or email. If the share sheet does not open, the PDF downloads instead. Then attach that downloaded file in your text or email. Nothing is sent by this page itself.</p>
+        <div class="field">
+          <label class="field-label" for="back-phone">Phone number <span class="optional">(optional)</span></label>
+          <input type="tel" id="back-phone" inputmode="tel" autocomplete="off" placeholder="Leave blank to pick the person">
+        </div>
+        <div class="field">
+          <label class="field-label" for="back-email">Email <span class="optional">(optional)</span></label>
+          <input type="email" id="back-email" autocomplete="off" placeholder="Leave blank to pick the person">
+        </div>
+        <div class="choice-stack">
+          <button type="button" class="btn btn-primary" id="back-text">Text</button>
+          <button type="button" class="btn btn-secondary" id="back-mail">Email</button>
+          <button type="button" class="btn btn-ghost" id="back-both">Both</button>
+          <button type="button" class="btn btn-secondary" id="client-download">Download PDF</button>
+        </div>
+        <div id="back-next" hidden>
+          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email and attach the PDF if it is not already attached.</p>
+          <button type="button" class="btn btn-primary" id="back-mail-next">Open email</button>
+        </div>
+      </div>
+      <div id="qp-send" hidden>
+        <h2>Download or send the finished page</h2>
+        <p class="hint">The client’s Section I stays as they signed it. This adds the header lines you filled and Section II. On a phone, share opens your text or email app with the PDF. If that is not available, download the PDF and attach it yourself.</p>
+        <button type="button" class="btn btn-primary" id="btn-pdf">Download signed copy (PDF)</button>
+        <div class="field">
+          <label class="field-label" for="qp-send-phone">Phone number <span class="optional">(optional)</span></label>
+          <input type="tel" id="qp-send-phone" inputmode="tel" autocomplete="off" placeholder="Leave blank to pick the person">
+        </div>
+        <div class="field">
+          <label class="field-label" for="qp-send-email">Email <span class="optional">(optional)</span></label>
+          <input type="email" id="qp-send-email" autocomplete="off" placeholder="Leave blank to pick the person">
+        </div>
+        <div class="choice-stack">
+          <button type="button" class="btn btn-secondary" id="qp-text">Text</button>
+          <button type="button" class="btn btn-secondary" id="qp-mail">Email</button>
+          <button type="button" class="btn btn-ghost" id="qp-both">Both</button>
+        </div>
+        <div id="qp-next" hidden>
+          <p class="hint" style="margin-top:12px;">The text is ready. Next, open the email and attach the PDF if it is not already attached.</p>
+          <button type="button" class="btn btn-primary" id="qp-mail-next">Open email</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost" id="btn-image">Download as image (PNG)</button>
     </div>
-    <footer>
-      <p>Your signed PDF is the official Plan Signatures page. Empty header lines stay empty. Sections III and IV stay blank.</p>
+    <footer id="page-foot" hidden>
+      <p>Your signed PDF is the official Plan Signatures page. Empty header lines stay empty. Sections III and IV stay blank. The I/DD box is never checked.</p>
       <p><button type="button" class="office-link" id="btn-json">Download proof file (for office use)</button></p>
     </footer>
   </main>
@@ -543,6 +639,10 @@
       ];
 
       var nameInput = document.getElementById("full-name");
+      var signNameInput = document.getElementById("sign-name");
+      var mode = "start";
+      var qpBytes = null;
+      function personName() { return signNameInput.value.trim(); }
       var dobInput = document.getElementById("dob");
       var medicaidInput = document.getElementById("medicaid-id");
       var recordInput = document.getElementById("record-number");
@@ -1000,7 +1100,7 @@
         var drawn = method("sig-method") === "drawn";
         drawPanel.hidden = !drawn;
         adoptPanel.hidden = drawn;
-        if (!drawn) updateAdopt(adoptScript, nameInput.value, "Type your full name above to preview your signature.");
+        if (!drawn) updateAdopt(adoptScript, personName(), "Type your name above to preview your signature.");
         else personPad.fit();
       }
       function updateLrpMethodPanels() {
@@ -1031,10 +1131,10 @@
       document.querySelectorAll('input[name="lrp-self"]').forEach(function (el) { el.addEventListener("change", updateLrpVisibility); });
       document.querySelectorAll('input[name="qp-sig-method"]').forEach(function (el) { el.addEventListener("change", updateQpMethodPanels); });
       qpInclude.addEventListener("change", updateQpVisibility);
-      nameInput.addEventListener("input", function () {
-        updateAdopt(adoptScript, nameInput.value, "Type your full name above to preview your signature.", clientStyle());
+      signNameInput.addEventListener("input", function () {
+        updateAdopt(adoptScript, personName(), "Type your name above to preview your signature.", clientStyle());
         if (document.getElementById("style-grid").childElementCount) {
-          paintStyleGrid(document.getElementById("style-grid"), nameInput.value.trim() || "Signature", "client-");
+          paintStyleGrid(document.getElementById("style-grid"), personName() || "Signature", "client-");
         }
       });
       lrpName.addEventListener("input", function () { updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature.", clientStyle()); });
@@ -1087,7 +1187,7 @@
           return qpPad.toPng();
         }
         if (method("sig-method") === "adopted") {
-          return renderHandwriting(nameInput.value.trim(), { fontSize: 78, salt: "person", targetAspect: aspect, style: style });
+          return renderHandwriting(personName(), { fontSize: 78, salt: "person", targetAspect: aspect, style: style });
         }
         return personPad.toPng();
       }
@@ -1292,48 +1392,51 @@
       function validate() {
         var errors = [];
         var focusEl = null;
-        if (!dateInput.value) { errors.push("Enter the date."); focusEl = focusEl || dateInput; }
-        if (!chkAgree.checked || !chkProviders.checked) {
-          errors.push("Check the first two boxes in Section I to agree with your plan and your choice of providers.");
-          focusEl = focusEl || chkAgree;
-        }
-        if (!lrpSelf()) { errors.push("Say whether you are your own legally responsible person."); focusEl = focusEl || document.getElementById("lrp-yes"); }
-        if (method("sig-method") === "drawn" && personPad.inkLength < 12) {
-          errors.push("Draw your signature, or switch to Type and adopt.");
-          focusEl = focusEl || document.getElementById("signature-pad");
-        }
-        if (method("sig-method") === "adopted" && !nameInput.value.trim()) {
-          errors.push("Type your full name to adopt a signature.");
-          focusEl = focusEl || nameInput;
-        }
-        if (lrpSelf() === "no") {
-          if (!lrpName.value.trim()) { errors.push("Enter the legally responsible person’s printed name."); focusEl = focusEl || lrpName; }
-          if (!lrpRel.value.trim()) { errors.push("Enter the relationship to the individual."); focusEl = focusEl || lrpRel; }
-          if (!lrpDate.value) { errors.push("Enter the legally responsible person’s date."); focusEl = focusEl || lrpDate; }
-          if (method("lrp-sig-method") === "drawn" && lrpPad.inkLength < 12) {
-            errors.push("Draw the legally responsible person’s signature, or switch to Type and adopt.");
-            focusEl = focusEl || document.getElementById("lrp-signature-pad");
+        if (mode !== "qp") {
+          if (!dateInput.value) { errors.push("Enter the date."); focusEl = focusEl || dateInput; }
+          if (!chkAgree.checked || !chkProviders.checked) {
+            errors.push("Check the first two boxes in Section I to agree with your plan and your choice of providers.");
+            focusEl = focusEl || chkAgree;
           }
-          if (method("lrp-sig-method") === "adopted" && !lrpName.value.trim()) {
-            errors.push("Type the legally responsible person’s name to adopt a signature.");
-            focusEl = focusEl || lrpName;
+          if (!lrpSelf()) { errors.push("Say whether you are your own legally responsible person."); focusEl = focusEl || document.getElementById("lrp-yes"); }
+          if (method("sig-method") === "drawn" && personPad.inkLength < 12) {
+            errors.push("Draw your signature, or switch to Type and adopt.");
+            focusEl = focusEl || document.getElementById("signature-pad");
           }
+          if (!personName()) {
+            errors.push("Type your name. It fills the Print Name line.");
+            focusEl = focusEl || signNameInput;
+          }
+          if (lrpSelf() === "no") {
+            if (!lrpName.value.trim()) { errors.push("Enter the legally responsible person’s printed name."); focusEl = focusEl || lrpName; }
+            if (!lrpRel.value.trim()) { errors.push("Enter the relationship to the individual."); focusEl = focusEl || lrpRel; }
+            if (!lrpDate.value) { errors.push("Enter the legally responsible person’s date."); focusEl = focusEl || lrpDate; }
+            if (method("lrp-sig-method") === "drawn" && lrpPad.inkLength < 12) {
+              errors.push("Draw the legally responsible person’s signature, or switch to Type and adopt.");
+              focusEl = focusEl || document.getElementById("lrp-signature-pad");
+            }
+            if (method("lrp-sig-method") === "adopted" && !lrpName.value.trim()) {
+              errors.push("Type the legally responsible person’s name to adopt a signature.");
+              focusEl = focusEl || lrpName;
+            }
+            if (lrpTimeOn.checked && !lrpTime.value) { errors.push("Enter the legally responsible person’s time, or turn the time off."); focusEl = focusEl || lrpTime; }
+          }
+          if (timeOn.checked && !timeInput.value) { errors.push("Enter the time, or turn the time off."); focusEl = focusEl || timeInput; }
         }
-        if (qpInclude.checked) {
-          if (!qpAgency.value.trim()) { errors.push("Enter the case management agency name, or turn off Section II."); focusEl = focusEl || qpAgency; }
-          if (!qpDate.value) { errors.push("Enter the date for the person responsible for the PCP."); focusEl = focusEl || qpDate; }
+        if (mode === "qp") {
+          if (!qpBytes) { errors.push("Open the PDF the client sent back before you finish Section II."); focusEl = focusEl || document.getElementById("qp-file"); }
+          if (!qpAgency.value.trim()) { errors.push("Type the name of the case management agency."); focusEl = focusEl || qpAgency; }
+          if (!qpDate.value) { errors.push("Enter the date for Section II."); focusEl = focusEl || qpDate; }
           if (method("qp-sig-method") === "drawn" && qpPad.inkLength < 12) {
-            errors.push("Draw the signature for the person responsible for the PCP, or switch to Type and adopt.");
+            errors.push("Draw your signature, or switch to Type and adopt.");
             focusEl = focusEl || document.getElementById("qp-signature-pad");
           }
           if (method("qp-sig-method") === "adopted" && !qpName.value.trim()) {
-            errors.push("Type a name to adopt the signature for the person responsible for the PCP.");
+            errors.push("Type a name to adopt your signature.");
             focusEl = focusEl || qpName;
           }
-          if (qpTimeOn.checked && !qpTime.value) { errors.push("Enter the time for the person responsible for the PCP, or turn the time off."); focusEl = focusEl || qpTime; }
+          if (qpTimeOn.checked && !qpTime.value) { errors.push("Enter the time, or turn the time off."); focusEl = focusEl || qpTime; }
         }
-        if (timeOn.checked && !timeInput.value) { errors.push("Enter the time, or turn the time off."); focusEl = focusEl || timeInput; }
-        if (lrpSelf() === "no" && lrpTimeOn.checked && !lrpTime.value) { errors.push("Enter the legally responsible person’s time, or turn the time off."); focusEl = focusEl || lrpTime; }
         if (!consent.checked) { errors.push("Check the box to agree to use your electronic signature."); focusEl = focusEl || consent; }
         return { ok: errors.length === 0, errors: errors, focusEl: focusEl };
       }
@@ -1356,7 +1459,8 @@
             schemaVersion: 3,
             title: TITLE,
             acknowledgment: ACK_TEXT,
-            fullName: nameInput.value.trim(),
+            fullName: mode === "qp" ? nameInput.value.trim() : personName(),
+            headerName: mode === "qp" ? nameInput.value.trim() : "",
             dob: dobInput.value,
             dobText: formatMDYYYY(dobInput.value),
             medicaidId: medicaidInput.value.trim(),
@@ -1461,12 +1565,15 @@
         return { w: dim.w * s, h: dim.h * s };
       }
 
-      function overlayPdf(page, fonts, images, record) {
+      function overlayPdf(page, fonts, images, record, parts) {
         var rgb = window.PDFLib.rgb;
+        parts = parts || { header: true, sectionI: true, sectionII: true };
+        if (parts.sectionI) {
         if (record.sectionI.agreeWithPcp) drawCheckPdf(page, FIELDS.checks.agree);
         if (record.sectionI.choiceOfProviders) drawCheckPdf(page, FIELDS.checks.providers);
         if (record.sectionI.legallyResponsibleSelf) drawCheckPdf(page, FIELDS.checks.selfYes);
-        else drawCheckPdf(page, FIELDS.checks.selfNo);
+        else if (record.sectionI.legallyResponsibleSelf === false && record.sectionI.lrpPrintName) drawCheckPdf(page, FIELDS.checks.selfNo);
+        }
 
         function placeSig(img, field, dim) {
           dim = dim || fitImage(img, field.maxW, field.h, 1.7);
@@ -1488,12 +1595,13 @@
             font: fonts.helvetica, color: rgb(0, 0, 0), maxWidth: field.maxW
           });
         }
+        if (parts.sectionI && images.personSig) {
         var personBox = fitImage(images.personSig, FIELDS.person.sig.maxW, FIELDS.person.sig.h, 1.7);
         placeSig(images.personSig, FIELDS.person.sig, personBox);
         placeSig(images.personSig, FIELDS.person.print, personBox);
         placeDate(images.personDate, FIELDS.person.date);
         if (images.personTime) placeDate(images.personTime, FIELDS.person.time);
-        if (!record.sectionI.legallyResponsibleSelf) {
+        if (record.sectionI.lrpPrintName) {
           var lrpBox = fitImage(images.lrpSig, FIELDS.lrp.sig.maxW, FIELDS.lrp.sig.h, 1.7);
           placeSig(images.lrpSig, FIELDS.lrp.sig, lrpBox);
           placeSig(images.lrpSig, FIELDS.lrp.print, lrpBox);
@@ -1501,28 +1609,32 @@
           if (images.lrpTime) placeDate(images.lrpTime, FIELDS.lrp.time);
           placePrint(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
         }
-        if (record.sectionII && record.sectionII.included && images.qpSig) {
+        }
+        if (parts.sectionII && record.sectionII && record.sectionII.included && images.qpSig) {
           var qpBox = fitImage(images.qpSig, FIELDS.qp.sig.maxW, FIELDS.qp.sig.h, 1.7);
           placeSig(images.qpSig, FIELDS.qp.sig, qpBox);
           placeDate(images.qpDate, FIELDS.qp.date);
           if (images.qpTime) placeDate(images.qpTime, FIELDS.qp.time);
           placePrint(record.sectionII.agencyName, FIELDS.qp.agency);
         }
-        placePrint(record.fullName, FIELDS.header.name);
-        placePrint(record.dobText, FIELDS.header.dob);
-        placePrint(record.medicaidId, FIELDS.header.medicaid);
-        placePrint(record.recordNumber, FIELDS.header.record);
+        if (parts.header) {
+          placePrint(record.headerName || "", FIELDS.header.name);
+          placePrint(record.dobText, FIELDS.header.dob);
+          placePrint(record.medicaidId, FIELDS.header.medicaid);
+          placePrint(record.recordNumber, FIELDS.header.record);
+        }
       }
 
       function prepareImages(record) {
         return whenFontReady().then(function () {
           var client = styleById(record.signatureStyle);
           var qpHand = styleById(record.sectionII && record.sectionII.signatureStyle);
-          var lrpOn = !record.sectionI.legallyResponsibleSelf;
+          var personOn = !!record.signaturePngDataUrl;
+          var lrpOn = personOn && !!record.sectionI.lrpPrintName;
           var qpOn = !!(record.sectionII && record.sectionII.included);
           var urls = {
-            personDate: datePng(record.signatureDate, client),
-            personTime: timePng(record.signatureTime, client),
+            personDate: personOn ? datePng(record.signatureDate, client) : "",
+            personTime: personOn ? timePng(record.signatureTime, client) : "",
             lrpDate: lrpOn ? datePng(record.sectionI.lrpSignatureDate, client) : "",
             lrpTime: lrpOn ? timePng(record.sectionI.lrpSignatureTime, client) : "",
             qpDate: qpOn ? datePng(record.sectionII.signatureDate, qpHand) : "",
@@ -1530,8 +1642,8 @@
           };
           function opt(url) { return url ? loadImage(url) : Promise.resolve(null); }
           return Promise.all([
-            loadImage(record.signaturePngDataUrl),
-            loadImage(urls.personDate),
+            opt(record.signaturePngDataUrl),
+            opt(urls.personDate),
             opt(urls.personTime),
             lrpOn ? loadImage(record.sectionI.lrpSignaturePngDataUrl) : Promise.resolve(null),
             opt(urls.lrpDate),
@@ -1549,29 +1661,33 @@
         });
       }
 
-      function buildPdfBlob(record) {
+      function buildPdfBlob(record, opts) {
+        opts = opts || {};
+        var parts = opts.parts || { header: mode !== "qp", sectionI: mode !== "qp", sectionII: mode === "qp" };
         return loadAssets().then(function () {
           return prepareImages(record).then(function (imgs) {
             var PDFLib = window.PDFLib;
-            return PDFLib.PDFDocument.load(assets.pdf).then(function (pdf) {
+            var source = opts.bytes || assets.pdf;
+            return PDFLib.PDFDocument.load(source).then(function (pdf) {
+              function embed(url) { return url ? pdf.embedPng(dataUrlToBytes(url)) : Promise.resolve(null); }
               return Promise.all([
                 pdf.embedFont(PDFLib.StandardFonts.Helvetica),
-                pdf.embedPng(dataUrlToBytes(record.signaturePngDataUrl)),
-                pdf.embedPng(dataUrlToBytes(imgs.personDateUrl)),
-                imgs.personTimeUrl ? pdf.embedPng(dataUrlToBytes(imgs.personTimeUrl)) : Promise.resolve(null),
-                imgs.lrpSig ? pdf.embedPng(dataUrlToBytes(record.sectionI.lrpSignaturePngDataUrl)) : Promise.resolve(null),
-                imgs.lrpDateUrl ? pdf.embedPng(dataUrlToBytes(imgs.lrpDateUrl)) : Promise.resolve(null),
-                imgs.lrpTimeUrl ? pdf.embedPng(dataUrlToBytes(imgs.lrpTimeUrl)) : Promise.resolve(null),
-                imgs.qpSig ? pdf.embedPng(dataUrlToBytes(record.sectionII.signaturePngDataUrl)) : Promise.resolve(null),
-                imgs.qpDateUrl ? pdf.embedPng(dataUrlToBytes(imgs.qpDateUrl)) : Promise.resolve(null),
-                imgs.qpTimeUrl ? pdf.embedPng(dataUrlToBytes(imgs.qpTimeUrl)) : Promise.resolve(null)
+                embed(record.signaturePngDataUrl),
+                embed(imgs.personDateUrl),
+                embed(imgs.personTimeUrl),
+                embed(record.sectionI.lrpSignaturePngDataUrl),
+                embed(imgs.lrpDateUrl),
+                embed(imgs.lrpTimeUrl),
+                embed(record.sectionII && record.sectionII.signaturePngDataUrl),
+                embed(imgs.qpDateUrl),
+                embed(imgs.qpTimeUrl)
               ]).then(function (emb) {
                 var page = pdf.getPages()[0];
                 overlayPdf(page, { helvetica: emb[0] }, {
                   personSig: emb[1], personDate: emb[2], personTime: emb[3],
                   lrpSig: emb[4], lrpDate: emb[5], lrpTime: emb[6],
                   qpSig: emb[7], qpDate: emb[8], qpTime: emb[9]
-                }, record);
+                }, record, parts);
                 return pdf.save();
               });
             }).then(function (bytes) {
@@ -1650,14 +1766,22 @@
         });
       }
 
-      document.getElementById("btn-pdf").addEventListener("click", function () {
+      function pdfOptions() {
+        if (mode === "qp") return { bytes: qpBytes, parts: { header: true, sectionI: false, sectionII: true } };
+        return { parts: { header: false, sectionI: true, sectionII: false } };
+      }
+      function makePdf() {
         var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          return buildPdfBlob(built.record).then(function (blob) {
-            downloadBlob(blob, stampFilename("pdf"));
-            setStatus("Signed PDF downloaded. Send that file back to your care team.", "ok");
-          });
+        if (!pending) return Promise.resolve(null);
+        return pending.then(function (built) {
+          return buildPdfBlob(built.record, pdfOptions());
+        });
+      }
+      document.getElementById("btn-pdf").addEventListener("click", function () {
+        makePdf().then(function (blob) {
+          if (!blob) return;
+          downloadBlob(blob, stampFilename("pdf"));
+          setStatus("Finished PDF downloaded. The client’s Section I was left as they signed it.", "ok");
         }).catch(function () {
           setStatus("Could not create the signed PDF. Refresh and try again.", "error");
         });
@@ -1685,40 +1809,121 @@
           setStatus("Could not create the proof file. Try again.", "error");
         });
       });
-      document.getElementById("btn-share").addEventListener("click", function () {
-        var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          return Promise.all([buildPdfBlob(built.record), buildPagePng(built.record)]).then(function (files) {
-            var pdfFile = new File([files[0]], stampFilename("pdf"), { type: "application/pdf" });
-            var pngFile = new File([files[1]], stampFilename("png"), { type: "image/png" });
-            if (!navigator.share) {
-              downloadBlob(files[0], stampFilename("pdf"));
-              setStatus("Sharing is not available in this browser. The signed PDF was downloaded so you can text or email it.", "ok");
+      function clientPageLink() {
+        var url = new URL(window.location.href);
+        url.hash = "";
+        url.search = "?for=client";
+        return url.toString();
+      }
+      function digitsOnly(value) {
+        return String(value || "").replace(/[^\d+]/g, "");
+      }
+      function openSms(number, body) {
+        window.location.href = "sms:" + digitsOnly(number) + "?&body=" + encodeURIComponent(body);
+      }
+      function openMail(email, subject, body) {
+        var addr = String(email || "").trim();
+        window.location.href = "mailto:" + encodeURIComponent(addr) + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      }
+      var LINK_SUBJECT = "Please sign your plan signatures page";
+      function linkBody() {
+        return "Please sign your plan signatures page. Open this link, sign, and send the file back. The link does not include your name or any other information.\n\n" + clientPageLink();
+      }
+      var BACK_SUBJECT = "Signed plan signatures page";
+      function backBody() {
+        return "I signed my plan signatures page. If the PDF is not already attached, attach the file that downloaded on this phone.";
+      }
+      function sharePdf(blob, text) {
+        var file = new File([blob], stampFilename("pdf"), { type: "application/pdf" });
+        var payload = { title: TITLE, text: text, files: [file] };
+        if (!navigator.share || !navigator.canShare || !navigator.canShare(payload)) return Promise.resolve(false);
+        return navigator.share(payload).then(function () { return true; }).catch(function (err) {
+          if (err && err.name === "AbortError") return true;
+          return false;
+        });
+      }
+      function deliverPdf(kind, phone, email, nextEl) {
+        return makePdf().then(function (blob) {
+          if (!blob) return;
+          var text = backBody();
+          return sharePdf(blob, text).then(function (shared) {
+            if (shared) {
+              if (kind === "both" && nextEl) nextEl.hidden = false;
+              setStatus("Share sheet opened. Send the PDF from there. If it is not attached, download the PDF and attach that file.", "ok");
               return;
             }
-            var sharePdf = { title: TITLE, text: "Signed Plan Signatures page", files: [pdfFile] };
-            var sharePng = { title: TITLE, text: "Signed Plan Signatures page", files: [pngFile] };
-            var payload = (navigator.canShare && navigator.canShare(sharePdf)) ? sharePdf
-              : (navigator.canShare && navigator.canShare(sharePng)) ? sharePng
-              : null;
-            if (!payload) {
-              downloadBlob(files[0], stampFilename("pdf"));
-              setStatus("This phone could not share the file directly. The signed PDF was downloaded so you can send it yourself.", "ok");
-              return;
-            }
-            return navigator.share(payload).then(function () {
-              setStatus("Share sheet opened. Send the signed PDF back to your care team.", "ok");
-            }).catch(function (err) {
-              if (err && err.name === "AbortError") return;
-              downloadBlob(files[0], stampFilename("pdf"));
-              setStatus("Could not open Share. The signed PDF was downloaded so you can send it yourself.", "ok");
-            });
+            downloadBlob(blob, stampFilename("pdf"));
+            if (kind === "text" || kind === "both") openSms(phone, text);
+            if (kind === "email") openMail(email, BACK_SUBJECT, text);
+            if (kind === "both" && nextEl) nextEl.hidden = false;
+            setStatus("The PDF downloaded on this phone. Attach that file in the text or email. This page does not send it for you.", "ok");
           });
         }).catch(function () {
-          setStatus("Could not prepare the signed file to share. Try again.", "error");
+          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
         });
-      });
+      }
+      function ourPageSize(pdf) {
+        if (!pdf || pdf.getPageCount() !== 1) return false;
+        var page = pdf.getPages()[0];
+        var w = page.getWidth();
+        var h = page.getHeight();
+        var close = function (a, b) { return Math.abs(a - b) < 3; };
+        return (close(w, PAGE_W) && close(h, PAGE_H)) || (close(w, PAGE_H) && close(h, PAGE_W));
+      }
+      function showQpFileError(message) {
+        var el = document.getElementById("qp-file-error");
+        el.hidden = !message;
+        el.textContent = message || "";
+      }
+      function setMode(next) {
+        mode = next;
+        var form = document.getElementById("sign-form");
+        var start = document.getElementById("start-screen");
+        var blurb = document.getElementById("mode-blurb");
+        var upload = document.getElementById("qp-upload");
+        start.hidden = next !== "start";
+        document.getElementById("page-foot").hidden = next === "start";
+        document.getElementById("back-start").hidden = next === "start";
+        document.getElementById("top-note").hidden = next === "client";
+        blurb.hidden = next === "start";
+        upload.hidden = next !== "qp";
+        document.getElementById("client-name-field").hidden = next !== "client";
+        document.getElementById("office-fields").hidden = next !== "qp";
+        document.getElementById("client-block").hidden = next !== "client";
+        document.getElementById("qp-panel").hidden = next !== "qp";
+        document.getElementById("client-send").hidden = next !== "client";
+        document.getElementById("qp-send").hidden = next !== "qp";
+        document.getElementById("btn-image").hidden = true;
+        if (next === "client") {
+          blurb.textContent = "Sign Section I. Your name fills the Print Name line. The date is already filled in. When you are done, send the PDF back.";
+          qpInclude.checked = false;
+          updateQpVisibility();
+          form.hidden = false;
+          document.getElementById("done-actions").hidden = false;
+        } else if (next === "qp") {
+          blurb.textContent = "Open the PDF the client sent. Then add the header lines if you have them, and sign Section II. Their Section I is not changed.";
+          qpInclude.checked = true;
+          updateQpVisibility();
+          var ready = !!qpBytes;
+          form.hidden = !ready;
+          document.getElementById("qp-fields").hidden = !ready;
+          document.getElementById("done-actions").hidden = !ready;
+          document.querySelector("#qp-panel .hint").hidden = true;
+          document.querySelector("#qp-panel .choice").hidden = true;
+        } else {
+          form.hidden = true;
+          document.getElementById("done-actions").hidden = true;
+          blurb.hidden = true;
+        }
+        setStatus("");
+        if (next !== "start") {
+          requestAnimationFrame(function () {
+            personPad.fit();
+            lrpPad.fit();
+            qpPad.fit();
+          });
+        }
+      }
 
       function fillStyleGrid(grid, group, fallbackIndex, onPick) {
         if (grid.childElementCount) return;
@@ -1750,7 +1955,7 @@
         }
       }
       function refreshClientPreviews() {
-        if (method("sig-method") === "adopted") updateAdopt(adoptScript, nameInput.value, "Type your full name above to preview your signature.", clientStyle());
+        if (method("sig-method") === "adopted") updateAdopt(adoptScript, personName(), "Type your name above to preview your signature.", clientStyle());
         if (lrpSelf() === "no" && method("lrp-sig-method") === "adopted") updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature.", clientStyle());
       }
       function refreshQpPreview() {
@@ -1771,7 +1976,7 @@
           qpMatchChosen = qpStyle().id === clientStyle().id;
           refreshQpPreview();
         });
-        paintStyleGrid(clientGrid, nameInput.value.trim() || "Signature", "client-");
+        paintStyleGrid(clientGrid, personName() || "Signature", "client-");
         paintStyleGrid(qpGrid, qpName.value.trim() || "Signature", "qp-");
       }
 
@@ -1788,6 +1993,84 @@
       updateLrpVisibility();
       updateQpVisibility();
       whenFontReady().then(refreshStyleGallery);
+
+      document.getElementById("go-client").addEventListener("click", function () { setMode("client"); });
+      document.getElementById("go-qp").addEventListener("click", function () { setMode("qp"); });
+      document.getElementById("go-send").addEventListener("click", function () {
+        document.getElementById("send-link-panel").hidden = false;
+        document.getElementById("send-next").hidden = true;
+      });
+      document.getElementById("back-start").addEventListener("click", function () { setMode("start"); });
+      document.getElementById("send-text").addEventListener("click", function () {
+        openSms(document.getElementById("send-phone").value, linkBody());
+      });
+      document.getElementById("send-mail").addEventListener("click", function () {
+        openMail(document.getElementById("send-email").value, LINK_SUBJECT, linkBody());
+      });
+      document.getElementById("send-both").addEventListener("click", function () {
+        document.getElementById("send-next").hidden = false;
+        openSms(document.getElementById("send-phone").value, linkBody());
+      });
+      document.getElementById("send-mail-next").addEventListener("click", function () {
+        openMail(document.getElementById("send-email").value, LINK_SUBJECT, linkBody());
+      });
+      document.getElementById("client-download").addEventListener("click", function () {
+        makePdf().then(function (blob) {
+          if (!blob) return;
+          downloadBlob(blob, stampFilename("pdf"));
+          setStatus("PDF downloaded. Attach that file if your phone did not open a share sheet.", "ok");
+        }).catch(function () {
+          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
+        });
+      });
+      document.getElementById("back-text").addEventListener("click", function () {
+        deliverPdf("text", document.getElementById("back-phone").value, "", null);
+      });
+      document.getElementById("back-mail").addEventListener("click", function () {
+        deliverPdf("email", "", document.getElementById("back-email").value, null);
+      });
+      document.getElementById("back-both").addEventListener("click", function () {
+        deliverPdf("both", document.getElementById("back-phone").value, "", document.getElementById("back-next"));
+      });
+      document.getElementById("back-mail-next").addEventListener("click", function () {
+        openMail(document.getElementById("back-email").value, BACK_SUBJECT, backBody());
+      });
+      document.getElementById("qp-text").addEventListener("click", function () {
+        deliverPdf("text", document.getElementById("qp-send-phone").value, "", null);
+      });
+      document.getElementById("qp-mail").addEventListener("click", function () {
+        deliverPdf("email", "", document.getElementById("qp-send-email").value, null);
+      });
+      document.getElementById("qp-both").addEventListener("click", function () {
+        deliverPdf("both", document.getElementById("qp-send-phone").value, "", document.getElementById("qp-next"));
+      });
+      document.getElementById("qp-mail-next").addEventListener("click", function () {
+        openMail(document.getElementById("qp-send-email").value, "Finished plan signatures page", "The finished Plan Signatures page is attached, or attach the PDF that downloaded on this phone.");
+      });
+      document.getElementById("qp-file").addEventListener("change", function () {
+        var file = this.files && this.files[0];
+        showQpFileError("");
+        if (!file) return;
+        file.arrayBuffer().then(function (buf) {
+          return window.PDFLib.PDFDocument.load(buf).then(function (pdf) {
+            if (!ourPageSize(pdf)) {
+              qpBytes = null;
+              showQpFileError("That PDF is not a Plan Signatures page from this form. Please choose the file the client downloaded or shared from this page.");
+              setMode("qp");
+              return;
+            }
+            qpBytes = new Uint8Array(buf);
+            showQpFileError("");
+            setMode("qp");
+            setStatus("Client PDF opened. Add Section II, then download or send the finished page. Their signature is left as they signed it.", "ok");
+          });
+        }).catch(function () {
+          qpBytes = null;
+          showQpFileError("That file could not be opened. Please choose the PDF the client sent back from this form.");
+          setMode("qp");
+        });
+      });
+      if (new URL(window.location.href).searchParams.get("for") === "client") setMode("client");
     })();
   </script>
 </body>

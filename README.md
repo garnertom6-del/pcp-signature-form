@@ -10,16 +10,11 @@ https://garnertom6-del.github.io/pcp-signature-form/
 
 ## How to use it
 
-1. Open the link on a phone or computer.
-2. Optionally enter the name, date of birth, Medicaid ID, and record number that should appear on the top line. Leave any of them empty and that spot stays blank.
-3. Pick a signature style. Your signature and the legally responsible person’s signature and dates use it. The person responsible for the PCP has a separate style, which starts different and stays different unless you choose the same one on purpose. Adopted signatures end on the last letter. The font’s trailing swash is trimmed off, on the style samples and on the page.
-4. Enter the date (it starts as today and can be changed). Time next to a date is off unless you turn it on for that signer. Turning it on fills the current time, and you can change it.
-5. Check the Section I boxes to agree with the plan and the choice of providers.
-6. Say whether you are your own legally responsible person. If not, add that person’s name, relationship, signature, and date.
-7. Draw a signature, or type a name and adopt one in the style you picked. On Section I, that same signature is placed on both the Signature line and the (Print Name) line.
-8. Optionally add Section II: the person responsible for the PCP can draw or adopt a signature, add a date, and type the case management agency.
-9. Check the box agreeing to use an electronic signature.
-10. Tap **Download signed copy (PDF)** — this is the main file to send back — or Share. You can also download a picture of the page. An office proof file (JSON) is available at the bottom of the page.
+1. Open the link on a phone or computer. Choose Client signs (Section I), QP finishes (Section II), or Send link to client.
+2. Send link opens the phone’s text or email app. The link only opens the client page. It does not include a name, phone number, or other client information, and the number or email you type is not saved.
+3. The client signs Section I only: name (Print Name), finger signature or a handwriting style, and today’s date in that style. Send back uses the phone share sheet when it can, and otherwise downloads the PDF and opens a text or email for them to attach that file.
+4. The QP opens that PDF in the browser, adds the optional header lines, and signs Section II. The client’s Section I is left as signed. A file that is not this page’s Plan Signatures PDF is turned away.
+5. Header lines the QP leaves empty stay blank. The client’s style covers the person receiving services and, when needed, the legally responsible person. The QP picks a separate style. Adopted signatures end on the last letter. Time next to a date stays off unless that signer turns it on.
 
 The signed PDF is the official Plan Signatures page. Section I keeps the person’s signature on the Signature line and the (Print Name) line, with a slanted cursive date in the chosen style. Section II, when included, puts that signature on the line labeled “(Person responsible for the PCP),” the agency name on its line, and a matching cursive date. Sections III and IV stay blank. The I/DD services box is never selected.
 
