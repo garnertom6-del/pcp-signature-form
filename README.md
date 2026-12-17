@@ -1,8 +1,8 @@
 # Person-Centered Plan (PCP) Signature Form
 
-A phone-friendly web form a person can open on their phone to sign Section I of the official NC DMH/DD/SUS **Plan Signatures** page (1/1/2022 Version).
+A phone-friendly web form for signing the official NC DMH/DD/SUS **Plan Signatures** page (1/1/2022 Version).
 
-**This repository contains no client or patient information.** The form is blank. Date of birth, Medicaid ID, and record number are left empty for the care team to fill in. Sections II through IV are left blank for staff. Nothing is sent to a server.
+**This repository contains no client or patient information.** The bundled page is a blank form. Anything left empty on the form stays blank on the PDF. Nothing is sent to a server, and the page does not save what you type.
 
 ## Live form
 
@@ -10,29 +10,27 @@ https://garnertom6-del.github.io/pcp-signature-form/
 
 ## How to use it
 
-1. Open the link on a phone or computer.
-2. Enter your full name and the date (it starts as today and can be changed).
-3. Check the Section I boxes to agree with your plan and your choice of providers.
-4. Say whether you are your own legally responsible person. If not, add that person’s printed name, relationship, signature, and date.
-5. Draw a signature, or type a name and adopt a handwriting-style signature.
-6. Check the box agreeing to use an electronic signature.
-7. Tap **Download signed copy (PDF)** — this is the main file to send back — or Share. You can also download a picture of the page. An office proof file (JSON) is available at the bottom of the page.
+1. Open the link on a phone or computer. Choose Client signs (Section I), QP finishes (Section II), or Send link to client.
+2. Send link asks Text, Email, or Both, then Send from. Agency Quo line is the default: copy the message, open Quo at the inbox, pick the provider’s line, and paste. My phone opens one text or one email at a time. Both shows “1. Send text” and “2. Send email” as separate taps, plus Open in Gmail and Open in Outlook. The full link sits on the same line as the message, after a space, so a text app does not drop it. Copy link copies that address. Nothing is sent until you press Send in the other app. The client’s number and email are not saved and are not put in the link. An optional agency Quo number can be added as `?reply=` so the client’s text reply is addressed to that business line. On GitHub Pages the link uses the Pages address. On a commit preview it uses that preview address.
+3. The client signs Section I only: name (Print Name), finger signature or a handwriting style, and today’s date in that style. Send back opens the phone share sheet with the PDF attached when the phone allows it. Otherwise the PDF downloads and a text or email opens with the words “Signed PCP signatures page attached.” and no link.
+4. The QP opens that PDF in the browser, adds the optional header lines, and signs Section II. The client’s Section I is left as signed. A file that is not this page’s Plan Signatures PDF is turned away.
+5. Header lines the QP leaves empty stay blank. The client’s style covers the person receiving services and, when needed, the legally responsible person. The QP picks a separate style. Adopted signatures end on the last letter. Time next to a date stays off unless that signer turns it on.
 
-The signed PDF is the official Plan Signatures page with the person’s name, check marks, signature, printed name, and date (MM/DD/YYYY, in the same slanted cursive hand as the signature, with digits kept clearly separate) filled in on Section I only.
+The signed PDF is the official Plan Signatures page. Section I keeps the person’s signature on the Signature line and the (Print Name) line, with a slanted cursive date in the chosen style. Section II, when included, puts that signature on the line labeled “(Person responsible for the PCP),” the agency name on its line, and a matching cursive date. Sections III and IV stay blank. The I/DD services box is never selected.
 
 ## Privacy
 
 - No names, IDs, or provider data are built into this page.
-- The form does not upload or store signatures on a server.
-- The signed file stays on the device until the person downloads or shares it.
+- The form does not upload, log, or store what you type. There is no account and no saved draft.
+- The signed file stays on the device until you download or share it.
 
 ## Source of the blank page
 
-The background is page 3 (Plan Signatures) of the public NCDHHS PCP Template, “NC DMH/DD/SUS PCP: (1/1/2022 Version),” from [https://www.ncdhhs.gov/pcp-template-blank/](https://www.ncdhhs.gov/pcp-template-blank/).
+The background is the Plan Signatures page of the public NCDHHS PCP template, “NC DMH/DD/SUS PCP: (1/1/2022 Version),” from [https://www.ncdhhs.gov/pcp-template-blank/](https://www.ncdhhs.gov/pcp-template-blank/). A copy of that blank page is bundled in this repository. It contains no client data.
 
 ## Local testing
 
-Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Test Client A` and `Test Provider LLC`.
+Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Jane Example` and `Example Care Agency`. Check the text and email links with `node --test link-messages.test.js`.
 
 ## Files
 
@@ -40,5 +38,5 @@ Serve this folder with a simple local web server and open the site in a browser.
 - `pdf-lib.min.js` — local copy of pdf-lib (no CDN)
 - `assets/plan-signatures-blank.pdf` — official blank Plan Signatures page
 - `assets/plan-signatures-blank.png` — the same blank page, used to build the image download
-- `assets/HomemadeApple-Regular.ttf` — open-licensed cursive font used for adopted signatures (SIL Open Font License; see `assets/OFL-HomemadeApple.txt`)
-- `assets/PatrickHand-Regular.ttf` — open-licensed print handwriting font used for dates, so digits stay separate (SIL Open Font License; see `assets/OFL-PatrickHand.txt`)
+- `assets/HomemadeApple-Regular.ttf`, `GreatVibes-Regular.ttf`, `Allura-Regular.ttf`, `Sacramento-Regular.ttf`, `AlexBrush-Regular.ttf`, `MrDafoe-Regular.ttf`, `Arizonia-Regular.ttf` — open-licensed handwriting fonts for the signature styles (SIL Open Font License; see `assets/OFL-HomemadeApple.txt` and `assets/OFL-signature-fonts.txt`)
+- `assets/PatrickHand-Regular.ttf` — open-licensed handwriting font kept with its license (`assets/OFL-PatrickHand.txt`)
