@@ -2,7 +2,7 @@
   "name": "pcp-signature-form",
   "private": true,
   "scripts": {
-    "test": "node tests/run.js"
+    "test": "node --test link-messages.test.js && node tests/browser.js"
   },
   "devDependencies": {
     "playwright": "1.49.1"
