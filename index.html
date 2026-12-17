@@ -4,229 +4,92 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Sign the official Plan Signatures page of your Person-Centered Plan. Nothing is sent to a server.">
+  <meta name="description" content="Sign the official Plan Signatures page of a Person-Centered Plan. Nothing is sent to a server.">
   <title>Person-Centered Plan (PCP) Signature</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d5c4d'/%3E%3Cpath d='M9 17.5l4 4 10-11' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
-    @font-face {
-      font-family: HomemadeApple;
-      src: url("assets/HomemadeApple-Regular.ttf") format("truetype");
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: PatrickHand;
-      src: url("assets/PatrickHand-Regular.ttf") format("truetype");
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
+    @font-face { font-family: HomemadeApple; src: url("assets/HomemadeApple-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: PatrickHand; src: url("assets/PatrickHand-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: ArchitectsDaughter; src: url("assets/fonts/ArchitectsDaughter-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: Handlee; src: url("assets/fonts/Handlee-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: Neucha; src: url("assets/fonts/Neucha.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: GochiHand; src: url("assets/fonts/GochiHand-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: ShortStack; src: url("assets/fonts/ShortStack-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: Dekko; src: url("assets/fonts/Dekko-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: CedarvilleCursive; src: url("assets/fonts/Cedarville-Cursive.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: Caveat; src: url("assets/fonts/Caveat.ttf") format("truetype"); font-weight: 100 700; font-display: swap; }
+    @font-face { font-family: ReenieBeanie; src: url("assets/fonts/ReenieBeanie.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: NothingYouCouldDo; src: url("assets/fonts/NothingYouCouldDo.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: LaBelleAurore; src: url("assets/fonts/LaBelleAurore.ttf") format("truetype"); font-weight: 400; font-display: swap; }
     :root {
-      --bg: #eef2f1;
-      --card: #ffffff;
-      --ink: #122018;
-      --muted: #3d4f47;
-      --line: #c5d0cb;
-      --teal: #0d5c4d;
-      --teal-dark: #08463b;
-      --teal-soft: #e6f3ef;
-      --warn: #8a1f11;
-      --warn-bg: #fdecea;
-      --focus: #0b6e99;
-      --pen: #1a2744;
-      --radius: 12px;
-      --btn-h: 52px;
+      --bg: #eef2f1; --card: #fff; --ink: #122018; --muted: #3d4f47; --line: #c5d0cb;
+      --teal: #0d5c4d; --teal-dark: #08463b; --teal-soft: #e6f3ef; --warn: #8a1f11; --warn-bg: #fdecea;
+      --focus: #0b6e99; --radius: 12px; --btn-h: 52px;
     }
     * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      font-size: 16px;
-      line-height: 1.45;
-    }
-    body {
-      padding: 16px 16px 40px;
-      padding-left: max(16px, env(safe-area-inset-left));
-      padding-right: max(16px, env(safe-area-inset-right));
-    }
-    main { max-width: 40rem; margin: 0 auto; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.45; }
+    body { padding: 16px 16px 40px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    main { max-width: 46rem; margin: 0 auto; }
     h1 { font-size: 1.45rem; line-height: 1.25; margin: 0 0 12px; }
-    h2 { font-size: 1.05rem; margin: 0 0 8px; }
+    h2 { font-size: 1.05rem; margin: 18px 0 8px; }
     p { margin: 0; }
-    .privacy, .note {
-      background: var(--teal-soft);
-      border: 1px solid #b7d4cc;
-      color: var(--teal-dark);
-      border-radius: var(--radius);
-      padding: 12px 14px;
-      margin: 0 0 16px;
-      font-size: 0.95rem;
+    .privacy, .note, .banner {
+      background: var(--teal-soft); border: 1px solid #b7d4cc; color: var(--teal-dark);
+      border-radius: var(--radius); padding: 12px 14px; margin: 0 0 16px; font-size: 0.95rem;
     }
     .note { background: #fff; border-color: var(--line); color: var(--muted); }
-    .card, .ack {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin: 0 0 16px;
-    }
+    .banner { background: #fff8e8; border-color: #ead7a1; color: #5c4814; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 0 0 16px; }
     .field { margin: 0 0 16px; }
     .field:last-child { margin-bottom: 0; }
-    label.field-label, .field-label, legend.field-label {
-      display: block;
-      font-weight: 650;
-      margin-bottom: 6px;
-    }
+    .grid { display: grid; gap: 12px; }
+    @media (min-width: 720px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+    label.field-label, .field-label, legend.field-label { display: block; font-weight: 650; margin-bottom: 6px; }
     fieldset.plain { border: 0; padding: 0; margin: 0 0 16px; }
     .optional { font-weight: 500; color: var(--muted); }
-    input[type="text"], input[type="date"] {
-      width: 100%;
-      min-height: 48px;
-      padding: 10px 12px;
-      border: 1.5px solid #8a9b94;
-      border-radius: 10px;
-      font-size: 16px;
-      color: var(--ink);
-      background: #fff;
+    input[type="text"], input[type="date"], select, textarea.link-box {
+      width: 100%; min-height: 48px; padding: 10px 12px; border: 1.5px solid #8a9b94; border-radius: 10px;
+      font-size: 16px; color: var(--ink); background: #fff;
     }
-    input:focus {
-      outline: 3px solid var(--focus);
-      outline-offset: 2px;
-      border-color: var(--focus);
-    }
-    .choice {
-      display: flex;
-      gap: 12px;
-      align-items: flex-start;
-      margin: 0 0 12px;
-    }
-    .choice input[type="checkbox"], .choice input[type="radio"] {
-      width: 24px;
-      height: 24px;
-      min-width: 24px;
-      margin-top: 2px;
-      accent-color: var(--teal);
-    }
+    textarea.link-box { min-height: 76px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86rem; }
+    input:focus, select:focus, textarea:focus { outline: 3px solid var(--focus); outline-offset: 2px; border-color: var(--focus); }
+    .choice { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 12px; }
+    .choice input { width: 24px; height: 24px; min-width: 24px; margin-top: 2px; accent-color: var(--teal); }
     .yesno { display: flex; gap: 16px; flex-wrap: wrap; }
-    .yesno label {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 48px;
-      font-weight: 650;
-      padding: 0 8px 0 0;
-    }
+    .yesno label { display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 650; }
     .yesno input { width: 24px; height: 24px; accent-color: var(--teal); }
-    .toggle {
-      display: flex;
-      width: 100%;
-      border: 1.5px solid var(--teal);
-      border-radius: 10px;
-      overflow: hidden;
-      background: #fff;
+    .mode { display: flex; flex-direction: column; gap: 8px; }
+    .mode label {
+      display: flex; gap: 12px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 10px;
+      padding: 12px; background: #fff; cursor: pointer;
     }
-    .toggle label {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 48px;
-      padding: 0;
-      text-align: center;
-      font-weight: 650;
-      font-size: 0.95rem;
-      cursor: pointer;
-      color: var(--teal-dark);
+    .mode input { width: 22px; height: 22px; min-width: 22px; margin-top: 2px; accent-color: var(--teal); }
+    .mode input:checked + span strong { color: var(--teal-dark); }
+    .mode label:has(input:checked) { border-color: var(--teal); background: var(--teal-soft); }
+    .hint { color: var(--muted); font-size: 0.92rem; }
+    .pad-wrap { border: 1.5px solid #8a9b94; border-radius: 10px; background: #fff; overflow: hidden; }
+    canvas.sig-pad { display: block; width: 100%; height: 160px; touch-action: none; cursor: crosshair; background: #fff; }
+    .pad-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+    .linkish { background: none; border: 0; color: var(--teal); font: inherit; font-weight: 700; text-decoration: underline; min-height: 44px; padding: 8px 4px; cursor: pointer; }
+    .linkish:focus { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+    .style-scroller { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; scroll-snap-type: x mandatory; }
+    .style-card {
+      scroll-snap-align: start; flex: 0 0 148px; min-height: 96px; border: 2px solid var(--line); border-radius: 10px;
+      background: #fff; padding: 6px 8px; text-align: left; cursor: pointer; color: inherit; font: inherit;
     }
-    .toggle input { position: absolute; opacity: 0; pointer-events: none; }
-    .toggle label:first-of-type { border-right: 1.5px solid var(--teal); }
-    .toggle input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
-    .toggle label > span, .toggle input:checked + span {
-      display: flex; align-items: center; justify-content: center;
-      width: 100%; min-height: 48px;
-    }
-    .toggle input:checked + span { background: var(--teal); color: #fff; }
-    .pad-wrap {
-      border: 1.5px solid #8a9b94;
-      border-radius: 10px;
-      background: #fff;
-      overflow: hidden;
-    }
-    canvas.sig-pad {
-      display: block;
-      width: 100%;
-      height: 180px;
-      touch-action: none;
-      cursor: crosshair;
-      background: #fff;
-    }
-    .pad-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .linkish, .office-link {
-      background: none;
-      border: 0;
-      color: var(--teal);
-      font: inherit;
-      font-weight: 700;
-      text-decoration: underline;
-      min-height: 44px;
-      padding: 8px 4px;
-      cursor: pointer;
-    }
-    .office-link {
-      display: inline-block;
-      font-weight: 600;
-      font-size: 0.92rem;
-      color: var(--muted);
-    }
-    .linkish:focus, .office-link:focus {
-      outline: 3px solid var(--focus);
-      outline-offset: 2px;
-      border-radius: 6px;
-    }
-    .adopt-preview {
-      min-height: 120px;
-      border: 1.5px dashed #8a9b94;
-      border-radius: 10px;
-      background: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      text-align: center;
-    }
-    .adopt-preview .script {
-      font-family: HomemadeApple, cursive;
-      font-size: 2rem;
-      line-height: 1.3;
-      color: var(--pen);
-      word-break: break-word;
-      transform: rotate(-2.5deg);
-    }
-    .adopt-preview .placeholder { color: var(--muted); }
+    .style-card[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); }
+    .style-card:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .style-card .label { display: block; font-size: 0.78rem; font-weight: 750; color: var(--teal-dark); margin-bottom: 2px; }
+    .style-card canvas, .preview-canvas { width: 100%; height: 52px; display: block; background: transparent; }
+    .preview-box { border: 1.5px dashed #8a9b94; border-radius: 10px; background: #fff; padding: 8px 10px; margin-top: 8px; }
+    .preview-box canvas { width: 100%; height: 84px; display: block; }
     .status { min-height: 1.4em; margin: 0 0 12px; font-weight: 650; }
     .status.error { color: var(--warn); background: var(--warn-bg); border-radius: 8px; padding: 10px 12px; }
     .status.ok { color: var(--teal-dark); background: var(--teal-soft); border-radius: 8px; padding: 10px 12px; }
     .actions { display: flex; flex-direction: column; gap: 10px; }
     button.btn {
-      width: 100%;
-      min-height: var(--btn-h);
-      padding: 12px 16px;
-      border: 0;
-      border-radius: 10px;
-      font: inherit;
-      font-weight: 700;
-      font-size: 1.05rem;
-      cursor: pointer;
+      width: 100%; min-height: var(--btn-h); padding: 12px 16px; border: 0; border-radius: 10px;
+      font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer;
     }
     button.btn:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
     button.btn-primary { background: var(--teal); color: #fff; }
@@ -235,131 +98,200 @@
     button.btn-ghost { background: transparent; color: var(--teal-dark); border: 2px solid #9bb3ac; }
     footer { margin-top: 18px; color: var(--muted); font-size: 0.9rem; }
     footer p { margin: 0 0 10px; }
-    .hint { color: var(--muted); }
+    .agency-line { font-weight: 650; margin-top: 8px; }
   </style>
 </head>
 <body>
   <main>
     <h1>Person-Centered Plan (PCP) Signature</h1>
-    <p class="privacy">This page stays on your phone or computer. Nothing you enter is sent to a server. When you are done, download or share the signed Plan Signatures page and send it back to your care team.</p>
-    <p class="note">This fills Section I of the official NC Plan Signatures page. Your name is added at the top. Date of birth, Medicaid ID, and record number are left blank for your care team. Sections II through IV are left blank for staff.</p>
+    <p class="privacy">This page stays on your phone or computer. Nothing you type is sent to a server. When you are done, download or share the signed Plan Signatures page.</p>
+    <p class="banner" id="client-banner" hidden>You are signing your person-centered plan. Confirm your name and the header details, choose a signature and a handwritten print style, then sign.</p>
+    <p class="note" id="reply-note" hidden></p>
 
     <form id="sign-form" class="card" novalidate>
-      <div class="field">
-        <label class="field-label" for="full-name">Full name</label>
-        <input type="text" id="full-name" name="fullName" autocomplete="name" required maxlength="200" placeholder="Type your full name">
-      </div>
-      <div class="field">
-        <label class="field-label" for="provider-name">Provider name <span class="optional">(optional, for the office proof file only)</span></label>
-        <input type="text" id="provider-name" name="providerName" autocomplete="organization" maxlength="200" placeholder="Optional">
-      </div>
-      <div class="field">
-        <label class="field-label" for="sign-date">Date</label>
-        <input type="date" id="sign-date" name="signatureDate" required>
-      </div>
-
-      <fieldset class="plain" aria-labelledby="section-i-label">
-        <legend class="field-label" id="section-i-label">Section I — Person receiving services</legend>
-        <div class="choice">
-          <input type="checkbox" id="chk-agree" name="agreeWithPcp" required>
-          <label for="chk-agree">I confirm and agree with my involvement in the development of this PCP. My signature means that I agree with the services and supports to be provided.</label>
-        </div>
-        <div class="choice">
-          <input type="checkbox" id="chk-providers" name="choiceOfProviders" required>
-          <label for="chk-providers">I understand that I have the choice of service providers and may change service providers at any time, by contacting the person responsible for this PCP.</label>
+      <fieldset class="plain">
+        <legend class="field-label">What do you want to do?</legend>
+        <div class="mode">
+          <label>
+            <input type="radio" name="form-mode" id="form-mode-new" value="new" checked>
+            <span><strong>Create a new PCP signature form</strong><br><span class="hint">Starts from the blank official NC Plan Signatures page.</span></span>
+          </label>
+          <label>
+            <input type="radio" name="form-mode" id="form-mode-upload" value="upload">
+            <span><strong>Sign a current PCP form</strong><br><span class="hint">Upload an existing Plan Signatures PDF and add signatures, print names, and dates. What is already on the file stays. Leave a header box empty to keep the value already printed there.</span></span>
+          </label>
         </div>
       </fieldset>
 
+      <div id="upload-panel" class="field" hidden>
+        <label class="field-label" for="pdf-file">Current Plan Signatures PDF</label>
+        <input type="file" id="pdf-file" accept="application/pdf,.pdf">
+        <p class="hint" id="upload-status" style="margin-top:8px;">Choose the one-page Plan Signatures sheet. Signatures you add are stamped on top. Existing writing is not erased.</p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="provider-select">Provider / case management agency</label>
+        <select id="provider-select" name="provider">
+          <option value="">Choose a provider</option>
+        </select>
+        <div id="provider-custom-wrap" class="field" hidden style="margin-top:10px;">
+          <label class="field-label" for="provider-custom">Type the provider name</label>
+          <input type="text" id="provider-custom" name="providerCustom" maxlength="120" autocomplete="organization" placeholder="Provider name">
+        </div>
+        <p class="agency-line" id="agency-line">Case management agency on the form: —</p>
+      </div>
+
+      <h2>Header on the form <span class="optional">(optional)</span></h2>
+      <p class="hint" style="margin-bottom:12px;">Name, date of birth, Medicaid ID, and record number print on the top line. Any box you leave empty stays blank.</p>
+      <div class="grid two">
+        <div class="field">
+          <label class="field-label" for="full-name">Name</label>
+          <input type="text" id="full-name" name="fullName" autocomplete="name" maxlength="80" placeholder="Full name">
+        </div>
+        <div class="field">
+          <label class="field-label" for="dob">Date of birth</label>
+          <input type="date" id="dob" name="dob">
+        </div>
+        <div class="field">
+          <label class="field-label" for="medicaid-id">Medicaid ID</label>
+          <input type="text" id="medicaid-id" name="medicaidId" maxlength="20" autocomplete="off" inputmode="text" placeholder="Optional">
+        </div>
+        <div class="field">
+          <label class="field-label" for="record-number">Record #</label>
+          <input type="text" id="record-number" name="recordNumber" maxlength="20" autocomplete="off" placeholder="Optional">
+        </div>
+      </div>
+
+      <div id="staff-panel">
+        <h2>Send a link to the client</h2>
+        <p class="hint">The link opens this page so the client can confirm, pick a signature and a handwritten print style, and sign. A reply code already in the address is kept.</p>
+        <div class="choice" style="margin-top:12px;">
+          <input type="checkbox" id="include-prefill">
+          <label for="include-prefill">Include name, date of birth, Medicaid ID, record number, and provider in the link</label>
+        </div>
+        <p class="hint">Leave this off for a text message. When it is on, those details sit only in the private part of the link (after #). They are removed from the address bar when the page opens, and they are not sent to GitHub or any other server.</p>
+        <label class="field-label" for="client-link" style="margin-top:10px;">Client link</label>
+        <textarea id="client-link" class="link-box" readonly rows="3"></textarea>
+        <div class="actions" style="margin-top:10px;">
+          <button type="button" class="btn btn-secondary" id="btn-copy-link">Copy client link</button>
+          <button type="button" class="btn btn-ghost" id="btn-prefill">Download pre-filled PDF</button>
+        </div>
+      </div>
+    </form>
+
+    <form id="section-form" class="card" novalidate>
+      <h2>Section I — Person receiving services</h2>
+      <div class="field">
+        <label class="field-label" for="sign-date">Date signed</label>
+        <input type="date" id="sign-date" name="signatureDate" required>
+      </div>
+      <div class="choice">
+        <input type="checkbox" id="chk-agree" name="agreeWithPcp">
+        <label for="chk-agree">I confirm and agree with my involvement in the development of this PCP. My signature means that I agree with the services and supports to be provided.</label>
+      </div>
+      <div class="choice">
+        <input type="checkbox" id="chk-providers" name="choiceOfProviders">
+        <label for="chk-providers">I understand that I have the choice of service providers and may change service providers at any time, by contacting the person responsible for this PCP.</label>
+      </div>
       <fieldset class="plain">
         <legend class="field-label">Legally responsible person: Self?</legend>
         <div class="yesno">
-          <label><input type="radio" name="lrp-self" id="lrp-yes" value="yes" required> Yes</label>
+          <label><input type="radio" name="lrp-self" id="lrp-yes" value="yes"> Yes</label>
           <label><input type="radio" name="lrp-self" id="lrp-no" value="no"> No</label>
         </div>
       </fieldset>
 
-      <fieldset class="plain">
-        <legend class="field-label">Your signature</legend>
-        <div class="toggle" role="radiogroup" aria-label="Signature method">
-          <label>
-            <input type="radio" name="sig-method" id="method-drawn" value="drawn" checked>
-            <span>Draw signature</span>
-          </label>
-          <label>
-            <input type="radio" name="sig-method" id="method-adopted" value="adopted">
-            <span>Type and adopt</span>
-          </label>
-        </div>
-      </fieldset>
-
-      <div id="draw-panel" class="field">
-        <label class="field-label" for="signature-pad">Draw your signature</label>
-        <div class="pad-wrap">
-          <canvas id="signature-pad" class="sig-pad" width="343" height="180" role="img" aria-label="Signature drawing pad. Draw with your finger or mouse."></canvas>
-        </div>
-        <div class="pad-actions">
-          <span class="hint">Use your finger or mouse.</span>
-          <button type="button" class="linkish" id="clear-pad">Clear signature</button>
-        </div>
-      </div>
-      <div id="adopt-panel" class="field" hidden>
-        <p class="field-label" id="adopt-label">Adopted signature preview</p>
-        <div class="adopt-preview" aria-labelledby="adopt-label">
-          <p id="adopt-script" class="placeholder">Type your full name above to preview your signature.</p>
-        </div>
-        <p class="hint" style="margin-top:8px;">This uses the name you typed, in a natural handwriting style, as your adopted signature.</p>
-      </div>
-
-      <div id="lrp-panel" hidden>
-        <h2>Legally responsible person</h2>
-        <p class="hint" style="margin-bottom:12px;">Fill this in only if you are not your own legally responsible person.</p>
-        <div class="field">
-          <label class="field-label" for="lrp-name">Printed name of legally responsible person</label>
-          <input type="text" id="lrp-name" name="lrpPrintName" maxlength="200" autocomplete="name">
-        </div>
-        <div class="field">
-          <label class="field-label" for="lrp-relationship">Relationship to the individual</label>
-          <input type="text" id="lrp-relationship" name="lrpRelationship" maxlength="120">
-        </div>
-        <div class="field">
-          <label class="field-label" for="lrp-date">Date</label>
-          <input type="date" id="lrp-date" name="lrpSignatureDate">
-        </div>
-        <fieldset class="plain">
-          <legend class="field-label">Legally responsible person signature</legend>
-          <div class="toggle" role="radiogroup" aria-label="LRP signature method">
-            <label>
-              <input type="radio" name="lrp-sig-method" id="lrp-method-drawn" value="drawn" checked>
-              <span>Draw signature</span>
-            </label>
-            <label>
-              <input type="radio" name="lrp-sig-method" id="lrp-method-adopted" value="adopted">
-              <span>Type and adopt</span>
-            </label>
-          </div>
-        </fieldset>
-        <div id="lrp-draw-panel" class="field">
-          <label class="field-label" for="lrp-signature-pad">Draw the legally responsible person’s signature</label>
-          <div class="pad-wrap">
-            <canvas id="lrp-signature-pad" class="sig-pad" width="343" height="180" role="img" aria-label="Legally responsible person signature pad."></canvas>
-          </div>
-          <div class="pad-actions">
-            <span class="hint">Use your finger or mouse.</span>
-            <button type="button" class="linkish" id="clear-lrp-pad">Clear signature</button>
-          </div>
-        </div>
-        <div id="lrp-adopt-panel" class="field" hidden>
-          <p class="field-label" id="lrp-adopt-label">Adopted signature preview</p>
-          <div class="adopt-preview" aria-labelledby="lrp-adopt-label">
-            <p id="lrp-adopt-script" class="placeholder">Type the printed name above to preview the signature.</p>
-          </div>
+      <div class="field">
+        <p class="field-label" id="sig-label">Signature</p>
+        <p class="hint">Pick a pen, or draw. The date is written with that same pen: same ink, same stroke, same slant.</p>
+        <div id="sig-styles" class="style-scroller" role="group" aria-labelledby="sig-label" data-selected="gel"></div>
+        <div class="preview-box" aria-hidden="true"><canvas id="sig-preview" class="preview-canvas" width="640" height="168"></canvas></div>
+        <div id="sig-draw-panel" class="field" hidden style="margin-top:10px;">
+          <label class="field-label" for="signature-pad">Draw your signature</label>
+          <div class="pad-wrap"><canvas id="signature-pad" class="sig-pad" width="600" height="160"></canvas></div>
+          <div class="pad-actions"><span class="hint">Use your finger or mouse.</span><button type="button" class="linkish" id="clear-pad">Clear signature</button></div>
         </div>
       </div>
 
       <div class="field">
-        <div class="choice">
-          <input type="checkbox" id="consent" name="consent" required>
-          <label for="consent">I agree that the signature above is my electronic signature, and that it has the same effect as signing on paper. I have reviewed and agree with my Person-Centered Plan and crisis plan.</label>
+        <label class="field-label" for="print-name">Print name</label>
+        <input type="text" id="print-name" maxlength="80" autocomplete="name">
+        <p class="hint" style="margin-top:8px;">Hand-printed letters, the way a person prints their name. Not cursive, and not a typed computer font. Ink follows the signature you picked.</p>
+        <div id="print-styles" class="style-scroller" role="group" aria-label="Handwritten print style" data-selected="neat"></div>
+        <div class="preview-box" aria-hidden="true"><canvas id="print-preview" class="preview-canvas" width="640" height="168"></canvas></div>
+        <div id="print-draw-panel" class="field" hidden style="margin-top:10px;">
+          <label class="field-label" for="print-pad">Draw the printed name</label>
+          <div class="pad-wrap"><canvas id="print-pad" class="sig-pad" width="600" height="160"></canvas></div>
+          <div class="pad-actions"><span class="hint">Print the letters. Do not sign in cursive here.</span><button type="button" class="linkish" id="clear-print">Clear printed name</button></div>
+        </div>
+      </div>
+
+      <div id="lrp-panel" hidden>
+        <h2>Legally responsible person</h2>
+        <p class="hint" style="margin-bottom:12px;">Only if you are not your own legally responsible person.</p>
+        <div class="field">
+          <label class="field-label" for="lrp-name">Printed name of legally responsible person</label>
+          <input type="text" id="lrp-name" maxlength="80" autocomplete="name">
+        </div>
+        <div class="field">
+          <label class="field-label" for="lrp-relationship">Relationship to the individual</label>
+          <input type="text" id="lrp-relationship" maxlength="80">
+        </div>
+        <div class="field">
+          <label class="field-label" for="lrp-date">Date</label>
+          <input type="date" id="lrp-date">
+        </div>
+        <p class="field-label">Legally responsible person signature</p>
+        <div id="lrp-sig-styles" class="style-scroller" role="group" aria-label="LRP signature style" data-selected="gel"></div>
+        <div id="lrp-draw-panel" class="field" hidden>
+          <div class="pad-wrap"><canvas id="lrp-signature-pad" class="sig-pad" width="600" height="160"></canvas></div>
+          <div class="pad-actions"><span class="hint">Draw the signature.</span><button type="button" class="linkish" id="clear-lrp-pad">Clear signature</button></div>
+        </div>
+        <p class="field-label" style="margin-top:8px;">Legally responsible person print name</p>
+        <div id="lrp-print-styles" class="style-scroller" role="group" aria-label="LRP print style" data-selected="neat"></div>
+        <div id="lrp-print-draw-panel" class="field" hidden>
+          <div class="pad-wrap"><canvas id="lrp-print-pad" class="sig-pad" width="600" height="160"></canvas></div>
+          <div class="pad-actions"><span class="hint">Print the name.</span><button type="button" class="linkish" id="clear-lrp-print">Clear printed name</button></div>
+        </div>
+      </div>
+
+      <div class="choice">
+        <input type="checkbox" id="consent">
+        <label for="consent">I agree that the signature above is my electronic signature, and that it has the same effect as signing on paper. I have reviewed and agree with my Person-Centered Plan and crisis plan.</label>
+      </div>
+    </form>
+
+    <form id="qp-form" class="card" novalidate>
+      <h2>Section II — Person responsible for the PCP</h2>
+      <div class="choice">
+        <input type="checkbox" id="qp-enable">
+        <label for="qp-enable">Also sign as the QP / person responsible for this PCP</label>
+      </div>
+      <div id="qp-panel" hidden>
+        <div class="field">
+          <label class="field-label" for="qp-name">QP name</label>
+          <input type="text" id="qp-name" maxlength="80" autocomplete="name">
+        </div>
+        <div class="field">
+          <label class="field-label" for="qp-print-name">QP print name</label>
+          <input type="text" id="qp-print-name" maxlength="80" autocomplete="name">
+        </div>
+        <div class="field">
+          <label class="field-label" for="qp-date">Date</label>
+          <input type="date" id="qp-date">
+        </div>
+        <p class="field-label">QP signature</p>
+        <p class="hint">The date uses this same pen.</p>
+        <div id="qp-sig-styles" class="style-scroller" role="group" aria-label="QP signature style" data-selected="school"></div>
+        <div id="qp-draw-panel" class="field" hidden>
+          <div class="pad-wrap"><canvas id="qp-signature-pad" class="sig-pad" width="600" height="160"></canvas></div>
+          <div class="pad-actions"><span class="hint">Draw the signature.</span><button type="button" class="linkish" id="clear-qp-pad">Clear signature</button></div>
+        </div>
+        <p class="field-label">QP print name style</p>
+        <div id="qp-print-styles" class="style-scroller" role="group" aria-label="QP print style" data-selected="relaxed"></div>
+        <div id="qp-print-draw-panel" class="field" hidden>
+          <div class="pad-wrap"><canvas id="qp-print-pad" class="sig-pad" width="600" height="160"></canvas></div>
+          <div class="pad-actions"><span class="hint">Print the name.</span><button type="button" class="linkish" id="clear-qp-print">Clear printed name</button></div>
         </div>
       </div>
     </form>
@@ -371,937 +303,12 @@
       <button type="button" class="btn btn-ghost" id="btn-share">Share</button>
     </div>
     <footer>
-      <p>Your signed PDF is the official Plan Signatures page. Date of birth, Medicaid ID, and record number stay blank so your care team can add them. Staff complete Sections II through IV.</p>
-      <p><button type="button" class="office-link" id="btn-json">Download proof file (for office use)</button></p>
+      <p>The signed PDF is the Plan Signatures page. Empty header boxes stay empty. The I/DD services box is never checked. Staff can still complete anything this page does not fill in.</p>
+      <p><button type="button" class="linkish" id="btn-json">Download proof file (for office use)</button></p>
     </footer>
   </main>
   <script src="pdf-lib.min.js"></script>
-  <script>
-    (function () {
-      "use strict";
-
-      var INK = "#1a2744";
-      var INK_RGB = [0.10, 0.15, 0.27];
-      var TITLE = "Person-Centered Plan (PCP) Signature";
-      var ACK_TEXT = "I confirm and agree with my involvement in the development of this PCP. My signature means that I agree with the services and supports to be provided.";
-      var PAGE_H = 792;
-      var PAGE_W = 612;
-      var FIELDS = {
-        headerName: { x: 62, baselineTop: 46.8, maxW: 130, size: 10 },
-        checks: {
-          agree: { x: 53.28, top: 76.8, size: 6.96 },
-          providers: { x: 53.28, top: 95.18, size: 6.96 },
-          idd: { x: 53.28, top: 113.54, size: 6.96 },
-          selfYes: { x: 194.78, top: 147.98, size: 6.96 },
-          selfNo: { x: 225.77, top: 147.98, size: 6.96 }
-        },
-        person: {
-          sig: { x: 75.2, lineTop: 175.82, maxW: 172.5, h: 12.8, hang: 1.6 },
-          print: { x: 298, baselineTop: 174.3, maxW: 170, size: 9 },
-          date: { x: 518.4, lineTop: 175.82, maxW: 44.64, maxH: 16.5, hang: 1.8 }
-        },
-        lrp: {
-          sig: { x: 75.2, lineTop: 205.7, maxW: 172.5, h: 12.8, hang: 1.6 },
-          print: { x: 298, baselineTop: 204.18, maxW: 170, size: 9 },
-          date: { x: 518.4, lineTop: 205.7, maxW: 44.64, maxH: 16.5, hang: 1.8 },
-          relationship: { x: 152, baselineTop: 224.0, maxW: 138, size: 9 }
-        }
-      };
-
-      var nameInput = document.getElementById("full-name");
-      var providerInput = document.getElementById("provider-name");
-      var dateInput = document.getElementById("sign-date");
-      var consent = document.getElementById("consent");
-      var chkAgree = document.getElementById("chk-agree");
-      var chkProviders = document.getElementById("chk-providers");
-      var lrpPanel = document.getElementById("lrp-panel");
-      var lrpName = document.getElementById("lrp-name");
-      var lrpRel = document.getElementById("lrp-relationship");
-      var lrpDate = document.getElementById("lrp-date");
-      var drawPanel = document.getElementById("draw-panel");
-      var adoptPanel = document.getElementById("adopt-panel");
-      var adoptScript = document.getElementById("adopt-script");
-      var lrpDrawPanel = document.getElementById("lrp-draw-panel");
-      var lrpAdoptPanel = document.getElementById("lrp-adopt-panel");
-      var lrpAdoptScript = document.getElementById("lrp-adopt-script");
-      var statusEl = document.getElementById("status");
-
-      var assets = { pdf: null, font: null, blankImg: null, ready: null };
-
-      function todayLocalISO() {
-        var d = new Date();
-        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      }
-      dateInput.value = todayLocalISO();
-      lrpDate.value = todayLocalISO();
-
-      function formatMDYYYY(iso) {
-        if (!iso) return "";
-        var p = iso.split("-");
-        if (p.length !== 3) return iso;
-        return p[1].padStart(2, "0") + "/" + p[2].padStart(2, "0") + "/" + p[0];
-      }
-
-      function method(name) {
-        var el = document.querySelector('input[name="' + name + '"]:checked');
-        return el ? el.value : "drawn";
-      }
-      function lrpSelf() {
-        var el = document.querySelector('input[name="lrp-self"]:checked');
-        return el ? el.value : "";
-      }
-      function setStatus(message, kind) {
-        statusEl.textContent = message || "";
-        statusEl.className = "status" + (kind ? " " + kind : "");
-      }
-
-      function hashSeed(str) {
-        var h = 2166136261;
-        for (var i = 0; i < str.length; i++) {
-          h ^= str.charCodeAt(i);
-          h = Math.imul(h, 16777619);
-        }
-        return (h >>> 0) || 1;
-      }
-      function rngFrom(seed) {
-        var s = seed;
-        return function () {
-          s = (Math.imul(16807, s) + 0) % 2147483647;
-          if (s <= 0) s += 2147483646;
-          return (s - 1) / 2147483646;
-        };
-      }
-
-      function renderHandwriting(text, opts) {
-        opts = opts || {};
-        var baseSize = opts.fontSize || 72;
-        var dpr = 2;
-        var rand = rngFrom(hashSeed(text + (opts.salt || "")));
-        var measure = document.createElement("canvas").getContext("2d");
-        var widths = [];
-        var natural = 0;
-        for (var i = 0; i < text.length; i++) {
-          var size = baseSize * (0.95 + rand() * 0.08);
-          measure.font = size + "px HomemadeApple, cursive";
-          var w = measure.measureText(text[i]).width;
-          widths.push({ ch: text[i], size: size, w: w });
-          natural += w;
-        }
-        var minGap = baseSize * 0.02;
-        var maxGap = baseSize * 0.4;
-        var gaps = Math.max(0, text.length - 1);
-        var gap = minGap;
-        // Stretch short adopted signatures along the line; shrink long ones to fit.
-        var targetAspect = opts.targetAspect || 0;
-        if (targetAspect > 0 && text.length > 0) {
-          var cropH = baseSize * 0.82;
-          var targetW = targetAspect * cropH;
-          if (gaps > 0) {
-            var needed = (targetW - natural) / gaps;
-            if (needed > maxGap) gap = maxGap;
-            else if (needed > minGap) gap = needed;
-            else gap = minGap;
-          }
-        }
-        var total = natural + gap * gaps + baseSize * 0.35;
-        var width = Math.max(opts.width || 1000, Math.ceil(total + 40));
-        var height = opts.height || 240;
-        var canvas = document.createElement("canvas");
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
-        var ctx = canvas.getContext("2d");
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, width, height);
-        var tilt = ((opts.tilt != null ? opts.tilt : -3.2) + (rand() - 0.5) * 1.4) * Math.PI / 180;
-        ctx.translate(16, height * 0.72);
-        ctx.rotate(tilt);
-        ctx.fillStyle = INK;
-        ctx.textBaseline = "alphabetic";
-        var x = 0;
-        for (var i = 0; i < widths.length; i++) {
-          var item = widths[i];
-          var yj = (rand() - 0.5) * baseSize * 0.05;
-          ctx.save();
-          ctx.translate(x, yj);
-          ctx.rotate((rand() - 0.5) * 0.03);
-          ctx.font = item.size + "px HomemadeApple, cursive";
-          ctx.fillText(item.ch, 0, 0);
-          ctx.restore();
-          x += item.w + (i < widths.length - 1 ? gap : 0);
-        }
-        return tightPng(canvas, dpr);
-      }
-
-      function tightPng(source, dpr) {
-        var ctx = source.getContext("2d");
-        var w = source.width, h = source.height;
-        var data = ctx.getImageData(0, 0, w, h).data;
-        var minX = w, minY = h, maxX = 0, maxY = 0, found = false;
-        for (var y = 0; y < h; y++) {
-          for (var x = 0; x < w; x++) {
-            if (data[(y * w + x) * 4 + 3] > 20) {
-              found = true;
-              if (x < minX) minX = x;
-              if (y < minY) minY = y;
-              if (x > maxX) maxX = x;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-        if (!found) return source.toDataURL("image/png");
-        var pad = 4 * (dpr || 1);
-        minX = Math.max(0, minX - pad);
-        minY = Math.max(0, minY - pad);
-        maxX = Math.min(w - 1, maxX + pad);
-        maxY = Math.min(h - 1, maxY + pad);
-        var cw = maxX - minX + 1, ch = maxY - minY + 1;
-        var out = document.createElement("canvas");
-        out.width = cw;
-        out.height = ch;
-        out.getContext("2d").drawImage(source, minX, minY, cw, ch, 0, 0, cw, ch);
-        return out.toDataURL("image/png");
-      }
-
-      function SignaturePad(canvas) {
-        this.canvas = canvas;
-        this.ctx = canvas.getContext("2d");
-        this.strokes = [];
-        this.current = null;
-        this.inkLength = 0;
-        this._drawing = false;
-        var self = this;
-        this._onDown = function (e) { self.start(e); };
-        this._onMove = function (e) { self.move(e); };
-        this._onUp = function (e) { self.end(e); };
-        canvas.addEventListener("pointerdown", this._onDown);
-        canvas.addEventListener("pointermove", this._onMove);
-        canvas.addEventListener("pointerup", this._onUp);
-        canvas.addEventListener("pointercancel", this._onUp);
-        canvas.addEventListener("pointerleave", this._onUp);
-        window.addEventListener("resize", function () { self.fit(); });
-        this.fit();
-      }
-      SignaturePad.prototype.fit = function () {
-        var cssW = this.canvas.clientWidth || 343;
-        var cssH = this.canvas.clientHeight || 180;
-        var dpr = Math.max(window.devicePixelRatio || 1, 1);
-        this.canvas.width = Math.round(cssW * dpr);
-        this.canvas.height = Math.round(cssH * dpr);
-        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        this.redraw();
-      };
-      SignaturePad.prototype.pos = function (e) {
-        var r = this.canvas.getBoundingClientRect();
-        return { x: e.clientX - r.left, y: e.clientY - r.top, t: (typeof performance !== "undefined" ? performance.now() : Date.now()) };
-      };
-      SignaturePad.prototype.start = function (e) {
-        if (e.buttons !== undefined && e.buttons !== 1 && e.pointerType === "mouse") return;
-        e.preventDefault();
-        this._drawing = true;
-        var p = this.pos(e);
-        p.w = 2.4;
-        this.current = [p];
-        this.strokes.push(this.current);
-        if (this.canvas.setPointerCapture) {
-          try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
-        }
-        this.redraw();
-      };
-      SignaturePad.prototype.move = function (e) {
-        if (!this._drawing || !this.current) return;
-        e.preventDefault();
-        var p = this.pos(e);
-        var prev = this.current[this.current.length - 1];
-        var dist = Math.hypot(p.x - prev.x, p.y - prev.y);
-        if (dist < 0.4) return;
-        var dt = Math.max(1, p.t - prev.t);
-        var v = dist / dt;
-        var raw = 3.1 - Math.min(v, 1.8) / 1.8 * 2.2;
-        if (raw < 0.85) raw = 0.85;
-        p.w = prev.w * 0.65 + raw * 0.35;
-        this.current.push(p);
-        this.inkLength += dist;
-        this.redraw();
-      };
-      SignaturePad.prototype.end = function (e) {
-        if (!this._drawing) return;
-        this._drawing = false;
-        if (this.current && this.current.length === 1) this.inkLength += 8;
-        this.current = null;
-        if (e && this.canvas.releasePointerCapture) {
-          try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) {}
-        }
-        this.redraw();
-      };
-      SignaturePad.prototype.clear = function () {
-        this.strokes = [];
-        this.current = null;
-        this.inkLength = 0;
-        this.redraw();
-      };
-      SignaturePad.prototype.smooth = function (pts) {
-        if (pts.length < 3) return pts.slice();
-        var out = [pts[0]];
-        for (var i = 1; i < pts.length - 1; i++) {
-          var p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
-          out.push({
-            x: (p0.x + 2 * p1.x + p2.x) / 4,
-            y: (p0.y + 2 * p1.y + p2.y) / 4,
-            w: p1.w,
-            t: p1.t
-          });
-        }
-        out.push(pts[pts.length - 1]);
-        return out;
-      };
-      SignaturePad.prototype.redraw = function () {
-        var ctx = this.ctx;
-        var w = this.canvas.clientWidth || 343;
-        var h = this.canvas.clientHeight || 180;
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        ctx.restore();
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.strokeStyle = INK;
-        ctx.fillStyle = INK;
-        for (var s = 0; s < this.strokes.length; s++) {
-          var raw = this.strokes[s];
-          if (!raw.length) continue;
-          var pts = this.smooth(raw);
-          if (pts.length === 1) {
-            ctx.beginPath();
-            ctx.arc(pts[0].x, pts[0].y, (pts[0].w || 2) / 2, 0, Math.PI * 2);
-            ctx.fill();
-            continue;
-          }
-          for (var i = 1; i < pts.length; i++) {
-            var a = pts[i - 1], b = pts[i];
-            var midX = (a.x + b.x) / 2;
-            var midY = (a.y + b.y) / 2;
-            ctx.beginPath();
-            ctx.lineWidth = b.w || 2;
-            if (i === 1) ctx.moveTo(a.x, a.y);
-            else ctx.moveTo((pts[i - 2].x + a.x) / 2, (pts[i - 2].y + a.y) / 2);
-            ctx.quadraticCurveTo(a.x, a.y, midX, midY);
-            ctx.stroke();
-          }
-        }
-      };
-      SignaturePad.prototype.toPng = function () {
-        if (!this.strokes.length) return null;
-        var cssW = this.canvas.clientWidth || 343;
-        var cssH = this.canvas.clientHeight || 180;
-        var dpr = 2;
-        var c = document.createElement("canvas");
-        c.width = cssW * dpr;
-        c.height = cssH * dpr;
-        var ctx = c.getContext("2d");
-        ctx.scale(dpr, dpr);
-        var saved = { canvas: this.canvas, ctx: this.ctx };
-        this.ctx = ctx;
-        this.redraw();
-        this.ctx = saved.ctx;
-        return tightPng(c, dpr);
-      };
-
-      var personPad = new SignaturePad(document.getElementById("signature-pad"));
-      var lrpPad = new SignaturePad(document.getElementById("lrp-signature-pad"));
-      document.getElementById("clear-pad").addEventListener("click", function () { personPad.clear(); });
-      document.getElementById("clear-lrp-pad").addEventListener("click", function () { lrpPad.clear(); });
-
-      function updateAdopt(el, name, emptyText) {
-        var n = (name || "").trim();
-        if (!n) {
-          el.className = "placeholder";
-          el.textContent = emptyText;
-        } else {
-          el.className = "script";
-          el.textContent = n;
-        }
-      }
-      function updateMethodPanels() {
-        var drawn = method("sig-method") === "drawn";
-        drawPanel.hidden = !drawn;
-        adoptPanel.hidden = drawn;
-        if (!drawn) updateAdopt(adoptScript, nameInput.value, "Type your full name above to preview your signature.");
-        else personPad.fit();
-      }
-      function updateLrpMethodPanels() {
-        var drawn = method("lrp-sig-method") === "drawn";
-        lrpDrawPanel.hidden = !drawn;
-        lrpAdoptPanel.hidden = drawn;
-        if (!drawn) updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature.");
-        else lrpPad.fit();
-      }
-      function updateLrpVisibility() {
-        var show = lrpSelf() === "no";
-        lrpPanel.hidden = !show;
-        if (show) updateLrpMethodPanels();
-      }
-      document.querySelectorAll('input[name="sig-method"]').forEach(function (el) { el.addEventListener("change", updateMethodPanels); });
-      document.querySelectorAll('input[name="lrp-sig-method"]').forEach(function (el) { el.addEventListener("change", updateLrpMethodPanels); });
-      document.querySelectorAll('input[name="lrp-self"]').forEach(function (el) { el.addEventListener("change", updateLrpVisibility); });
-      nameInput.addEventListener("input", function () { updateAdopt(adoptScript, nameInput.value, "Type your full name above to preview your signature."); });
-      lrpName.addEventListener("input", function () { updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature."); });
-
-      function whenFontReady() {
-        if (!document.fonts || !document.fonts.load) return Promise.resolve();
-        return Promise.all([
-          document.fonts.load("72px HomemadeApple"),
-          document.fonts.load("64px PatrickHand")
-        ]).then(function () { return document.fonts.ready; }).catch(function () { return null; });
-      }
-      function loadAssets() {
-        if (assets.ready) return assets.ready;
-        assets.ready = Promise.all([
-          fetch("assets/plan-signatures-blank.pdf").then(function (r) { if (!r.ok) throw new Error("pdf"); return r.arrayBuffer(); }),
-          fetch("assets/HomemadeApple-Regular.ttf").then(function (r) { if (!r.ok) throw new Error("font"); return r.arrayBuffer(); }),
-          new Promise(function (resolve, reject) {
-            var img = new Image();
-            img.onload = function () { resolve(img); };
-            img.onerror = function () { reject(new Error("png")); };
-            img.src = "assets/plan-signatures-blank.png";
-          }),
-          whenFontReady()
-        ]).then(function (vals) {
-          assets.pdf = vals[0];
-          assets.font = vals[1];
-          assets.blankImg = vals[2];
-          return assets;
-        });
-        return assets.ready;
-      }
-      loadAssets().catch(function () {
-        setStatus("The form files did not load. Check your connection and refresh the page.", "error");
-      });
-
-      function signaturePngFor(kind) {
-        var field = kind === "lrp" ? FIELDS.lrp.sig : FIELDS.person.sig;
-        var aspect = field.maxW / field.h;
-        if (kind === "lrp") {
-          if (method("lrp-sig-method") === "adopted") {
-            return renderHandwriting(lrpName.value.trim(), { fontSize: 70, salt: "lrp", targetAspect: aspect });
-          }
-          return lrpPad.toPng();
-        }
-        if (method("sig-method") === "adopted") {
-          return renderHandwriting(nameInput.value.trim(), { fontSize: 70, salt: "person", targetAspect: aspect });
-        }
-        return personPad.toPng();
-      }
-      function datePng(iso, salt) {
-        return renderDate(formatMDYYYY(iso));
-      }
-
-      // Dates use the same slanted Homemade Apple cursive as the signature,
-      // at the larger line-filling size. Each digit is a separate glyph.
-      // The 1's lead-in stroke is trimmed, and glyphs are spaced from ink
-      // edge to ink edge, so a 1 cannot run through a 0 and "01" cannot
-      // be read as "11". The official page already prints the slashes.
-      function renderDate(text) {
-        var parts = String(text || "").split("/");
-        if (parts.length !== 3) parts = ["", "", text || ""];
-        var PT = 24;
-        var lineW = 44.64;
-        var lineH = 16.5;
-        var hang = 1.8;
-        var width = Math.round(lineW * PT);
-        var height = Math.round(lineH * PT);
-        var dpr = 2;
-        var canvas = document.createElement("canvas");
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
-        var ctx = canvas.getContext("2d");
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, width, height);
-        var slots = [
-          { text: parts[0], x: 0.25, w: 8.9 },
-          { text: parts[1], x: 12.6, w: 9.2 },
-          { text: parts[2], x: 25.4, w: 18.6 }
-        ];
-        var baseline = height - hang * PT;
-        for (var s = 0; s < slots.length; s++) {
-          drawCursiveDateSlot(ctx, slots[s].text, slots[s].x * PT, slots[s].w * PT, baseline, PT, dpr);
-        }
-        return canvas.toDataURL("image/png");
-      }
-      function inkBounds(ctx, w, h, dpr) {
-        var data = ctx.getImageData(0, 0, w, h).data;
-        var minX = w, minY = h, maxX = 0, maxY = 0, found = false;
-        for (var y = 0; y < h; y++) {
-          for (var x = 0; x < w; x++) {
-            if (data[(y * w + x) * 4 + 3] > 20) {
-              found = true;
-              if (x < minX) minX = x;
-              if (y < minY) minY = y;
-              if (x > maxX) maxX = x;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-        if (!found) return { left: 0, top: 0, right: 0, bottom: 0, found: false };
-        return { left: minX / dpr, top: minY / dpr, right: (maxX + 1) / dpr, bottom: (maxY + 1) / dpr, found: true };
-      }
-      function trimOneLeadIn(ctx, w, h, dpr) {
-        var img = ctx.getImageData(0, 0, w, h);
-        var px = img.data;
-        var minX = w, minY = h, maxX = 0, maxY = 0, found = false;
-        for (var y = 0; y < h; y++) {
-          for (var x = 0; x < w; x++) {
-            if (px[(y * w + x) * 4 + 3] > 20) {
-              found = true;
-              if (x < minX) minX = x;
-              if (y < minY) minY = y;
-              if (x > maxX) maxX = x;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-        if (!found) return;
-        // Cut the upper-left entry stroke so it cannot run through the
-        // preceding 0, without losing the cursive 1's downward slant.
-        var cut = minX + Math.floor((maxX - minX) * 0.22);
-        var midy = minY + Math.floor((maxY - minY) * 0.58);
-        for (var y = minY; y <= midy; y++) {
-          for (var x = minX; x <= cut; x++) px[(y * w + x) * 4 + 3] = 0;
-        }
-        ctx.putImageData(img, 0, 0);
-      }
-      function makeCursiveDigit(ch, fontSize, dpr) {
-        var pad = Math.ceil(fontSize * 0.55);
-        var w = Math.ceil(fontSize * 2.2) + pad * 2;
-        var h = Math.ceil(fontSize * 2.2) + pad * 2;
-        var c = document.createElement("canvas");
-        c.width = w * dpr;
-        c.height = h * dpr;
-        var g = c.getContext("2d");
-        g.scale(dpr, dpr);
-        g.clearRect(0, 0, w, h);
-        g.font = fontSize + "px HomemadeApple, cursive";
-        g.textBaseline = "alphabetic";
-        g.textAlign = "left";
-        g.fillStyle = INK;
-        var originX = pad;
-        var baseline = pad + fontSize * 0.95;
-        g.fillText(ch, originX, baseline);
-        if (ch === "1") trimOneLeadIn(g, c.width, c.height, dpr);
-        var ink = inkBounds(g, c.width, c.height, dpr);
-        return {
-          canvas: c,
-          dpr: dpr,
-          originX: originX,
-          baseline: baseline,
-          ink: ink,
-          advance: g.measureText(ch).width
-        };
-      }
-      function layoutCursiveDigits(str, fontSize, minGap, dpr) {
-        var glyphs = [];
-        var origins = [];
-        var i;
-        for (i = 0; i < str.length; i++) glyphs.push(makeCursiveDigit(str[i], fontSize, dpr));
-        var x = 0;
-        for (i = 0; i < glyphs.length; i++) {
-          var g = glyphs[i];
-          var inkLeft = g.ink.found ? (g.ink.left - g.originX) : 0;
-          var inkRight = g.ink.found ? (g.ink.right - g.originX) : g.advance;
-          if (i === 0) {
-            x = -inkLeft;
-          } else {
-            var prev = glyphs[i - 1];
-            var prevRight = origins[i - 1] + (prev.ink.found ? (prev.ink.right - prev.originX) : prev.advance);
-            var extra = (g.canvas && str[i] === "1") ? minGap * 0.35 : 0;
-            x = prevRight + minGap + extra - inkLeft;
-          }
-          origins.push(x);
-        }
-        var last = glyphs[glyphs.length - 1];
-        var lastRight = origins[origins.length - 1] + (last.ink.found ? (last.ink.right - last.originX) : last.advance);
-        var firstLeft = origins[0] + (glyphs[0].ink.found ? (glyphs[0].ink.left - glyphs[0].originX) : 0);
-        return { glyphs: glyphs, origins: origins, width: lastRight - firstLeft, left: firstLeft, right: lastRight };
-      }
-      function drawCursiveDateSlot(ctx, str, slotX, slotW, baseline, PT, dpr) {
-        if (!str) return;
-        var size = 11.8 * PT;
-        var minGap = 0.16 * size;
-        var layout = layoutCursiveDigits(str, size, minGap, dpr);
-        if (layout.width > slotW) {
-          var scaled = size * (slotW / layout.width);
-          // Keep a real ink gap after shrinking so 01 cannot collapse toward 11.
-          minGap = Math.max(0.14 * scaled, 0.9 * PT * (scaled / size));
-          layout = layoutCursiveDigits(str, scaled, minGap, dpr);
-          size = scaled;
-        }
-        var x0 = slotX + Math.max(0, (slotW - layout.width) * 0.12) - layout.left;
-        for (var i = 0; i < layout.glyphs.length; i++) {
-          var g = layout.glyphs[i];
-          var origin = x0 + layout.origins[i];
-          ctx.drawImage(
-            g.canvas,
-            origin - g.originX,
-            baseline - g.baseline,
-            g.canvas.width / g.dpr,
-            g.canvas.height / g.dpr
-          );
-        }
-      }
-
-      function validate() {
-        var errors = [];
-        var focusEl = null;
-        if (!nameInput.value.trim()) { errors.push("Enter your full name."); focusEl = focusEl || nameInput; }
-        if (!dateInput.value) { errors.push("Enter the date."); focusEl = focusEl || dateInput; }
-        if (!chkAgree.checked || !chkProviders.checked) {
-          errors.push("Check the first two boxes in Section I to agree with your plan and your choice of providers.");
-          focusEl = focusEl || chkAgree;
-        }
-        if (!lrpSelf()) { errors.push("Say whether you are your own legally responsible person."); focusEl = focusEl || document.getElementById("lrp-yes"); }
-        if (method("sig-method") === "drawn" && personPad.inkLength < 12) {
-          errors.push("Draw your signature, or switch to Type and adopt.");
-          focusEl = focusEl || document.getElementById("signature-pad");
-        }
-        if (method("sig-method") === "adopted" && !nameInput.value.trim()) {
-          errors.push("Type your full name to adopt a signature.");
-          focusEl = focusEl || nameInput;
-        }
-        if (lrpSelf() === "no") {
-          if (!lrpName.value.trim()) { errors.push("Enter the legally responsible person’s printed name."); focusEl = focusEl || lrpName; }
-          if (!lrpRel.value.trim()) { errors.push("Enter the relationship to the individual."); focusEl = focusEl || lrpRel; }
-          if (!lrpDate.value) { errors.push("Enter the legally responsible person’s date."); focusEl = focusEl || lrpDate; }
-          if (method("lrp-sig-method") === "drawn" && lrpPad.inkLength < 12) {
-            errors.push("Draw the legally responsible person’s signature, or switch to Type and adopt.");
-            focusEl = focusEl || document.getElementById("lrp-signature-pad");
-          }
-          if (method("lrp-sig-method") === "adopted" && !lrpName.value.trim()) {
-            errors.push("Type the legally responsible person’s name to adopt a signature.");
-            focusEl = focusEl || lrpName;
-          }
-        }
-        if (!consent.checked) { errors.push("Check the box to agree to use your electronic signature."); focusEl = focusEl || consent; }
-        return { ok: errors.length === 0, errors: errors, focusEl: focusEl };
-      }
-
-      function hex(buffer) {
-        var bytes = new Uint8Array(buffer), out = "";
-        for (var i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
-        return out;
-      }
-      function sha256Hex(text) {
-        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(hex);
-      }
-
-      function buildRecord() {
-        return whenFontReady().then(function () {
-          var signedAt = new Date().toISOString();
-          var personSig = signaturePngFor("person");
-          var base = {
-            documentType: "PCP_Plan_Signatures_Section_I",
-            schemaVersion: 2,
-            title: TITLE,
-            acknowledgment: ACK_TEXT,
-            fullName: nameInput.value.trim(),
-            providerName: providerInput.value.trim(),
-            signatureDate: dateInput.value,
-            signatureMethod: method("sig-method"),
-            signaturePngDataUrl: personSig,
-            signedAt: signedAt,
-            userAgent: navigator.userAgent,
-            consentAccepted: true,
-            sectionI: {
-              agreeWithPcp: !!chkAgree.checked,
-              choiceOfProviders: !!chkProviders.checked,
-              iddChoice: false,
-              legallyResponsibleSelf: lrpSelf() === "yes",
-              lrpPrintName: lrpSelf() === "no" ? lrpName.value.trim() : "",
-              lrpRelationship: lrpSelf() === "no" ? lrpRel.value.trim() : "",
-              lrpSignatureDate: lrpSelf() === "no" ? lrpDate.value : "",
-              lrpSignatureMethod: lrpSelf() === "no" ? method("lrp-sig-method") : "",
-              lrpSignaturePngDataUrl: lrpSelf() === "no" ? signaturePngFor("lrp") : ""
-            }
-          };
-          var canonical = JSON.stringify(base);
-          return sha256Hex(canonical).then(function (hash) {
-            base.payloadHashSha256 = hash;
-            return { record: base, canonical: canonical };
-          });
-        });
-      }
-
-      function requireValid() {
-        var result = validate();
-        if (!result.ok) {
-          setStatus(result.errors.join(" "), "error");
-          if (result.focusEl && result.focusEl.focus) result.focusEl.focus();
-          return null;
-        }
-        setStatus("");
-        return buildRecord();
-      }
-
-      function stampFilename(ext) { return "PCP-Plan-Signatures-" + (dateInput.value || todayLocalISO()) + "." + ext; }
-      function downloadBlob(blob, filename) {
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url; a.download = filename; a.rel = "noopener";
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-      }
-      function dataUrlToBytes(dataUrl) {
-        var bin = atob(dataUrl.split(",")[1]);
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        return bytes;
-      }
-      function dataUrlToBlob(dataUrl) {
-        var parts = dataUrl.split(",");
-        var mime = parts[0].match(/:(.*?);/)[1];
-        return new Blob([dataUrlToBytes(dataUrl)], { type: mime });
-      }
-      function loadImage(dataUrl) {
-        return new Promise(function (resolve, reject) {
-          var img = new Image();
-          img.onload = function () { resolve(img); };
-          img.onerror = function () { reject(new Error("image")); };
-          img.src = dataUrl;
-        });
-      }
-
-      function drawCheckPdf(page, box) {
-        var rgb = window.PDFLib.rgb;
-        var cap = window.PDFLib.LineCapStyle.Round;
-        var ink = rgb(INK_RGB[0], INK_RGB[1], INK_RGB[2]);
-        var p1 = { x: box.x + 1.3, y: PAGE_H - (box.top + 3.6) };
-        var p2 = { x: box.x + 2.9, y: PAGE_H - (box.top + 5.6) };
-        var p3 = { x: box.x + 5.7, y: PAGE_H - (box.top + 1.4) };
-        page.drawLine({ start: p1, end: p2, thickness: 0.95, color: ink, lineCap: cap });
-        page.drawLine({ start: p2, end: p3, thickness: 0.95, color: ink, lineCap: cap });
-      }
-      function fitImage(img, maxW, maxH, maxStretch) {
-        var a = img.width / img.height;
-        var h = maxH, w = h * a;
-        if (maxStretch && w < maxW) w = Math.min(maxW, w * maxStretch);
-        if (w > maxW) { w = maxW; h = w / a; }
-        return { w: w, h: h };
-      }
-
-      function overlayPdf(page, fonts, images, record) {
-        var rgb = window.PDFLib.rgb;
-        page.drawText(record.fullName, {
-          x: FIELDS.headerName.x,
-          y: PAGE_H - FIELDS.headerName.baselineTop,
-          size: FIELDS.headerName.size,
-          font: fonts.helvetica,
-          color: rgb(0, 0, 0),
-          maxWidth: FIELDS.headerName.maxW
-        });
-        if (record.sectionI.agreeWithPcp) drawCheckPdf(page, FIELDS.checks.agree);
-        if (record.sectionI.choiceOfProviders) drawCheckPdf(page, FIELDS.checks.providers);
-        if (record.sectionI.legallyResponsibleSelf) drawCheckPdf(page, FIELDS.checks.selfYes);
-        else drawCheckPdf(page, FIELDS.checks.selfNo);
-
-        function placeSig(img, field) {
-          var dim = fitImage(img, field.maxW, field.h, 1.7);
-          var top = field.lineTop - dim.h + field.hang;
-          page.drawImage(img, { x: field.x, y: PAGE_H - (top + dim.h), width: dim.w, height: dim.h });
-        }
-        function placeDate(img, field) {
-          var dim = fitImage(img, field.maxW, field.maxH || 16.5);
-          var top = field.lineTop - dim.h + field.hang;
-          page.drawImage(img, { x: field.x, y: PAGE_H - (top + dim.h), width: dim.w, height: dim.h });
-        }
-        function placePrint(text, field) {
-          if (!text) return;
-          var size = field.size;
-          while (size > 7 && fonts.helvetica.widthOfTextAtSize(text, size) > field.maxW) size -= 0.3;
-          page.drawText(text, {
-            x: field.x, y: PAGE_H - field.baselineTop, size: size,
-            font: fonts.helvetica, color: rgb(0, 0, 0), maxWidth: field.maxW
-          });
-        }
-        placeSig(images.personSig, FIELDS.person.sig);
-        placePrint(record.fullName, FIELDS.person.print);
-        placeDate(images.personDate, FIELDS.person.date);
-        if (!record.sectionI.legallyResponsibleSelf) {
-          placeSig(images.lrpSig, FIELDS.lrp.sig);
-          placePrint(record.sectionI.lrpPrintName, FIELDS.lrp.print);
-          placeDate(images.lrpDate, FIELDS.lrp.date);
-          placePrint(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
-        }
-      }
-
-      function prepareImages(record) {
-        return whenFontReady().then(function () {
-          var personDate = datePng(record.signatureDate, "person-date");
-          var jobs = [loadImage(record.signaturePngDataUrl), loadImage(personDate)];
-          if (!record.sectionI.legallyResponsibleSelf) {
-            jobs.push(loadImage(record.sectionI.lrpSignaturePngDataUrl));
-            jobs.push(loadImage(datePng(record.sectionI.lrpSignatureDate, "lrp-date")));
-          }
-          return Promise.all(jobs).then(function (imgs) {
-            return {
-              personSig: imgs[0],
-              personDate: imgs[1],
-              lrpSig: imgs[2] || null,
-              lrpDate: imgs[3] || null,
-              personDateUrl: personDate
-            };
-          });
-        });
-      }
-
-      function buildPdfBlob(record) {
-        return loadAssets().then(function () {
-          return prepareImages(record).then(function (imgs) {
-            var PDFLib = window.PDFLib;
-            return PDFLib.PDFDocument.load(assets.pdf).then(function (pdf) {
-              return Promise.all([
-                pdf.embedFont(PDFLib.StandardFonts.Helvetica),
-                pdf.embedPng(dataUrlToBytes(record.signaturePngDataUrl)),
-                pdf.embedPng(dataUrlToBytes(imgs.personDateUrl)),
-                record.sectionI.legallyResponsibleSelf ? Promise.resolve(null) : pdf.embedPng(dataUrlToBytes(record.sectionI.lrpSignaturePngDataUrl)),
-                record.sectionI.legallyResponsibleSelf ? Promise.resolve(null) : pdf.embedPng(dataUrlToBytes(datePng(record.sectionI.lrpSignatureDate, "lrp-date")))
-              ]).then(function (emb) {
-                var page = pdf.getPages()[0];
-                overlayPdf(page, { helvetica: emb[0] }, {
-                  personSig: emb[1], personDate: emb[2], lrpSig: emb[3], lrpDate: emb[4]
-                }, record);
-                return pdf.save();
-              });
-            }).then(function (bytes) {
-              return new Blob([bytes], { type: "application/pdf" });
-            });
-          });
-        });
-      }
-
-      function buildPagePng(record) {
-        return loadAssets().then(function () {
-          return prepareImages(record).then(function (imgs) {
-            var scale = 150 / 72;
-            var canvas = document.createElement("canvas");
-            canvas.width = Math.round(PAGE_W * scale);
-            canvas.height = Math.round(PAGE_H * scale);
-            var ctx = canvas.getContext("2d");
-            ctx.drawImage(assets.blankImg, 0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = "#000";
-            function textAt(str, field) {
-              if (!str) return;
-              var size = field.size * scale;
-              ctx.font = size + "px Helvetica, Arial, sans-serif";
-              ctx.textBaseline = "alphabetic";
-              ctx.fillStyle = "#000";
-              ctx.fillText(str, field.x * scale, field.baselineTop * scale, field.maxW * scale);
-            }
-            function check(box) {
-              ctx.strokeStyle = INK;
-              ctx.lineWidth = 0.95 * scale;
-              ctx.lineCap = "round";
-              ctx.lineJoin = "round";
-              ctx.beginPath();
-              ctx.moveTo((box.x + 1.3) * scale, (box.top + 3.6) * scale);
-              ctx.lineTo((box.x + 2.9) * scale, (box.top + 5.6) * scale);
-              ctx.lineTo((box.x + 5.7) * scale, (box.top + 1.4) * scale);
-              ctx.stroke();
-            }
-            function place(img, field, maxH, maxStretch) {
-              var dim = fitImage(img, field.maxW, maxH || field.maxH || field.h, maxStretch);
-              var top = field.lineTop - dim.h + field.hang;
-              ctx.drawImage(img, field.x * scale, top * scale, dim.w * scale, dim.h * scale);
-            }
-            textAt(record.fullName, FIELDS.headerName);
-            if (record.sectionI.agreeWithPcp) check(FIELDS.checks.agree);
-            if (record.sectionI.choiceOfProviders) check(FIELDS.checks.providers);
-            if (record.sectionI.legallyResponsibleSelf) check(FIELDS.checks.selfYes);
-            else check(FIELDS.checks.selfNo);
-            place(imgs.personSig, FIELDS.person.sig, null, 1.7);
-            textAt(record.fullName, FIELDS.person.print);
-            place(imgs.personDate, FIELDS.person.date);
-            if (!record.sectionI.legallyResponsibleSelf) {
-              place(imgs.lrpSig, FIELDS.lrp.sig, null, 1.7);
-              textAt(record.sectionI.lrpPrintName, FIELDS.lrp.print);
-              place(imgs.lrpDate, FIELDS.lrp.date);
-              textAt(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
-            }
-            return dataUrlToBlob(canvas.toDataURL("image/png"));
-          });
-        });
-      }
-
-      document.getElementById("btn-pdf").addEventListener("click", function () {
-        var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          return buildPdfBlob(built.record).then(function (blob) {
-            downloadBlob(blob, stampFilename("pdf"));
-            setStatus("Signed PDF downloaded. Send that file back to your care team.", "ok");
-          });
-        }).catch(function () {
-          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
-        });
-      });
-      document.getElementById("btn-image").addEventListener("click", function () {
-        var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          return buildPagePng(built.record).then(function (blob) {
-            downloadBlob(blob, stampFilename("png"));
-            setStatus("Image downloaded. You can also download the signed PDF.", "ok");
-          });
-        }).catch(function () {
-          setStatus("Could not create the image. Try again.", "error");
-        });
-      });
-      document.getElementById("btn-json").addEventListener("click", function () {
-        var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          var json = JSON.stringify(built.record, null, 2);
-          downloadBlob(new Blob([json], { type: "application/json" }), stampFilename("json"));
-          setStatus("Office proof file downloaded.", "ok");
-        }).catch(function () {
-          setStatus("Could not create the proof file. Try again.", "error");
-        });
-      });
-      document.getElementById("btn-share").addEventListener("click", function () {
-        var pending = requireValid();
-        if (!pending) return;
-        pending.then(function (built) {
-          return Promise.all([buildPdfBlob(built.record), buildPagePng(built.record)]).then(function (files) {
-            var pdfFile = new File([files[0]], stampFilename("pdf"), { type: "application/pdf" });
-            var pngFile = new File([files[1]], stampFilename("png"), { type: "image/png" });
-            if (!navigator.share) {
-              downloadBlob(files[0], stampFilename("pdf"));
-              setStatus("Sharing is not available in this browser. The signed PDF was downloaded so you can text or email it.", "ok");
-              return;
-            }
-            var sharePdf = { title: TITLE, text: "Signed Plan Signatures page", files: [pdfFile] };
-            var sharePng = { title: TITLE, text: "Signed Plan Signatures page", files: [pngFile] };
-            var payload = (navigator.canShare && navigator.canShare(sharePdf)) ? sharePdf
-              : (navigator.canShare && navigator.canShare(sharePng)) ? sharePng
-              : null;
-            if (!payload) {
-              downloadBlob(files[0], stampFilename("pdf"));
-              setStatus("This phone could not share the file directly. The signed PDF was downloaded so you can send it yourself.", "ok");
-              return;
-            }
-            return navigator.share(payload).then(function () {
-              setStatus("Share sheet opened. Send the signed PDF back to your care team.", "ok");
-            }).catch(function (err) {
-              if (err && err.name === "AbortError") return;
-              downloadBlob(files[0], stampFilename("pdf"));
-              setStatus("Could not open Share. The signed PDF was downloaded so you can send it yourself.", "ok");
-            });
-          });
-        }).catch(function () {
-          setStatus("Could not prepare the signed file to share. Try again.", "error");
-        });
-      });
-
-      updateMethodPanels();
-      updateLrpVisibility();
-    })();
-  </script>
+  <script src="pcp-form.js"></script>
+  <script src="pcp-ui.js"></script>
 </body>
 </html>
