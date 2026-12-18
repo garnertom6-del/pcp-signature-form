@@ -42,6 +42,69 @@ function startServer() {
   });
 }
 
+function headerWords(pdfPath) {
+  var xml = child.execSync("pdftotext -bbox " + JSON.stringify(pdfPath) + " -", { encoding: "utf8" });
+  var words = [];
+  var re = /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)<\/word>/g;
+  var match;
+  while ((match = re.exec(xml))) {
+    words.push({
+      xMin: Number(match[1]), yMin: Number(match[2]), xMax: Number(match[3]), yMax: Number(match[4]),
+      text: match[5]
+    });
+  }
+  return words.filter(function (word) { return word.yMin < 56; });
+}
+
+function assertHeader(pdfPath) {
+  var words = headerWords(pdfPath);
+  var text = words.map(function (word) { return word.text; }).join(" ");
+  ["Alex", "Sample", "04/02/1990", "M900000000", "REC1001"].forEach(function (bit) {
+    assert.ok(text.indexOf(bit) !== -1, pdfPath + " header missing " + bit + " in: " + text);
+  });
+  assert.ok(text.indexOf("None") === -1, text);
+  function inGap(bit, after, before) {
+    var hits = words.filter(function (word) { return word.text.indexOf(bit) !== -1; });
+    assert.ok(hits.length > 0, bit);
+    hits.forEach(function (word) {
+      assert.ok(word.xMin > after, bit + " overlaps the label at " + word.xMin);
+      assert.ok(word.xMax < before, bit + " runs into the next label at " + word.xMax);
+      assert.ok(word.yMin > 30 && word.yMax < 56, bit + " is off the header line");
+    });
+  }
+  inGap("Alex", 110, 215);
+  inGap("Sample", 110, 215);
+  inGap("04/02/1990", 241, 320);
+  inGap("M900000000", 380, 477);
+  inGap("REC1001", 524, 590);
+}
+
+async function signClient(page) {
+  await page.evaluate(function () {
+    function pick(sel) {
+      var el = document.querySelector(sel);
+      el.checked = true;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    pick("#method-adopted");
+    pick("#chk-agree");
+    pick("#chk-providers");
+    pick("#lrp-yes");
+    pick("#consent");
+    pick("#print-grid input[value='round']");
+    pick("#style-grid input[value='flowing']");
+  });
+}
+
+async function downloadFrom(page, selector) {
+  var pending = page.waitForEvent("download", { timeout: 20000 });
+  await page.locator(selector).click();
+  var download = await pending;
+  var file = path.join(ARTIFACTS, "dl-" + Date.now() + ".pdf");
+  await download.saveAs(file);
+  return file;
+}
+
 (async function () {
   fs.mkdirSync(ARTIFACTS, { recursive: true });
   var started = await startServer();
@@ -83,42 +146,62 @@ function startServer() {
     assert.ok(quiet.indexOf("#") === -1 && quiet.indexOf("Alex") === -1, quiet);
     assert.ok(quiet.indexOf("for=client") !== -1 && quiet.indexOf("reply=") !== -1, quiet);
 
-    await page.evaluate(function () {
+    await signClient(page);
+    await page.screenshot({ path: path.join(ARTIFACTS, "pcp-signature-and-print.png"), fullPage: true });
+    var hashed = await downloadFrom(page, "#client-download");
+    assertHeader(hashed);
+    await page.locator("#back-text").waitFor({ state: "visible" });
+    await page.waitForFunction(function () { return !document.getElementById("back-text").disabled; });
+    var shared = await downloadFrom(page, "#back-text");
+    assertHeader(shared);
+
+    var typed = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
+    await typed.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
+    await typed.click("#go-client");
+    await typed.fill("#sign-name", "Alex Sample");
+    await typed.fill("#full-name", "Alex Sample");
+    await typed.fill("#dob", "1990-04-02");
+    await typed.fill("#medicaid-id", "M900000000");
+    await typed.fill("#record-number", "REC1001");
+    await typed.selectOption("#provider-select", "Welliance Care");
+    await signClient(typed);
+    var created = await downloadFrom(typed, "#client-download");
+    assertHeader(created);
+    fs.copyFileSync(created, path.join(ARTIFACTS, "alex-sample-signed.pdf"));
+
+    var qp = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
+    await qp.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
+    await qp.click("#go-qp");
+    await qp.setInputFiles("#qp-file", path.join(ROOT, "assets/plan-signatures-blank.pdf"));
+    await qp.waitForFunction(function () { return document.getElementById("sign-form").hidden === false; });
+    await qp.fill("#full-name", "Alex Sample");
+    await qp.fill("#dob", "1990-04-02");
+    await qp.fill("#medicaid-id", "M900000000");
+    await qp.fill("#record-number", "REC1001");
+    await qp.fill("#qp-agency", "Welliance Care");
+    await qp.evaluate(function () {
       function pick(sel) {
         var el = document.querySelector(sel);
         el.checked = true;
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }
-      pick("#method-adopted");
-      pick("#chk-agree");
-      pick("#chk-providers");
-      pick("#lrp-yes");
+      pick("#qp-method-adopted");
       pick("#consent");
-      pick("#print-grid input[value='round']");
-      pick("#style-grid input[value='flowing']");
     });
-    await page.screenshot({ path: path.join(ARTIFACTS, "pcp-signature-and-print.png"), fullPage: true });
-    var downloadPromise = page.waitForEvent("download", { timeout: 20000 });
-    await page.locator("#client-download").click();
-    var download = await downloadPromise;
-    var pdfPath = path.join(ARTIFACTS, "alex-sample-signed.pdf");
-    await download.saveAs(pdfPath);
-    var text = child.execSync("pdftotext -layout " + JSON.stringify(pdfPath) + " -", { encoding: "utf8" });
-    assert.ok(text.indexOf("Alex Sample") !== -1, text);
-    assert.ok(text.indexOf("04/02/1990") !== -1, text);
-    assert.ok(text.indexOf("M900000000") !== -1, text);
-    assert.ok(text.indexOf("REC1001") !== -1, text);
-    assert.ok(text.indexOf("None reported") === -1, text);
-    function crop(dpi, yPt, hPt, out) {
+    await qp.fill("#qp-name", "Jordan Quinn");
+    var uploaded = await downloadFrom(qp, "#btn-pdf");
+    assertHeader(uploaded);
+
+    function crop(pdf, dpi, yPt, hPt, out) {
       var y = Math.round(yPt * dpi / 72);
       var h = Math.round(hPt * dpi / 72);
-      var x = Math.round(20 * dpi / 72);
-      var w = Math.round(560 * dpi / 72);
-      child.execSync("pdftoppm -png -r " + dpi + " -f 1 -l 1 -x " + x + " -y " + y + " -W " + w + " -H " + h + " " + JSON.stringify(pdfPath) + " " + JSON.stringify(out));
+      var x = Math.round(16 * dpi / 72);
+      var w = Math.round(564 * dpi / 72);
+      child.execSync("pdftoppm -png -r " + dpi + " -f 1 -l 1 -x " + x + " -y " + y + " -W " + w + " -H " + h + " " + JSON.stringify(pdf) + " " + JSON.stringify(out));
     }
-    crop(150, 28, 28, path.join(ARTIFACTS, "proof-header"));
-    crop(160, 150, 55, path.join(ARTIFACTS, "proof-section-i"));
-    child.execSync("pdftoppm -png -r 110 -f 1 -l 1 " + JSON.stringify(pdfPath) + " " + JSON.stringify(path.join(ARTIFACTS, "proof-full")));
+    crop(created, 160, 28, 26, path.join(ARTIFACTS, "proof-header"));
+    crop(created, 160, 145, 60, path.join(ARTIFACTS, "proof-section-i"));
+    child.execSync("pdftoppm -png -r 120 -f 1 -l 1 " + JSON.stringify(created) + " " + JSON.stringify(path.join(ARTIFACTS, "proof-full")));
     console.log("browser tests passed");
   } finally {
     await browser.close();

@@ -695,6 +695,7 @@
   <textarea id="copy-buffer" class="copy-buffer" aria-hidden="true" tabindex="-1"></textarea>
   <script src="pdf-lib.min.js"></script>
   <script src="link-messages.js"></script>
+  <script src="form-stamp.js"></script>
   <script>
     (function () {
       "use strict";
@@ -706,12 +707,7 @@
       var PAGE_H = 770.57;
       var PAGE_W = 595.44;
       var FIELDS = {
-        header: {
-          name: { x: 114, baselineTop: 44.6, maxW: 96, size: 8 },
-          dob: { x: 244, baselineTop: 44.6, maxW: 72, size: 8 },
-          medicaid: { x: 384, baselineTop: 44.6, maxW: 88, size: 8 },
-          record: { x: 530, baselineTop: 44.6, maxW: 42, size: 8 }
-        },
+        header: window.FormStamp.HEADER_FIELDS,
         checks: {
           agree: { x: 57.31, top: 73.97 },
           providers: { x: 57.31, top: 91.96 },
@@ -866,9 +862,7 @@
         return styleById(chosen ? chosen.value : STYLES[fallbackIndex].id);
       }
       function cleanLine(value) {
-        var v = String(value || "").replace(/\s+/g, " ").trim();
-        if (/none reported by client/i.test(v)) return "";
-        return v;
+        return window.FormStamp.cleanLine(value);
       }
       function printById(id) {
         for (var i = 0; i < PRINTS.length; i++) if (PRINTS[i].id === id) return PRINTS[i];
@@ -1789,12 +1783,10 @@
           if (images.agencyPrint) placeSig(images.agencyPrint, { x: FIELDS.qp.agency.x, lineTop: FIELDS.qp.date.lineTop, maxW: FIELDS.qp.agency.maxW, h: 9.2, hang: 1.1 });
           else placePrint(record.sectionII.agencyName, FIELDS.qp.agency);
         }
-        if (parts.header) {
-          placePrint(record.headerName || "", FIELDS.header.name);
-          placePrint(record.dobText, FIELDS.header.dob);
-          placePrint(record.medicaidId, FIELDS.header.medicaid);
-          placePrint(record.recordNumber, FIELDS.header.record);
-        }
+        placePrint(record.headerName || "", FIELDS.header.name);
+        placePrint(record.dobText, FIELDS.header.dob);
+        placePrint(record.medicaidId, FIELDS.header.medicaid);
+        placePrint(record.recordNumber, FIELDS.header.record);
       }
 
       function prepareImages(record) {
@@ -1953,9 +1945,14 @@
       }
 
       function pdfOptions() {
-        if (mode === "qp") return { bytes: qpBytes, parts: { header: true, sectionI: false, sectionII: true } };
-        var headerOn = !!(cleanLine(nameInput.value) || dobInput.value || cleanLine(medicaidInput.value) || cleanLine(recordInput.value));
-        return { parts: { header: headerOn, sectionI: true, sectionII: false } };
+        var parts = window.FormStamp.stampParts(mode, {
+          name: nameInput.value,
+          dob: dobInput.value,
+          medicaidId: medicaidInput.value,
+          recordNumber: recordInput.value
+        });
+        if (mode === "qp") return { bytes: qpBytes, parts: parts };
+        return { parts: parts };
       }
       function makePdf() {
         var pending = requireValid();
@@ -2088,7 +2085,7 @@
         setClientSendReady(false);
         if (!validate().ok) return;
         buildRecord().then(function (built) {
-          return buildPdfBlob(built.record, { parts: { header: false, sectionI: true, sectionII: false } }).then(function (blob) {
+          return buildPdfBlob(built.record, pdfOptions()).then(function (blob) {
             if (token !== clientPdfToken || mode !== "client") return;
             clientPdfFile = new File([blob], window.LinkMessages.SIGNED_PDF_NAME, { type: "application/pdf" });
             setClientSendReady(true);
