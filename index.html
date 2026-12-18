@@ -21,6 +21,13 @@
     @font-face { font-family: AlexBrush; src: url("assets/AlexBrush-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
     @font-face { font-family: MrDafoe; src: url("assets/MrDafoe-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
     @font-face { font-family: Arizonia; src: url("assets/Arizonia-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: PatrickHand; src: url("assets/PatrickHand-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: ArchitectsDaughter; src: url("assets/fonts/ArchitectsDaughter-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: Handlee; src: url("assets/fonts/Handlee-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: Neucha; src: url("assets/fonts/Neucha.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: GochiHand; src: url("assets/fonts/GochiHand-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: ShortStack; src: url("assets/fonts/ShortStack-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: Dekko; src: url("assets/fonts/Dekko-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
     :root {
       --bg: #eef2f1;
       --card: #ffffff;
@@ -272,8 +279,8 @@
     <section id="start-screen" class="card">
       <h2>What do you need to do?</h2>
       <div class="choice-stack">
-        <button type="button" class="btn btn-primary" id="go-client">Client signs (Section I)</button>
-        <button type="button" class="btn btn-secondary" id="go-qp">QP finishes (Section II)</button>
+        <button type="button" class="btn btn-primary" id="go-client">Create a new form — client signs</button>
+        <button type="button" class="btn btn-secondary" id="go-qp">Sign a current PCP form — QP finishes</button>
         <button type="button" class="btn btn-ghost" id="go-send">Send link to client</button>
       </div>
       <div id="send-link-panel" hidden>
@@ -285,6 +292,37 @@
         <div class="field">
           <label class="field-label" for="send-email">Client email</label>
           <input type="email" id="send-email" autocomplete="off" placeholder="For an email">
+        </div>
+        <div class="choice" style="margin-top:12px;">
+          <input type="checkbox" id="include-prefill">
+          <label for="include-prefill">Include name, date of birth, Medicaid ID, record number, and provider in the link</label>
+        </div>
+        <p class="hint">Leave this off for a text message. When it is on, those details sit only after # in the link. They are not sent to a server, and the page removes them from the address bar when it opens.</p>
+        <div id="prefill-fields" hidden>
+          <div class="field">
+            <label class="field-label" for="prefill-name">Name</label>
+            <input type="text" id="prefill-name" maxlength="80" autocomplete="off" placeholder="Alex Sample">
+          </div>
+          <div class="field">
+            <label class="field-label" for="prefill-dob">Date of birth</label>
+            <input type="date" id="prefill-dob">
+          </div>
+          <div class="field">
+            <label class="field-label" for="prefill-mid">Medicaid ID</label>
+            <input type="text" id="prefill-mid" maxlength="20" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="prefill-rec">Record #</label>
+            <input type="text" id="prefill-rec" maxlength="16" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="prefill-provider">Provider</label>
+            <select id="prefill-provider"></select>
+          </div>
+          <div class="field" id="prefill-provider-wrap" hidden>
+            <label class="field-label" for="prefill-provider-custom">Type the provider name</label>
+            <input type="text" id="prefill-provider-custom" maxlength="80" autocomplete="off">
+          </div>
         </div>
         <div class="field">
           <label class="field-label" for="quo-number">Agency Quo number <span class="optional">(optional)</span></label>
@@ -374,8 +412,14 @@
           <input type="text" id="record-number" name="recordNumber" maxlength="16" autocomplete="off" placeholder="Leave blank to leave this empty">
         </div>
         <div class="field">
-          <label class="field-label" for="provider-name">Provider name <span class="optional">(optional, for the office proof file only)</span></label>
-          <input type="text" id="provider-name" name="providerName" autocomplete="off" maxlength="200" placeholder="Optional">
+          <label class="field-label" for="provider-select">Provider / case management agency</label>
+          <select id="provider-select"></select>
+          <div id="provider-custom-wrap" hidden style="margin-top:10px;">
+            <label class="field-label" for="provider-name">Type the provider name</label>
+            <input type="text" id="provider-name" name="providerName" autocomplete="off" maxlength="120" placeholder="Provider name">
+          </div>
+          <input type="hidden" id="provider-value" value="">
+          <p class="hint" id="agency-line" style="margin-top:8px;">Case management agency on the form: —</p>
         </div>
       </div>
       <div id="client-block">
@@ -394,8 +438,13 @@
 
       <fieldset class="plain">
         <legend class="field-label">Signature style</legend>
-        <p class="hint" style="margin-bottom:8px;">Pick a handwriting style, or draw below. A drawn signature stays the drawing you make. The date is filled in for today in the same style. You can change it.</p>
+        <p class="hint" style="margin-bottom:8px;">Pick a handwriting style, or draw below. A drawn signature stays the drawing you make. The date is written with that same pen: same ink, same stroke, same slant.</p>
         <div class="style-grid" id="style-grid" role="radiogroup" aria-label="Signature style"></div>
+      </fieldset>
+      <fieldset class="plain">
+        <legend class="field-label">Print name</legend>
+        <p class="hint" style="margin-bottom:8px;">Hand-printed letters for the (Print Name) line. Not cursive, and not a typed computer font. The ink follows the signature style you picked.</p>
+        <div class="style-grid" id="print-grid" role="radiogroup" aria-label="Handwritten print style"></div>
       </fieldset>
 
       <fieldset class="plain" aria-labelledby="section-i-label">
@@ -701,6 +750,20 @@
         { id: "bold", name: "Heavy mark", font: "MrDafoe", slant: -12, tracking: -0.05, sizeJitter: 0.1, baseJitter: 0.05, rotJitter: 0.04, pressure: 0.7, gapMin: -0.1, gapMax: 0.02 },
         { id: "airy", name: "Airy script", font: "Arizonia", slant: -9, tracking: 0.0, sizeJitter: 0.07, baseJitter: 0.045, rotJitter: 0.035, pressure: 0.12, gapMin: -0.06, gapMax: 0.1 }
       ];
+      var PRINTS = [
+        { id: "neat", name: "Neat print", font: "PatrickHand", slant: -1.2, tracking: 0.04, sizeJitter: 0.05, baseJitter: 0.03, rotJitter: 0.03, gapMin: 0.02, gapMax: 0.1 },
+        { id: "school", name: "School print", font: "ShortStack", slant: 0.4, tracking: 0.05, sizeJitter: 0.06, baseJitter: 0.035, rotJitter: 0.035, gapMin: 0.03, gapMax: 0.12 },
+        { id: "round", name: "Round print", font: "GochiHand", slant: -0.6, tracking: 0.045, sizeJitter: 0.07, baseJitter: 0.04, rotJitter: 0.04, gapMin: 0.02, gapMax: 0.11 },
+        { id: "relaxed", name: "Relaxed print", font: "Handlee", slant: 1.0, tracking: 0.05, sizeJitter: 0.06, baseJitter: 0.035, rotJitter: 0.035, gapMin: 0.03, gapMax: 0.12 },
+        { id: "quick", name: "Quick print", font: "Neucha", slant: -1.6, tracking: 0.035, sizeJitter: 0.08, baseJitter: 0.045, rotJitter: 0.04, gapMin: 0.02, gapMax: 0.1 },
+        { id: "open", name: "Open print", font: "Dekko", slant: 0.2, tracking: 0.06, sizeJitter: 0.05, baseJitter: 0.03, rotJitter: 0.03, gapMin: 0.04, gapMax: 0.14 },
+        { id: "draft", name: "Draft print", font: "ArchitectsDaughter", slant: -0.4, tracking: 0.03, sizeJitter: 0.04, baseJitter: 0.025, rotJitter: 0.025, gapMin: 0.02, gapMax: 0.09 }
+      ];
+      var PROVIDERS = [
+        "Abundant Care of NC", "Empower Community Care", "Essential Wellness", "Good Karma",
+        "GSO Family Services", "Mindful Healings", "Moore Divine Care", "NC Integrated Care",
+        "Prayers of Care", "Seanar Achievement", "Total Access", "Turning Point Relations", "Welliance Care"
+      ];
 
       var nameInput = document.getElementById("full-name");
       var signNameInput = document.getElementById("sign-name");
@@ -801,6 +864,40 @@
       function selectedStyle(group, fallbackIndex) {
         var chosen = document.querySelector('input[name="' + group + '"]:checked');
         return styleById(chosen ? chosen.value : STYLES[fallbackIndex].id);
+      }
+      function cleanLine(value) {
+        var v = String(value || "").replace(/\s+/g, " ").trim();
+        if (/none reported by client/i.test(v)) return "";
+        return v;
+      }
+      function printById(id) {
+        for (var i = 0; i < PRINTS.length; i++) if (PRINTS[i].id === id) return PRINTS[i];
+        return PRINTS[0];
+      }
+      function selectedPrint() {
+        var chosen = document.querySelector('input[name="print-style"]:checked');
+        return printById(chosen ? chosen.value : "neat");
+      }
+      function inkedPrintStyle(ink) {
+        var p = selectedPrint();
+        ink = ink || clientStyle();
+        return {
+          id: "print-" + p.id + "-" + ink.id,
+          font: p.font,
+          slant: p.slant,
+          tracking: p.tracking,
+          sizeJitter: p.sizeJitter,
+          baseJitter: p.baseJitter,
+          rotJitter: p.rotJitter,
+          pressure: ink.pressure,
+          gapMin: p.gapMin,
+          gapMax: p.gapMax
+        };
+      }
+      function printPngFor(name, salt, ink) {
+        var n = cleanLine(name);
+        if (!n) return "";
+        return renderHandwriting(n, { style: inkedPrintStyle(ink), salt: salt || "print", fontSize: 72, targetAspect: 6.2, noTrim: true });
       }
       function clientStyle() { return selectedStyle("sig-style", 0); }
       function qpStyle() { return selectedStyle("qp-sig-style", 1); }
@@ -1208,6 +1305,7 @@
         if (!document.fonts || !document.fonts.load) return Promise.resolve();
         var loads = [];
         for (var i = 0; i < STYLES.length; i++) loads.push(document.fonts.load("72px " + STYLES[i].font));
+        for (var p = 0; p < PRINTS.length; p++) loads.push(document.fonts.load("72px " + PRINTS[p].font));
         return Promise.all(loads).then(function () { return document.fonts.ready; }).catch(function () { return null; });
       }
       function loadAssets() {
@@ -1390,6 +1488,10 @@
         g.translate(originX, baseline);
         g.rotate(slant);
         g.fillText(ch, 0, 0);
+        if (style.pressure > 0.2) {
+          g.globalAlpha = 0.35 + style.pressure * 0.25;
+          g.fillText(ch, fontSize * 0.012, fontSize * 0.02);
+        }
         g.restore();
         if (ch === "1") trimOneLeadIn(g, c.width, c.height, dpr);
         var ink = inkBounds(g, c.width, c.height, dpr);
@@ -1523,13 +1625,15 @@
             schemaVersion: 3,
             title: TITLE,
             acknowledgment: ACK_TEXT,
-            fullName: mode === "qp" ? nameInput.value.trim() : personName(),
-            headerName: mode === "qp" ? nameInput.value.trim() : "",
+            fullName: mode === "qp" ? cleanLine(nameInput.value) : personName(),
+            headerName: cleanLine(nameInput.value),
             dob: dobInput.value,
             dobText: formatMDYYYY(dobInput.value),
-            medicaidId: medicaidInput.value.trim(),
-            recordNumber: recordInput.value.trim(),
-            providerName: providerInput.value.trim(),
+            medicaidId: cleanLine(medicaidInput.value),
+            recordNumber: cleanLine(recordInput.value),
+            providerName: cleanLine(providerInput.value),
+            printStyle: selectedPrint().id,
+            printPngDataUrl: printPngFor(personName(), "person-print", clientStyle()),
             signatureDate: dateInput.value,
             signatureTime: timeTextFor(timeOn, timeInput),
             signatureMethod: method("sig-method"),
@@ -1548,11 +1652,12 @@
               lrpSignatureDate: lrpSelf() === "no" ? lrpDate.value : "",
               lrpSignatureTime: lrpSelf() === "no" ? timeTextFor(lrpTimeOn, lrpTime) : "",
               lrpSignatureMethod: lrpSelf() === "no" ? method("lrp-sig-method") : "",
-              lrpSignaturePngDataUrl: lrpSelf() === "no" ? signaturePngFor("lrp") : ""
+              lrpSignaturePngDataUrl: lrpSelf() === "no" ? signaturePngFor("lrp") : "",
+              lrpPrintPngDataUrl: lrpSelf() === "no" ? printPngFor(lrpName.value, "lrp-print", clientStyle()) : ""
             },
             sectionII: {
               included: !!qpInclude.checked,
-              agencyName: qpInclude.checked ? qpAgency.value.trim() : "",
+              agencyName: cleanLine(qpInclude.checked ? qpAgency.value : providerInput.value),
               signatureDate: qpInclude.checked ? qpDate.value : "",
               signatureTime: qpInclude.checked ? timeTextFor(qpTimeOn, qpTime) : "",
               signatureStyle: qpInclude.checked ? qpStyle().id : "",
@@ -1662,13 +1767,15 @@
         if (parts.sectionI && images.personSig) {
         var personBox = fitImage(images.personSig, FIELDS.person.sig.maxW, FIELDS.person.sig.h, 1.7);
         placeSig(images.personSig, FIELDS.person.sig, personBox);
-        placeSig(images.personSig, FIELDS.person.print, personBox);
+        if (images.personPrint) {
+          placeSig(images.personPrint, FIELDS.person.print, fitImage(images.personPrint, FIELDS.person.print.maxW, FIELDS.person.print.h, 1));
+        }
         placeDate(images.personDate, FIELDS.person.date);
         if (images.personTime) placeDate(images.personTime, FIELDS.person.time);
         if (record.sectionI.lrpPrintName) {
           var lrpBox = fitImage(images.lrpSig, FIELDS.lrp.sig.maxW, FIELDS.lrp.sig.h, 1.7);
           placeSig(images.lrpSig, FIELDS.lrp.sig, lrpBox);
-          placeSig(images.lrpSig, FIELDS.lrp.print, lrpBox);
+          if (images.lrpPrint) placeSig(images.lrpPrint, FIELDS.lrp.print, fitImage(images.lrpPrint, FIELDS.lrp.print.maxW, FIELDS.lrp.print.h, 1));
           placeDate(images.lrpDate, FIELDS.lrp.date);
           if (images.lrpTime) placeDate(images.lrpTime, FIELDS.lrp.time);
           placePrint(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
@@ -1679,7 +1786,8 @@
           placeSig(images.qpSig, FIELDS.qp.sig, qpBox);
           placeDate(images.qpDate, FIELDS.qp.date);
           if (images.qpTime) placeDate(images.qpTime, FIELDS.qp.time);
-          placePrint(record.sectionII.agencyName, FIELDS.qp.agency);
+          if (images.agencyPrint) placeSig(images.agencyPrint, { x: FIELDS.qp.agency.x, lineTop: FIELDS.qp.date.lineTop, maxW: FIELDS.qp.agency.maxW, h: 9.2, hang: 1.1 });
+          else placePrint(record.sectionII.agencyName, FIELDS.qp.agency);
         }
         if (parts.header) {
           placePrint(record.headerName || "", FIELDS.header.name);
@@ -1702,7 +1810,10 @@
             lrpDate: lrpOn ? datePng(record.sectionI.lrpSignatureDate, client) : "",
             lrpTime: lrpOn ? timePng(record.sectionI.lrpSignatureTime, client) : "",
             qpDate: qpOn ? datePng(record.sectionII.signatureDate, qpHand) : "",
-            qpTime: qpOn ? timePng(record.sectionII.signatureTime, qpHand) : ""
+            qpTime: qpOn ? timePng(record.sectionII.signatureTime, qpHand) : "",
+            personPrint: personOn ? (record.printPngDataUrl || "") : "",
+            lrpPrint: lrpOn ? (record.sectionI.lrpPrintPngDataUrl || "") : "",
+            agencyPrint: qpOn ? printPngFor(record.sectionII.agencyName, "agency", qpHand) : ""
           };
           function opt(url) { return url ? loadImage(url) : Promise.resolve(null); }
           return Promise.all([
@@ -1714,12 +1825,18 @@
             opt(urls.lrpTime),
             qpOn ? loadImage(record.sectionII.signaturePngDataUrl) : Promise.resolve(null),
             opt(urls.qpDate),
-            opt(urls.qpTime)
+            opt(urls.qpTime),
+            opt(urls.personPrint),
+            opt(urls.lrpPrint),
+            opt(urls.agencyPrint)
           ]).then(function (imgs) {
             return {
               personSig: imgs[0], personDate: imgs[1], personTime: imgs[2], personDateUrl: urls.personDate, personTimeUrl: urls.personTime,
               lrpSig: imgs[3], lrpDate: imgs[4], lrpTime: imgs[5], lrpDateUrl: urls.lrpDate, lrpTimeUrl: urls.lrpTime,
-              qpSig: imgs[6], qpDate: imgs[7], qpTime: imgs[8], qpDateUrl: urls.qpDate, qpTimeUrl: urls.qpTime
+              qpSig: imgs[6], qpDate: imgs[7], qpTime: imgs[8], qpDateUrl: urls.qpDate, qpTimeUrl: urls.qpTime,
+              personPrint: imgs[9], personPrintUrl: urls.personPrint,
+              lrpPrint: imgs[10], lrpPrintUrl: urls.lrpPrint,
+              agencyPrint: imgs[11], agencyPrintUrl: urls.agencyPrint
             };
           });
         });
@@ -1744,13 +1861,17 @@
                 embed(imgs.lrpTimeUrl),
                 embed(record.sectionII && record.sectionII.signaturePngDataUrl),
                 embed(imgs.qpDateUrl),
-                embed(imgs.qpTimeUrl)
+                embed(imgs.qpTimeUrl),
+                embed(imgs.personPrintUrl),
+                embed(imgs.lrpPrintUrl),
+                embed(imgs.agencyPrintUrl)
               ]).then(function (emb) {
                 var page = pdf.getPages()[0];
                 overlayPdf(page, { helvetica: emb[0] }, {
                   personSig: emb[1], personDate: emb[2], personTime: emb[3],
                   lrpSig: emb[4], lrpDate: emb[5], lrpTime: emb[6],
-                  qpSig: emb[7], qpDate: emb[8], qpTime: emb[9]
+                  qpSig: emb[7], qpDate: emb[8], qpTime: emb[9],
+                  personPrint: emb[10], lrpPrint: emb[11], agencyPrint: emb[12]
                 }, record, parts);
                 return pdf.save();
               });
@@ -1797,7 +1918,7 @@
               var top = field.lineTop - dim.h + field.hang;
               ctx.drawImage(img, field.x * scale, top * scale, dim.w * scale, dim.h * scale);
             }
-            textAt(record.fullName, FIELDS.header.name);
+            textAt(record.headerName, FIELDS.header.name);
             textAt(record.dobText, FIELDS.header.dob);
             textAt(record.medicaidId, FIELDS.header.medicaid);
             textAt(record.recordNumber, FIELDS.header.record);
@@ -1807,13 +1928,13 @@
             else check(FIELDS.checks.selfNo);
             var personBox = fitImage(imgs.personSig, FIELDS.person.sig.maxW, FIELDS.person.sig.h, 1.7);
             place(imgs.personSig, FIELDS.person.sig, null, 1.7, personBox);
-            place(imgs.personSig, FIELDS.person.print, null, 1.7, personBox);
+            if (imgs.personPrint) place(imgs.personPrint, FIELDS.person.print, null, 1);
             place(imgs.personDate, FIELDS.person.date);
             if (imgs.personTime) place(imgs.personTime, FIELDS.person.time);
             if (!record.sectionI.legallyResponsibleSelf) {
               var lrpBox = fitImage(imgs.lrpSig, FIELDS.lrp.sig.maxW, FIELDS.lrp.sig.h, 1.7);
               place(imgs.lrpSig, FIELDS.lrp.sig, null, 1.7, lrpBox);
-              place(imgs.lrpSig, FIELDS.lrp.print, null, 1.7, lrpBox);
+              if (imgs.lrpPrint) place(imgs.lrpPrint, FIELDS.lrp.print, null, 1);
               place(imgs.lrpDate, FIELDS.lrp.date);
               if (imgs.lrpTime) place(imgs.lrpTime, FIELDS.lrp.time);
               textAt(record.sectionI.lrpRelationship, FIELDS.lrp.relationship);
@@ -1823,7 +1944,8 @@
               place(imgs.qpSig, FIELDS.qp.sig, null, 1.7, qpBox);
               place(imgs.qpDate, FIELDS.qp.date);
               if (imgs.qpTime) place(imgs.qpTime, FIELDS.qp.time);
-              textAt(record.sectionII.agencyName, FIELDS.qp.agency);
+              if (imgs.agencyPrint) place(imgs.agencyPrint, { x: FIELDS.qp.agency.x, lineTop: FIELDS.qp.date.lineTop, maxW: FIELDS.qp.agency.maxW, h: 9.2, hang: 1.1 }, null, 1);
+              else textAt(record.sectionII.agencyName, FIELDS.qp.agency);
             }
             return dataUrlToBlob(canvas.toDataURL("image/png"));
           });
@@ -1832,7 +1954,8 @@
 
       function pdfOptions() {
         if (mode === "qp") return { bytes: qpBytes, parts: { header: true, sectionI: false, sectionII: true } };
-        return { parts: { header: false, sectionI: true, sectionII: false } };
+        var headerOn = !!(cleanLine(nameInput.value) || dobInput.value || cleanLine(medicaidInput.value) || cleanLine(recordInput.value));
+        return { parts: { header: headerOn, sectionI: true, sectionII: false } };
       }
       function makePdf() {
         var pending = requireValid();
@@ -1894,7 +2017,7 @@
         return String(value || "").replace(/[^\d+]/g, "");
       }
       function clientPageLink() {
-        return window.LinkMessages.clientLink(window.location.href, replyFromPage());
+        return window.LinkMessages.clientLink(window.location.href, replyFromPage(), sendPrefill());
       }
       function smsPlatform() {
         var ua = navigator.userAgent || "";
@@ -2056,14 +2179,14 @@
         blurb.hidden = next === "start";
         upload.hidden = next !== "qp";
         document.getElementById("client-name-field").hidden = next !== "client";
-        document.getElementById("office-fields").hidden = next !== "qp";
+        document.getElementById("office-fields").hidden = next === "start";
         document.getElementById("client-block").hidden = next !== "client";
         document.getElementById("qp-panel").hidden = next !== "qp";
         document.getElementById("client-send").hidden = next !== "client";
         document.getElementById("qp-send").hidden = next !== "qp";
         document.getElementById("btn-image").hidden = true;
         if (next === "client") {
-          blurb.textContent = "Sign Section I. Your name fills the Print Name line. The date is already filled in. When you are done, send the PDF back.";
+          blurb.textContent = "Confirm your name and the header details, pick a signature and a handwritten print style, then sign. The date uses that same pen. When you are done, send the PDF back.";
           if (!canShareFiles(new File(["%PDF-1.1"], "probe.pdf", { type: "application/pdf" }))) {
             document.getElementById("client-send-hint").textContent = "This phone cannot attach the PDF in a share sheet. Tap Text, Email, or Both and the PDF downloads. Then open one app and attach that file. Press Send there.";
           }
@@ -2130,6 +2253,118 @@
           imgs[i].src = renderHandwriting(sample, { style: STYLES[i], salt: salt + STYLES[i].id, targetAspect: 5.5, fontSize: 68 });
         }
       }
+      function fillPrintGrid() {
+        var grid = document.getElementById("print-grid");
+        if (!grid || grid.childElementCount) return;
+        PRINTS.forEach(function (style, idx) {
+          var label = document.createElement("label");
+          var input = document.createElement("input");
+          input.type = "radio";
+          input.name = "print-style";
+          input.value = style.id;
+          if (idx === 0) input.checked = true;
+          input.addEventListener("change", paintPrintGrid);
+          var card = document.createElement("span");
+          card.className = "style-card";
+          var img = document.createElement("img");
+          img.alt = "";
+          var caption = document.createElement("span");
+          caption.textContent = style.name;
+          card.appendChild(img);
+          card.appendChild(caption);
+          label.appendChild(input);
+          label.appendChild(card);
+          grid.appendChild(label);
+        });
+      }
+      function paintPrintGrid() {
+        var grid = document.getElementById("print-grid");
+        if (!grid) return;
+        fillPrintGrid();
+        var sample = personName() || "Your Name";
+        var imgs = grid.querySelectorAll("img");
+        var ink = clientStyle();
+        for (var i = 0; i < PRINTS.length; i++) {
+          var style = inkedPrintStyle(ink);
+          style.id = "print-" + PRINTS[i].id + "-" + ink.id;
+          style.font = PRINTS[i].font;
+          style.slant = PRINTS[i].slant;
+          style.tracking = PRINTS[i].tracking;
+          style.sizeJitter = PRINTS[i].sizeJitter;
+          style.baseJitter = PRINTS[i].baseJitter;
+          style.rotJitter = PRINTS[i].rotJitter;
+          style.gapMin = PRINTS[i].gapMin;
+          style.gapMax = PRINTS[i].gapMax;
+          imgs[i].src = renderHandwriting(sample, { style: style, salt: "print-" + PRINTS[i].id, targetAspect: 5.2, fontSize: 64, noTrim: true });
+        }
+      }
+      function fillProviderSelect(select, includeBlank) {
+        if (!select || select.dataset.ready) return;
+        if (includeBlank) {
+          var blank = document.createElement("option");
+          blank.value = "";
+          blank.textContent = "Choose a provider";
+          select.appendChild(blank);
+        }
+        PROVIDERS.forEach(function (name) {
+          var opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = name;
+          select.appendChild(opt);
+        });
+        var other = document.createElement("option");
+        other.value = "other";
+        other.textContent = "Other (type in)...";
+        select.appendChild(other);
+        select.dataset.ready = "1";
+      }
+      function chosenProviderName() {
+        var select = document.getElementById("provider-select");
+        if (!select) return cleanLine(providerInput && providerInput.value);
+        if (select.value === "other") return cleanLine(providerInput.value);
+        return cleanLine(select.value);
+      }
+      function syncProvider(name) {
+        var select = document.getElementById("provider-select");
+        var wrap = document.getElementById("provider-custom-wrap");
+        fillProviderSelect(select, true);
+        var cleaned = cleanLine(name);
+        var match = "";
+        for (var i = 0; i < PROVIDERS.length; i++) {
+          if (PROVIDERS[i].toLowerCase() === cleaned.toLowerCase()) match = PROVIDERS[i];
+        }
+        if (match) {
+          select.value = match;
+          wrap.hidden = true;
+          providerInput.value = match;
+        } else if (cleaned) {
+          select.value = "other";
+          wrap.hidden = false;
+          providerInput.value = cleaned;
+        } else {
+          select.value = "";
+          wrap.hidden = true;
+          providerInput.value = "";
+        }
+        if (qpAgency) qpAgency.value = providerInput.value;
+        var line = document.getElementById("agency-line");
+        if (line) line.textContent = "Case management agency on the form: " + (providerInput.value || "—");
+      }
+      function sendPrefill() {
+        var box = document.getElementById("include-prefill");
+        if (!box || !box.checked) return null;
+        var providerSel = document.getElementById("prefill-provider");
+        var provider = providerSel && providerSel.value === "other"
+          ? document.getElementById("prefill-provider-custom").value
+          : (providerSel ? providerSel.value : "");
+        return {
+          name: document.getElementById("prefill-name").value,
+          dob: document.getElementById("prefill-dob").value,
+          mid: document.getElementById("prefill-mid").value,
+          rec: document.getElementById("prefill-rec").value,
+          provider: provider
+        };
+      }
       function refreshClientPreviews() {
         if (method("sig-method") === "adopted") updateAdopt(adoptScript, personName(), "Type your name above to preview your signature.", clientStyle());
         if (lrpSelf() === "no" && method("lrp-sig-method") === "adopted") updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature.", clientStyle());
@@ -2154,6 +2389,7 @@
         });
         paintStyleGrid(clientGrid, personName() || "Signature", "client-");
         paintStyleGrid(qpGrid, qpName.value.trim() || "Signature", "qp-");
+        paintPrintGrid();
       }
 
       wireTimeToggle(timeOn, timeInput, timeWrap);
@@ -2298,6 +2534,45 @@
           setMode("qp");
         });
       });
+      fillProviderSelect(document.getElementById("provider-select"), true);
+      fillProviderSelect(document.getElementById("prefill-provider"), true);
+      document.getElementById("provider-select").addEventListener("change", function () {
+        var wrap = document.getElementById("provider-custom-wrap");
+        if (this.value === "other") {
+          wrap.hidden = false;
+          providerInput.value = "";
+          providerInput.focus();
+        } else {
+          wrap.hidden = true;
+          providerInput.value = this.value;
+        }
+        if (qpAgency) qpAgency.value = providerInput.value;
+        document.getElementById("agency-line").textContent = "Case management agency on the form: " + (providerInput.value || "—");
+      });
+      providerInput.addEventListener("input", function () {
+        if (qpAgency) qpAgency.value = cleanLine(providerInput.value);
+        document.getElementById("agency-line").textContent = "Case management agency on the form: " + (cleanLine(providerInput.value) || "—");
+      });
+      document.getElementById("include-prefill").addEventListener("change", function () {
+        document.getElementById("prefill-fields").hidden = !this.checked;
+      });
+      document.getElementById("prefill-provider").addEventListener("change", function () {
+        document.getElementById("prefill-provider-wrap").hidden = this.value !== "other";
+      });
+      var opened = "";
+      try { opened = window.location.hash || ""; } catch (e) { opened = ""; }
+      if (opened && window.LinkMessages.parseHash) {
+        var pre = window.LinkMessages.parseHash(opened);
+        if (pre.name) {
+          signNameInput.value = pre.name;
+          nameInput.value = pre.name;
+        }
+        if (pre.dob) dobInput.value = pre.dob;
+        if (pre.mid) medicaidInput.value = pre.mid;
+        if (pre.rec) recordInput.value = pre.rec;
+        if (pre.provider) syncProvider(pre.provider);
+        history.replaceState(null, document.title, window.location.pathname + window.location.search);
+      }
       if (new URL(window.location.href).searchParams.get("for") === "client") setMode("client");
     })();
   </script>

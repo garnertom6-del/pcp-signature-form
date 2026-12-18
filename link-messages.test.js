@@ -82,6 +82,45 @@ test("client send-back file share uses a one-line note with no link", function (
   assert.strictEqual(messages.decodeQueryBody(messages.mailtoHref("office@example.com", "Signed plan signatures page", text), "body"), text);
 });
 
+test("privacy off keeps header details out of the client link", function () {
+  var link = messages.clientLink(RAW, REPLY);
+  assert.strictEqual(link.indexOf("#"), -1);
+  assert.strictEqual(link.indexOf("Alex"), -1);
+  assert.ok(link.indexOf("for=client") !== -1);
+  assert.ok(link.indexOf("reply=") !== -1);
+});
+
+test("privacy on puts header details in the hash only", function () {
+  var link = messages.clientLink(RAW, REPLY, {
+    name: "Alex Sample",
+    dob: "04/02/1990",
+    mid: "M900000000",
+    rec: "REC1001",
+    provider: "Welliance Care"
+  });
+  var parts = link.split("#");
+  assert.strictEqual(parts.length, 2);
+  assert.strictEqual(parts[0].indexOf("Alex"), -1);
+  assert.strictEqual(parts[0].indexOf("M900"), -1);
+  assert.ok(parts[0].indexOf("for=client") !== -1);
+  assert.ok(parts[0].indexOf("reply=") !== -1);
+  var hash = messages.parseHash("#" + parts[1]);
+  assert.strictEqual(hash.name, "Alex Sample");
+  assert.strictEqual(hash.dob, "1990-04-02");
+  assert.strictEqual(hash.mid, "M900000000");
+  assert.strictEqual(hash.rec, "REC1001");
+  assert.strictEqual(hash.provider, "Welliance Care");
+});
+
+test("a none-reported header value is left off the link and the page", function () {
+  var parsed = messages.parseHash("#name=None%20reported%20by%20client&mid=M900000000");
+  assert.strictEqual(parsed.name, "");
+  assert.strictEqual(parsed.mid, "M900000000");
+  var link = messages.clientLink(RAW, "", { name: "None reported by client", dob: "", mid: "", rec: "", provider: "" });
+  assert.strictEqual(link.indexOf("#"), -1);
+  assert.strictEqual(link.indexOf("None"), -1);
+});
+
 test("send-back text keeps the full link in sms and mail", function () {
   var link = messages.clientLink(messages.PAGES_URL, REPLY);
   var body = messages.withLink("I signed my plan signatures page. Attach the downloaded PDF if it is not already attached.", link);

@@ -16,7 +16,9 @@ https://garnertom6-del.github.io/pcp-signature-form/
 4. The QP opens that PDF in the browser, adds the optional header lines, and signs Section II. The client’s Section I is left as signed. A file that is not this page’s Plan Signatures PDF is turned away.
 5. Header lines the QP leaves empty stay blank. The client’s style covers the person receiving services and, when needed, the legally responsible person. The QP picks a separate style. Adopted signatures end on the last letter. Time next to a date stays off unless that signer turns it on.
 
-The signed PDF is the official Plan Signatures page. Section I keeps the person’s signature on the Signature line and the (Print Name) line, with a slanted cursive date in the chosen style. Section II, when included, puts that signature on the line labeled “(Person responsible for the PCP),” the agency name on its line, and a matching cursive date. Sections III and IV stay blank. The I/DD services box is never selected.
+The signed PDF is the official Plan Signatures page. Section I keeps the person’s signature on the Signature line. The (Print Name) line is a separate handwritten print style (not the cursive signature and not a typed font), and the date is drawn with the same pen as the signature. Section II, when included, puts that signature on the line labeled “(Person responsible for the PCP),” the agency name on its line, and a matching date. Sections III and IV stay blank. The I/DD services box is never selected.
+
+Create a new form when the client is signing Section I. Sign a current PCP form when the QP is opening the PDF the client already signed. The provider list can be picked or typed. On Send link, leave “Include name, date of birth, Medicaid ID, record number, and provider in the link” off for a text message. Turn it on only to pre-fill those header lines. They travel in the `#` fragment, which is not sent to the server, and the page removes the fragment after reading it. `?for=client` and `?reply=` stay in the query string.
 
 ## Privacy
 

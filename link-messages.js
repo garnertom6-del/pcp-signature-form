@@ -19,13 +19,58 @@
     return url.origin + url.pathname;
   }
 
-  function clientLink(pageHref, reply) {
+  function cleanPrefillValue(value) {
+    var v = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    if (!v) return "";
+    if (/none reported by client/i.test(v)) return "";
+    return v.slice(0, 200);
+  }
+
+  function normalizeDob(value) {
+    var v = cleanPrefillValue(value);
+    if (!v) return "";
+    var iso = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (iso) return iso[1] + "-" + String(iso[2]).padStart(2, "0") + "-" + String(iso[3]).padStart(2, "0");
+    var us = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (us) return us[3] + "-" + String(us[1]).padStart(2, "0") + "-" + String(us[2]).padStart(2, "0");
+    return "";
+  }
+
+  function parseHash(hash) {
+    var raw = String(hash || "");
+    if (raw.charAt(0) === "#") raw = raw.slice(1);
+    var q = new URLSearchParams(raw);
+    return {
+      name: cleanPrefillValue(q.get("name")),
+      dob: normalizeDob(q.get("dob")),
+      mid: cleanPrefillValue(q.get("mid")),
+      rec: cleanPrefillValue(q.get("rec")),
+      provider: cleanPrefillValue(q.get("provider"))
+    };
+  }
+
+  function clientLink(pageHref, reply, prefill) {
     var url = new URL(pageBase(pageHref));
     url.hash = "";
     url.search = "";
     url.searchParams.set("for", "client");
     var clean = normalizeReply(reply);
     if (clean) url.searchParams.set("reply", clean);
+    if (prefill) {
+      var fields = parseHash("#name=" + encodeURIComponent(cleanPrefillValue(prefill.name))
+        + "&dob=" + encodeURIComponent(prefill.dob || "")
+        + "&mid=" + encodeURIComponent(cleanPrefillValue(prefill.mid))
+        + "&rec=" + encodeURIComponent(cleanPrefillValue(prefill.rec))
+        + "&provider=" + encodeURIComponent(cleanPrefillValue(prefill.provider)));
+      var h = new URLSearchParams();
+      if (fields.name) h.set("name", fields.name);
+      if (fields.dob) h.set("dob", fields.dob);
+      if (fields.mid) h.set("mid", fields.mid);
+      if (fields.rec) h.set("rec", fields.rec);
+      if (fields.provider) h.set("provider", fields.provider);
+      var hs = h.toString();
+      if (hs) url.hash = hs;
+    }
     var out = url.toString();
     if (out.indexOf("https://") !== 0 && out.indexOf("http://") !== 0) {
       throw new Error("Client link must be an absolute http(s) URL");
@@ -93,6 +138,8 @@
   return {
     PAGES_URL: PAGES_URL,
     normalizeReply: normalizeReply,
+    parseHash: parseHash,
+    cleanPrefillValue: cleanPrefillValue,
     clientLink: clientLink,
     withLink: withLink,
     inviteBody: inviteBody,
