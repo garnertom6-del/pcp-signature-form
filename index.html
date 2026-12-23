@@ -1381,8 +1381,8 @@
         loose.gapMax = Math.max(style.gapMax, 0.1);
         return renderHandwriting(label, { style: loose, salt: "time", fontSize: 70, targetAspect: 0, noTrim: true });
       }
-      function datePng(iso, style) {
-        return renderDate(formatMDYYYY(iso), style);
+      function datePng(iso, style, clientDate) {
+        return renderDate(formatMDYYYY(iso), style, clientDate);
       }
 
       // Dates use the same slanted Homemade Apple cursive as the signature,
@@ -1390,7 +1390,12 @@
       // The 1's lead-in stroke is trimmed, and glyphs are spaced from ink
       // edge to ink edge, so a 1 cannot run through a 0 and "01" cannot
       // be read as "11". The official page already prints the slashes.
-      function renderDate(text, style) {
+      // The client signature date (Section I, Person Receiving Services) is
+      // drawn a little larger, in darker ink, with a slightly heavier stroke.
+      var dateEmphasis = false;
+      var CLIENT_DATE_SCALE = 1.18;
+      function renderDate(text, style, clientDate) {
+        dateEmphasis = !!clientDate;
         dateStyle = style || clientStyle();
         var parts = String(text || "").split("/");
         if (parts.length !== 3) parts = ["", "", text || ""];
@@ -1412,6 +1417,15 @@
           { text: parts[1], x: 11.5, w: 6.8 },
           { text: parts[2], x: 22.15, w: 15.0 }
         ];
+        if (dateEmphasis) {
+          // Use the spare room beside the printed slashes and at the end of
+          // the line so the larger client digits are not shrunk back down.
+          slots = [
+            { text: parts[0], x: 0.0, w: 7.85 },
+            { text: parts[1], x: 10.85, w: 7.75 },
+            { text: parts[2], x: 21.45, w: 16.95 }
+          ];
+        }
         var baseline = height - hang * PT;
         for (var s = 0; s < slots.length; s++) {
           drawCursiveDateSlot(ctx, slots[s].text, slots[s].x * PT, slots[s].w * PT, baseline, PT, dpr);
@@ -1474,7 +1488,7 @@
         g.font = fontSize + "px " + style.font + ", cursive";
         g.textBaseline = "alphabetic";
         g.textAlign = "left";
-        g.fillStyle = INK;
+        g.fillStyle = dateEmphasis ? "#08101f" : INK;
         var originX = pad;
         var baseline = pad + fontSize * 0.95;
         var slant = Math.max(-14, Math.min(-6, style.slant)) * Math.PI / 180;
@@ -1482,6 +1496,12 @@
         g.translate(originX, baseline);
         g.rotate(slant);
         g.fillText(ch, 0, 0);
+        if (dateEmphasis) {
+          g.lineJoin = "round";
+          g.strokeStyle = g.fillStyle;
+          g.lineWidth = fontSize * 0.045;
+          g.strokeText(ch, 0, 0);
+        }
         if (style.pressure > 0.2) {
           g.globalAlpha = 0.35 + style.pressure * 0.25;
           g.fillText(ch, fontSize * 0.012, fontSize * 0.02);
@@ -1525,7 +1545,7 @@
       }
       function drawCursiveDateSlot(ctx, str, slotX, slotW, baseline, PT, dpr) {
         if (!str) return;
-        var size = 13.2 * PT;
+        var size = 13.2 * (dateEmphasis ? CLIENT_DATE_SCALE : 1) * PT;
         var minGap = 0.16 * size;
         var layout = layoutCursiveDigits(str, size, minGap, dpr);
         if (layout.width > slotW) {
@@ -1797,7 +1817,7 @@
           var lrpOn = personOn && !!record.sectionI.lrpPrintName;
           var qpOn = !!(record.sectionII && record.sectionII.included);
           var urls = {
-            personDate: personOn ? datePng(record.signatureDate, client) : "",
+            personDate: personOn ? datePng(record.signatureDate, client, true) : "",
             personTime: personOn ? timePng(record.signatureTime, client) : "",
             lrpDate: lrpOn ? datePng(record.sectionI.lrpSignatureDate, client) : "",
             lrpTime: lrpOn ? timePng(record.sectionI.lrpSignatureTime, client) : "",
