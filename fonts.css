@@ -1,0 +1,27 @@
+/* The handwriting fonts for the PCP signature page.
+
+   These rules live in a file of their own on purpose. A browser tells a font
+   file's server which stylesheet asked for it. Written inside index.html,
+   that would be the page's own address, and a QP signing link keeps its key
+   in that address (?qp=...). Asked for from here, a font request names only
+   this file. Keep every @font-face rule in this file, not in the page. */
+@font-face {
+  font-family: HomemadeApple;
+  src: url("assets/HomemadeApple-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face { font-family: GreatVibes; src: url("assets/GreatVibes-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Allura; src: url("assets/Allura-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Sacramento; src: url("assets/Sacramento-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: AlexBrush; src: url("assets/AlexBrush-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: MrDafoe; src: url("assets/MrDafoe-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Arizonia; src: url("assets/Arizonia-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: PatrickHand; src: url("assets/PatrickHand-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: ArchitectsDaughter; src: url("assets/fonts/ArchitectsDaughter-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Handlee; src: url("assets/fonts/Handlee-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Neucha; src: url("assets/fonts/Neucha.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: GochiHand; src: url("assets/fonts/GochiHand-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: ShortStack; src: url("assets/fonts/ShortStack-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Dekko; src: url("assets/fonts/Dekko-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }

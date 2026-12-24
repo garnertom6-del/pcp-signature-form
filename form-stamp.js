@@ -19,6 +19,63 @@
     record: { after: 524, before: 588 }
   };
 
+  /* Section II (person responsible for the PCP), top-origin points.
+     Vertical offsets mirror Section I, which sits exactly 90 points higher.
+     The date uses the darker, larger client-date drawing, placed so its
+     month, day and year land between this line's own printed slashes. */
+  var SECTION_II_FIELDS = {
+    sig: { x: 78.4, lineTop: 260.6, maxW: 142, h: 11.0, hang: 1.35 },
+    /* minPrintSize: the smallest the hand-printed agency name may be shrunk
+       to, in points. It is the floor the typed header lines already use. */
+    agency: { x: 268, lineTop: 260.6, maxW: 140, h: 9.2, hang: 1.15, baselineTop: 260.15, size: 8, minPrintSize: 5.5 },
+    date: { x: 458.6, lineTop: 260.6, maxW: 38.4, maxH: 15.2, hang: 2.0 },
+    time: { x: 498.2, lineTop: 260.6, maxW: 68, maxH: 12.4, hang: 1.7 }
+  };
+  /* Where the bundled page prints the Section II rule, slashes and captions.
+     Measured from the page image (one image pixel is 0.49 point). Each slash
+     leans right: "foot" is where it meets the rule, "top" is where it ends. */
+  var SECTION_II_LINES = {
+    rule: { top: 260.75, bottom: 261.23 },
+    sig: { from: 76.38, to: 223.29 },
+    agency: { from: 264.64, to: 411.55 },
+    date: { from: 458.74, to: 497.17 },
+    slashes: [
+      { foot: [467.0, 468.0], top: [468.5, 469.45] },
+      { foot: [477.71, 478.7], top: [479.2, 480.15] }
+    ],
+    captionTop: 263.67,
+    clearAbove: 243.72,
+    pageRight: 575.0
+  };
+
+  /* Section III (A) — Service Orders (Nurse Practitioner / Licensed Professional).
+     Measured from assets/plan-signatures-blank.png (1241x1605 -> 595.44x770.57 pt). */
+  var SECTION_III_FIELDS = {
+    checks: {
+      directContactYes: { x: 458.22, top: 424.41 },
+      directContactNo: { x: 491.32, top: 424.41 },
+      reviewedAssessmentYes: { x: 452.46, top: 434.02 },
+      reviewedAssessmentNo: { x: 485.56, top: 434.02 }
+    },
+    sig: { x: 76.5, lineTop: 453.7, maxW: 135, h: 11.0, hang: 1.35 },
+    print: { x: 221.5, lineTop: 453.7, maxW: 115, h: 9.2, hang: 1.15, baselineTop: 453.2, size: 8, minPrintSize: 5.5 },
+    license: { x: 386.8, lineTop: 453.7, maxW: 36, h: 9.2, hang: 1.15, baselineTop: 453.2, size: 8, minPrintSize: 5.5 },
+    date: { x: 458.2, lineTop: 453.7, maxW: 38.4, maxH: 15.2, hang: 2.0 }
+  };
+  var SECTION_III_LINES = {
+    rule: { top: 453.7, bottom: 454.2 },
+    sig: { from: 75.33, to: 213.51 },
+    print: { from: 220.23, to: 338.74 },
+    license: { from: 385.76, to: 424.15 },
+    date: { from: 458.22, to: 496.60 },
+    slashes: [
+      { foot: [466.4, 467.3], top: [467.8, 468.8] },
+      { foot: [477.4, 478.4], top: [478.8, 479.8] }
+    ],
+    clearAbove: 420.0,
+    pageRight: 575.0
+  };
+
   function cleanLine(value) {
     var v = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
     if (!v) return "";
@@ -31,17 +88,24 @@
     return !!(cleanLine(fields.name) || cleanLine(fields.dob) || cleanLine(fields.medicaidId) || cleanLine(fields.recordNumber));
   }
 
-  /* Every mode stamps a header value that was actually typed.
-     An empty value is left off so an uploaded page keeps what it already has. */
+  /* Every mode stamps only its own section.
+     Client mode stamps typed header values + Section I.
+     QP mode stamps optional manual header values + Section II.
+     NP mode stamps Section III (A) only, leaving Sections I and II untouched. */
   function stampParts(mode, fields) {
-    var header = mode === "qp" || hasHeaderValues(fields);
-    if (mode === "qp") return { header: true, sectionI: false, sectionII: true };
-    return { header: header, sectionI: true, sectionII: false };
+    if (mode === "np") return { header: false, sectionI: false, sectionII: false, sectionIII: true };
+    if (mode === "qp") return { header: true, sectionI: false, sectionII: true, sectionIII: false };
+    var header = hasHeaderValues(fields);
+    return { header: header, sectionI: true, sectionII: false, sectionIII: false };
   }
 
   return {
     HEADER_FIELDS: HEADER_FIELDS,
     HEADER_GAPS: HEADER_GAPS,
+    SECTION_II_FIELDS: SECTION_II_FIELDS,
+    SECTION_II_LINES: SECTION_II_LINES,
+    SECTION_III_FIELDS: SECTION_III_FIELDS,
+    SECTION_III_LINES: SECTION_III_LINES,
     cleanLine: cleanLine,
     hasHeaderValues: hasHeaderValues,
     stampParts: stampParts

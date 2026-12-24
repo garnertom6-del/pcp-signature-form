@@ -2,32 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Sign the official Plan Signatures page of your Person-Centered Plan. Nothing is sent to a server.">
+  <meta name="description" content="Sign the official Plan Signatures page of your Person-Centered Plan. Nothing is sent to a server unless you create or open a QP signing link.">
   <title>Person-Centered Plan (PCP) Signature</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d5c4d'/%3E%3Cpath d='M9 17.5l4 4 10-11' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <!-- The handwriting fonts are declared in fonts.css, not here, so that a font request never names this page's address. See that file. -->
+  <link rel="stylesheet" href="fonts.css">
   <style>
-    @font-face {
-      font-family: HomemadeApple;
-      src: url("assets/HomemadeApple-Regular.ttf") format("truetype");
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face { font-family: GreatVibes; src: url("assets/GreatVibes-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: Allura; src: url("assets/Allura-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: Sacramento; src: url("assets/Sacramento-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: AlexBrush; src: url("assets/AlexBrush-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: MrDafoe; src: url("assets/MrDafoe-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: Arizonia; src: url("assets/Arizonia-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: PatrickHand; src: url("assets/PatrickHand-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: ArchitectsDaughter; src: url("assets/fonts/ArchitectsDaughter-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: Handlee; src: url("assets/fonts/Handlee-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: Neucha; src: url("assets/fonts/Neucha.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: GochiHand; src: url("assets/fonts/GochiHand-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: ShortStack; src: url("assets/fonts/ShortStack-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: Dekko; src: url("assets/fonts/Dekko-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
     :root {
       --bg: #eef2f1;
       --card: #ffffff;
@@ -268,12 +251,60 @@
     .choice-stack .btn { min-height: 64px; font-size: 1.12rem; line-height: 1.25; }
     .file-btn { display: flex; align-items: center; justify-content: center; text-align: center; }
     input.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .handoff {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin: 16px 0 0;
+    }
+    .handoff .status, #qp-completed-panel .status { min-height: 0; margin: 12px 0 0; }
+    .handoff-result { margin-top: 16px; }
+    .link-box {
+      word-break: break-all;
+      font-weight: 650;
+      color: var(--teal-dark);
+      background: var(--teal-soft);
+      border: 1px solid #b7d4cc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 0 0 10px;
+      -webkit-user-select: all;
+      user-select: all;
+    }
+    .session-banner {
+      background: var(--teal-soft);
+      border: 1px solid #b7d4cc;
+      color: var(--teal-dark);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin: 0 0 16px;
+    }
+    .session-banner.error { background: var(--warn-bg); border-color: #e3b5ae; color: var(--warn); }
+    .session-banner p { font-weight: 650; }
+    .session-banner .linkish { display: block; text-align: left; }
+    #qp-completed-title:focus { outline: none; }
+    .qp-link #start-screen, .qp-link #top-note { display: none !important; }
+    .session-banner .btn { margin: 10px 0 6px; }
+    .session-banner .hint { font-weight: 400; }
+    #qp-review-note a { color: var(--teal-dark); font-weight: 650; }
+    #sign-form[inert] { opacity: 0.6; }
+    button.btn:disabled, a.btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
   </style>
+  <script>
+    /* A signing link (#client=, #qp=, #np=) never shows the start screen, not even while the rest of the page is loading. */
+    try {
+      var h = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+      if (h.has("client") || h.has("qp") || h.has("np") || new URLSearchParams(window.location.search).has("qp")) {
+        document.documentElement.classList.add("qp-link");
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <main>
     <h1>Person-Centered Plan (PCP) Signature</h1>
-    <p class="privacy">This page stays on your phone or computer. Nothing you enter is sent to a server, and nothing is saved on this page. Blank lines stay blank.</p>
+    <p class="privacy" id="privacy-note">This page stays on your phone or computer. Nothing is saved on this page. Nothing you enter is sent to a server unless you use Hand off to QP, which uploads the signed page so the QP can finish Section II. Blank lines stay blank.</p>
     <p class="note" id="top-note">Two steps. The client signs Section I. Then the person responsible for the PCP opens that PDF and finishes Section II.</p>
 
     <section id="start-screen" class="card">
@@ -281,7 +312,98 @@
       <div class="choice-stack">
         <button type="button" class="btn btn-primary" id="go-client">Create a new form — client signs</button>
         <button type="button" class="btn btn-secondary" id="go-qp">Sign a current PCP form — QP finishes</button>
+        <button type="button" class="btn btn-secondary" id="go-np">Sign Section III — NP / Licensed Professional</button>
         <button type="button" class="btn btn-ghost" id="go-send">Send link to client</button>
+      </div>
+      <div id="invite-panel" style="margin-top:24px;">
+        <h2>Create One-Tap Client SMS Link</h2>
+        <p class="hint">Fill in the client’s header once. The link holds only a private code after #, never the name, date of birth, or ID. The client opens it, signs, and taps Submit Signed Page.</p>
+        <div class="field">
+          <label class="field-label" for="invite-name">Full name</label>
+          <input type="text" id="invite-name" maxlength="80" autocomplete="off" placeholder="Alex Sample">
+        </div>
+        <div class="field">
+          <label class="field-label" for="invite-dob">Date of birth</label>
+          <input type="date" id="invite-dob">
+        </div>
+        <div class="field">
+          <label class="field-label" for="invite-mid">Medicaid ID</label>
+          <input type="text" id="invite-mid" maxlength="20" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="field-label" for="invite-rec">Record #</label>
+          <input type="text" id="invite-rec" maxlength="16" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="field-label" for="invite-pcp-date">Matching PCP date <span class="optional">(the date written beside the signature)</span></label>
+          <input type="date" id="invite-pcp-date">
+        </div>
+        <div class="field">
+          <label class="field-label" for="invite-agency">Provider / case management agency <span class="optional">(optional)</span></label>
+          <input type="text" id="invite-agency" maxlength="120" autocomplete="off">
+        </div>
+        <fieldset class="plain">
+          <legend class="field-label">Section I choices the client will see</legend>
+          <div class="choice">
+            <input type="checkbox" id="invite-agree" checked>
+            <label for="invite-agree">Agree with PCP</label>
+          </div>
+          <div class="choice">
+            <input type="checkbox" id="invite-providers" checked>
+            <label for="invite-providers">Choice of providers</label>
+          </div>
+          <div class="choice">
+            <input type="checkbox" id="invite-idd" disabled>
+            <label for="invite-idd">I/DD (this box is never checked)</label>
+          </div>
+        </fieldset>
+        <div class="field">
+          <label class="field-label" for="invite-client-phone">Client phone <span class="optional">(optional)</span></label>
+          <input type="tel" id="invite-client-phone" inputmode="tel" autocomplete="off" placeholder="Leave blank to pick the client in your text app">
+        </div>
+        <div class="field">
+          <label class="field-label" for="invite-notify-phone">Text-back phone (Quo)</label>
+          <input type="tel" id="invite-notify-phone" inputmode="tel" autocomplete="off" placeholder="+1 743 209 4763">
+          <p class="hint">This number gets a text when the client submits.</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="invite-notify-email">Email copy <span class="optional">(optional)</span></label>
+          <input type="email" id="invite-notify-email" autocomplete="off">
+        </div>
+        <div class="choice">
+          <input type="checkbox" id="invite-include-qp">
+          <label for="invite-include-qp">Also send QP Section II link after client signs</label>
+        </div>
+        <div id="invite-qp-fields" hidden>
+          <div class="field">
+            <label class="field-label" for="invite-qp-phone">QP phone <span class="optional">(optional)</span></label>
+            <input type="tel" id="invite-qp-phone" inputmode="tel" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="invite-qp-agency">QP agency <span class="optional">(optional)</span></label>
+            <input type="text" id="invite-qp-agency" maxlength="120" autocomplete="off">
+          </div>
+        </div>
+        <div class="choice">
+          <input type="checkbox" id="invite-include-np">
+          <label for="invite-include-np">Also send Section III (NP / Licensed Professional) link</label>
+        </div>
+        <div id="invite-np-fields" hidden>
+          <div class="field">
+            <label class="field-label" for="invite-np-phone">NP phone <span class="optional">(optional)</span></label>
+            <input type="tel" id="invite-np-phone" inputmode="tel" autocomplete="off">
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="invite-create">Create One-Tap Client SMS Link</button>
+        <p class="status" id="invite-status" role="status" aria-live="polite"></p>
+        <div id="invite-link-result" class="handoff-result" hidden>
+          <p class="field-label">Client link</p>
+          <p class="link-box" id="invite-link-visible"></p>
+          <div class="choice-stack">
+            <button type="button" class="btn btn-secondary" id="invite-copy-link">Copy Client Link</button>
+            <a class="btn btn-primary" id="invite-text-client">Text Client (SMS)</a>
+          </div>
+        </div>
       </div>
       <div id="send-link-panel" hidden>
         <p class="hint" style="margin-top:16px;">Type where to reach the client. That phone number and email are not saved, and they are not put in the link.</p>
@@ -377,6 +499,45 @@
       </div>
     </section>
 
+    <div id="qp-session-banner" class="session-banner" hidden>
+      <p id="qp-session-text" role="status" aria-live="polite"></p>
+      <div id="qp-review" hidden>
+        <a class="btn btn-secondary qp-review-link" id="qp-review-client" target="_blank" rel="noopener">Review client-signed PDF</a>
+        <p class="hint">This opens the page the client signed, exactly as this link holds it. Check that it is the right person’s page before you sign.</p>
+      </div>
+      <button type="button" class="linkish" id="qp-manual-upload" hidden>Use a PDF file from this device instead</button>
+      <button type="button" class="linkish" id="qp-session-retry" hidden>Try again</button>
+    </div>
+    <section id="qp-completed-panel" class="card" aria-labelledby="qp-completed-title" hidden>
+      <h2 id="qp-completed-title" tabindex="-1">Already Completed</h2>
+      <p class="hint" id="qp-completed-text"></p>
+      <button type="button" class="btn btn-primary" id="qp-download-completed">Download Completed Dual-Signed PDF</button>
+      <p class="status" id="qp-completed-status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="client-result-panel" class="card" aria-labelledby="client-result-title" hidden>
+      <h2 id="client-result-title" tabindex="-1">Signed and Submitted!</h2>
+      <p class="hint" id="client-result-text"></p>
+      <button type="button" class="btn btn-secondary" id="client-download-copy">Download a copy</button>
+      <p class="status" id="client-result-status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="np-completed-panel" class="card" aria-labelledby="np-completed-title" hidden>
+      <h2 id="np-completed-title" tabindex="-1">Section III Signed and Saved</h2>
+      <p class="hint" id="np-completed-text"></p>
+      <button type="button" class="btn btn-primary" id="np-download-completed">Download Completed PDF</button>
+      <p class="status" id="np-completed-status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="next-handoff" class="card" aria-labelledby="next-handoff-title" hidden>
+      <h2 id="next-handoff-title">Next signer</h2>
+      <p class="hint" id="next-handoff-text"></p>
+      <p class="link-box" id="next-handoff-link"></p>
+      <button type="button" class="btn btn-secondary" id="next-handoff-copy">Copy Link</button>
+      <div class="field" style="margin-top:16px;">
+        <label class="field-label" for="next-handoff-phone">Phone number <span class="optional">(optional)</span></label>
+        <input type="tel" id="next-handoff-phone" inputmode="tel" autocomplete="off" placeholder="Such as +1 555 555 0100">
+      </div>
+      <a class="btn btn-primary" id="next-handoff-sms">Text Link</a>
+      <p class="status" id="next-handoff-status" role="status" aria-live="polite"></p>
+    </section>
     <p class="note" id="mode-blurb" hidden></p>
     <button type="button" class="linkish" id="back-start" hidden>Back to start</button>
 
@@ -386,6 +547,14 @@
       <label class="btn btn-primary file-btn" for="qp-file">Choose the PDF</label>
       <input class="file-input" type="file" id="qp-file" accept="application/pdf,.pdf">
       <p class="status error" id="qp-file-error" hidden></p>
+    </div>
+
+    <div id="np-upload" class="card" hidden>
+      <h2>Open the signed PDF</h2>
+      <p class="hint">Choose the Plan Signatures file that already has the earlier signatures. It stays on this phone. It is not uploaded anywhere.</p>
+      <label class="btn btn-primary file-btn" for="np-file">Choose the PDF</label>
+      <input class="file-input" type="file" id="np-file" accept="application/pdf,.pdf">
+      <p class="status error" id="np-file-error" hidden></p>
     </div>
 
     <form id="sign-form" class="card" novalidate hidden>
@@ -563,8 +732,9 @@
         </div>
         <div id="qp-fields" hidden>
           <div class="field">
-            <label class="field-label" for="qp-agency">Name of the case management agency</label>
-            <input type="text" id="qp-agency" name="qpAgency" maxlength="80" autocomplete="organization">
+            <label class="field-label" for="qp-agency">Provider / Case Management Agency</label>
+            <input type="text" id="qp-agency" name="qpAgency" maxlength="120" autocomplete="organization">
+            <p class="hint" style="margin-top:8px;">This prints on the Name of Case Management Agency line in Section II. Change it if it is not right.</p>
           </div>
           <div class="field">
             <label class="field-label" for="qp-date">Date</label>
@@ -617,10 +787,79 @@
         </div>
       </div>
 
+      <div id="np-panel" class="field" hidden>
+        <h2>Section III (A) — Service Order (NP / Licensed Professional)</h2>
+        <p class="hint" style="margin-bottom:12px;">Only Section III is added to the page. The header, Section I, and Section II stay exactly as they are.</p>
+        <fieldset class="plain">
+          <legend class="field-label">Direct contact with the individual</legend>
+          <div class="yesno">
+            <label><input type="radio" name="np-direct" id="np-direct-yes" value="yes"> Yes</label>
+            <label><input type="radio" name="np-direct" id="np-direct-no" value="no"> No</label>
+          </div>
+        </fieldset>
+        <fieldset class="plain">
+          <legend class="field-label">Reviewed the individual’s assessment</legend>
+          <div class="yesno">
+            <label><input type="radio" name="np-reviewed" id="np-reviewed-yes" value="yes"> Yes</label>
+            <label><input type="radio" name="np-reviewed" id="np-reviewed-no" value="no"> No</label>
+          </div>
+        </fieldset>
+        <div class="field">
+          <label class="field-label" for="np-name">Printed name</label>
+          <input type="text" id="np-name" name="npPrintName" maxlength="80" autocomplete="name" placeholder="Jane Doe">
+        </div>
+        <div class="field">
+          <label class="field-label" for="np-credentials">Credentials / title</label>
+          <input type="text" id="np-credentials" name="npCredentials" maxlength="40" autocomplete="off" placeholder="NP">
+        </div>
+        <div class="field">
+          <label class="field-label" for="np-license">License #</label>
+          <input type="text" id="np-license" name="npLicense" maxlength="16" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="field-label" for="np-date">Date</label>
+          <input type="date" id="np-date" name="npSignatureDate">
+        </div>
+        <fieldset class="plain">
+          <legend class="field-label">Signature style</legend>
+          <div class="style-grid" id="np-style-grid" role="radiogroup" aria-label="Signature style for Section III"></div>
+        </fieldset>
+        <fieldset class="plain">
+          <legend class="field-label">Signature</legend>
+          <div class="toggle" role="radiogroup" aria-label="Section III signature method">
+            <label>
+              <input type="radio" name="np-sig-method" id="np-method-drawn" value="drawn" checked>
+              <span>Draw signature</span>
+            </label>
+            <label>
+              <input type="radio" name="np-sig-method" id="np-method-adopted" value="adopted">
+              <span>Type and adopt</span>
+            </label>
+          </div>
+        </fieldset>
+        <div id="np-draw-panel" class="field">
+          <label class="field-label" for="np-signature-pad">Draw the signature</label>
+          <div class="pad-wrap">
+            <canvas id="np-signature-pad" class="sig-pad" width="343" height="180" role="img" aria-label="Section III signature pad."></canvas>
+          </div>
+          <div class="pad-actions">
+            <span class="hint">Use your finger or mouse.</span>
+            <button type="button" class="linkish" id="clear-np-pad">Clear signature</button>
+          </div>
+        </div>
+        <div id="np-adopt-panel" class="field" hidden>
+          <p class="field-label" id="np-adopt-label">Adopted signature preview</p>
+          <div class="adopt-preview" aria-labelledby="np-adopt-label">
+            <p id="np-adopt-script" class="placeholder">Type the printed name above to preview the signature.</p>
+          </div>
+        </div>
+      </div>
+
       <div class="field">
+        <p class="hint" id="qp-review-note" hidden>Before you agree, open <a class="qp-review-link" target="_blank" rel="noopener">the client-signed PDF</a> and check that it is the right person’s page.</p>
         <div class="choice">
           <input type="checkbox" id="consent" name="consent" required>
-          <label for="consent">I agree that the signature above is my electronic signature, and that it has the same effect as signing on paper. I have reviewed and agree with my Person-Centered Plan and crisis plan.</label>
+          <label for="consent" id="consent-label">I agree that the signature above is my electronic signature, and that it has the same effect as signing on paper. I have reviewed and agree with my Person-Centered Plan and crisis plan.</label>
         </div>
       </div>
     </form>
@@ -657,6 +896,33 @@
           <a class="btn btn-secondary" id="back-gmail" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
           <a class="btn btn-secondary" id="back-outlook" target="_blank" rel="noopener noreferrer">Open in Outlook</a>
         </div>
+        <section id="qp-handoff" class="handoff" aria-labelledby="qp-handoff-title">
+          <h2 id="qp-handoff-title">Hand off to QP (Section II)</h2>
+          <p class="hint" style="margin-bottom:12px;">This uploads your signed page and the provider name to the signing service and makes a private link for the person responsible for the PCP. They are kept there for up to 7 days, then deleted. The link and the text hold no name, date of birth, or ID. Anyone who has the link can open the signed page and sign Section II, so send it only to the QP.</p>
+          <button type="button" class="btn btn-primary" id="create-qp-link">Create QP Signing Link</button>
+          <p class="status" id="qp-handoff-status" role="status" aria-live="polite"></p>
+          <div id="qp-handoff-result" class="handoff-result" hidden>
+            <p class="status error" id="qp-handoff-stale" role="status" aria-live="polite" style="margin:0 0 12px;" hidden></p>
+            <p class="field-label">QP signing link</p>
+            <p class="link-box" id="qp-handoff-link"></p>
+            <button type="button" class="btn btn-secondary" id="copy-qp-link">Copy QP Link</button>
+            <div class="field" style="margin-top:16px;">
+              <label class="field-label" for="qp-handoff-phone">QP phone number <span class="optional">(optional)</span></label>
+              <input type="tel" id="qp-handoff-phone" inputmode="tel" autocomplete="off" placeholder="Such as +1 555 555 0100">
+            </div>
+            <div class="actions">
+              <a class="btn btn-secondary" id="text-qp-link">Text Link to QP</a>
+              <button type="button" class="btn btn-ghost" id="send-qp-sms-api">Send SMS via Server</button>
+            </div>
+            <p class="status" id="qp-text-status" role="status" aria-live="polite"></p>
+            <p class="hint" style="margin-top:12px;">Text Link to QP opens this phone’s text app with the link filled in. Leave the number blank to pick the QP there. Send SMS via Server gives the number to the signing service and its texting provider to send that one text. The signing service does not keep the number, and the number is never put in the link.</p>
+          </div>
+        </section>
+      </div>
+      <div id="qp-session-send" hidden>
+        <h2>Finish Section II</h2>
+        <p class="hint">This saves the dual-signed page to the signing link and downloads your copy. The client’s Section I stays exactly as they signed it.</p>
+        <button type="button" class="btn btn-primary" id="qp-finish-session">Finish &amp; Save Dual-Signed PDF</button>
       </div>
       <div id="qp-send" hidden>
         <h2>Download or send the finished page</h2>
@@ -677,19 +943,52 @@
         </div>
         <div id="qp-actions" hidden>
           <p class="hint">The text or email only goes out after you press Send in that app. Attach the downloaded PDF if it is not already attached.</p>
-          <p id="qp-link-visible" class="link-url"></p>
-          <button type="button" class="btn btn-secondary" id="qp-copy-link">Copy link</button>
           <a class="btn btn-primary" id="qp-do-sms">1. Send text</a>
           <a class="btn btn-primary" id="qp-do-mailto">2. Send email</a>
           <a class="btn btn-secondary" id="qp-gmail" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
           <a class="btn btn-secondary" id="qp-outlook" target="_blank" rel="noopener noreferrer">Open in Outlook</a>
         </div>
       </div>
+      <div id="client-session-send" hidden>
+        <h2>Submit your signed page</h2>
+        <p class="hint">This sends your signed page to the signing service so the office has it. Nothing else is sent.</p>
+        <button type="button" class="btn btn-primary" id="client-submit-session">Submit Signed Page</button>
+      </div>
+      <div id="np-session-send" hidden>
+        <h2>Finish Section III</h2>
+        <p class="hint">This saves the finished page to the signing link and downloads your copy. Everything signed before Section III stays exactly as it was.</p>
+        <button type="button" class="btn btn-primary" id="np-finish-session">Finish &amp; Save Completed PDF</button>
+      </div>
+      <div id="np-send" hidden>
+        <h2>Download or send the finished page</h2>
+        <p class="hint">Only Section III is added. Download the PDF, or share it to your text or email app.</p>
+        <button type="button" class="btn btn-primary" id="np-btn-pdf">Download signed copy (PDF)</button>
+        <div class="field">
+          <label class="field-label" for="np-send-phone">Phone number <span class="optional">(optional)</span></label>
+          <input type="tel" id="np-send-phone" inputmode="tel" autocomplete="off" placeholder="Leave blank to pick the person">
+        </div>
+        <div class="field">
+          <label class="field-label" for="np-send-email">Email <span class="optional">(optional)</span></label>
+          <input type="email" id="np-send-email" autocomplete="off" placeholder="Leave blank to pick the person">
+        </div>
+        <div class="choice-stack">
+          <button type="button" class="btn btn-secondary" id="np-text">Text</button>
+          <button type="button" class="btn btn-secondary" id="np-mail">Email</button>
+          <button type="button" class="btn btn-ghost" id="np-both">Both</button>
+        </div>
+        <div id="np-actions" hidden>
+          <p class="hint">The text or email only goes out after you press Send in that app. Attach the downloaded PDF if it is not already attached.</p>
+          <a class="btn btn-primary" id="np-do-sms">1. Send text</a>
+          <a class="btn btn-primary" id="np-do-mailto">2. Send email</a>
+          <a class="btn btn-secondary" id="np-gmail" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+          <a class="btn btn-secondary" id="np-outlook" target="_blank" rel="noopener noreferrer">Open in Outlook</a>
+        </div>
+      </div>
       <button type="button" class="btn btn-ghost" id="btn-image">Download as image (PNG)</button>
     </div>
     <footer id="page-foot" hidden>
       <p>Your signed PDF is the official Plan Signatures page. Empty header lines stay empty. Sections III and IV stay blank. The I/DD box is never checked.</p>
-      <p><button type="button" class="office-link" id="btn-json">Download proof file (for office use)</button></p>
+      <p id="proof-file-row"><button type="button" class="office-link" id="btn-json">Download proof file (for office use)</button></p>
     </footer>
   </main>
   <textarea id="copy-buffer" class="copy-buffer" aria-hidden="true" tabindex="-1"></textarea>
@@ -730,12 +1029,8 @@
           time: { x: 497.0, lineTop: 197.6, maxW: 68, maxH: 12.4, hang: 1.7 },
           relationship: { x: 166, baselineTop: 215.35, maxW: 92, size: 8 }
         },
-        qp: {
-          sig: { x: 78.4, lineTop: 260.9, maxW: 142, h: 11.0, hang: 1.25 },
-          agency: { x: 268, baselineTop: 260.15, maxW: 140, size: 8 },
-          date: { x: 458.2, lineTop: 260.9, maxW: 38.6, maxH: 15.2, hang: 2.0 },
-          time: { x: 497.8, lineTop: 260.9, maxW: 68, maxH: 12.4, hang: 1.7 }
-        }
+        qp: window.FormStamp.SECTION_II_FIELDS,
+        np: window.FormStamp.SECTION_III_FIELDS
       };
       var STYLES = [
         { id: "bouncy", name: "Bouncy hand", font: "HomemadeApple", slant: -8, tracking: 0.02, sizeJitter: 0.14, baseJitter: 0.08, rotJitter: 0.06, pressure: 0.25, gapMin: -0.02, gapMax: 0.18 },
@@ -765,6 +1060,40 @@
       var signNameInput = document.getElementById("sign-name");
       var mode = "start";
       var qpBytes = null;
+      /* The page being signed in Section III: a file chosen by hand, or the
+         latest page held by a #np= signing link. */
+      var npBytes = null;
+      /* The Worker that holds a signing session. Only two things ever call it:
+         Create QP Signing Link on the client's finished page, and a page that
+         was opened from a ?qp= link. */
+      var apiMeta = document.querySelector('meta[name="pcp-api-base"]');
+      var API_BASE = window.LinkMessages.apiBase(window.location.href, apiMeta ? apiMeta.getAttribute("content") : "");
+      /* attempt is the one copy a "create link" press is sending, with the
+         name it goes under. epoch counts the times the card was cleared. */
+      var qpHandoff = { link: "", token: "", busy: false, creating: false, changed: false, stale: false, attempt: null, smsOp: null, epoch: 0 };
+      var qpSession = { active: false, token: "", phase: "", run: 0, meta: null, blob: null, note: "", busy: false, keepFileButtons: false, reviewUrl: "", attempt: null };
+      /* One-tap client link (#client=): the client signs Section I and submits. */
+      var clientSession = { active: false, token: "", phase: "", run: 0, meta: null, blob: null, busy: false, attempt: null };
+      /* Section III link (#np=) for the NP / licensed professional. */
+      var npSession = { active: false, token: "", phase: "", run: 0, meta: null, blob: null, busy: false, attempt: null };
+      /* The one-tap invitation being made on the start screen. */
+      var inviteState = { epoch: 0, busy: false, link: "" };
+      /* Counts every change to what would be signed. A page is uploaded only
+         if this still reads what it read when the button was pressed. */
+      var formRevision = 0;
+      /* Counts every change of the document that would be signed: another
+         file, another signing link, a link left for a file, another part of
+         the page. A copy that is still being made when the document moves on
+         is dropped, so nothing signed for one document lands on the next. */
+      var docGeneration = 0;
+      function setQpBytes(bytes) {
+        qpBytes = bytes;
+        docGeneration++;
+      }
+      function setNpBytes(bytes) {
+        npBytes = bytes;
+        docGeneration++;
+      }
       function personName() { return signNameInput.value.trim(); }
       var dobInput = document.getElementById("dob");
       var medicaidInput = document.getElementById("medicaid-id");
@@ -775,6 +1104,10 @@
       var timeWrap = document.getElementById("time-wrap");
       var timeInput = document.getElementById("sign-time");
       var consent = document.getElementById("consent");
+      var consentLabel = document.getElementById("consent-label");
+      var CLIENT_CONSENT = consentLabel.textContent;
+      /* What the QP's signature confirms, in the words of Section II of the page. */
+      var QP_CONSENT = "I agree that the signature above is my electronic signature, and that it has the same effect as signing on paper. My signature confirms my responsibility as the QP/LP for the development of this PCP and indicates agreement with the services/supports to be provided.";
       var chkAgree = document.getElementById("chk-agree");
       var chkProviders = document.getElementById("chk-providers");
       var lrpPanel = document.getElementById("lrp-panel");
@@ -795,6 +1128,13 @@
       var qpDrawPanel = document.getElementById("qp-draw-panel");
       var qpAdoptPanel = document.getElementById("qp-adopt-panel");
       var qpAdoptScript = document.getElementById("qp-adopt-script");
+      var npName = document.getElementById("np-name");
+      var npCredentials = document.getElementById("np-credentials");
+      var npLicense = document.getElementById("np-license");
+      var npDate = document.getElementById("np-date");
+      var npDrawPanel = document.getElementById("np-draw-panel");
+      var npAdoptPanel = document.getElementById("np-adopt-panel");
+      var npAdoptScript = document.getElementById("np-adopt-script");
       var drawPanel = document.getElementById("draw-panel");
       var adoptPanel = document.getElementById("adopt-panel");
       var adoptScript = document.getElementById("adopt-script");
@@ -812,6 +1152,7 @@
       dateInput.value = todayLocalISO();
       lrpDate.value = todayLocalISO();
       qpDate.value = todayLocalISO();
+      npDate.value = todayLocalISO();
 
       function formatMDYYYY(iso) {
         if (!iso) return "";
@@ -888,13 +1229,34 @@
           gapMax: p.gapMax
         };
       }
-      function printPngFor(name, salt, ink) {
+      var PRINT_FONT_PX = 72;
+      /* measure, when given, is filled with the size of the image that comes back. */
+      function printPngFor(name, salt, ink, measure) {
         var n = cleanLine(name);
         if (!n) return "";
-        return renderHandwriting(n, { style: inkedPrintStyle(ink), salt: salt || "print", fontSize: 72, targetAspect: 6.2, noTrim: true });
+        return renderHandwriting(n, { style: inkedPrintStyle(ink), salt: salt || "print", fontSize: PRINT_FONT_PX, targetAspect: 6.2, noTrim: true, measure: measure });
+      }
+      /* The size, in points, the agency name would print at on its Section II
+         line. A long name is shrunk to fit the line, and past a point nobody
+         can read it. */
+      function printSizeFor(name, field, ink, salt) {
+        var m = {};
+        if (!printPngFor(name, salt, ink, m) || !m.found || !m.w) return field.size;
+        var dim = fitImage({ width: m.w, height: m.h }, field.maxW, field.h, 1);
+        return PRINT_FONT_PX * dim.w / (m.w / HAND_DPR);
+      }
+      function agencyPrintSize(name) {
+        return printSizeFor(name, FIELDS.qp.agency, qpStyle(), "agency");
+      }
+      /* "Jane Doe, NP": the Name & Credentials line of Section III. */
+      function npPrintText() {
+        var name = cleanLine(npName.value);
+        var creds = cleanLine(npCredentials.value);
+        return creds ? (name ? name + ", " + creds : creds) : name;
       }
       function clientStyle() { return selectedStyle("sig-style", 0); }
       function qpStyle() { return selectedStyle("qp-sig-style", 1); }
+      function npStyle() { return selectedStyle("np-sig-style", 2); }
       function activeStyle() { return clientStyle(); }
       function setStyleRadio(group, id) {
         var input = document.querySelector('input[name="' + group + '"][value="' + id + '"]');
@@ -912,11 +1274,12 @@
         setStyleRadio("qp-sig-style", nextDifferent(clientStyle().id));
         adjustingStyles = false;
       }
+      var HAND_DPR = 2;
       function renderHandwriting(text, opts) {
         opts = opts || {};
         var style = opts.style || activeStyle();
         var baseSize = opts.fontSize || 78;
-        var dpr = 2;
+        var dpr = HAND_DPR;
         var rand = rngFrom(hashSeed(text + "|" + style.id + "|" + (opts.salt || "")));
         var measure = document.createElement("canvas").getContext("2d");
         var glyphs = [];
@@ -978,7 +1341,13 @@
           ctx.restore();
           x += item.w + (g < glyphs.length - 1 ? gap : 0);
         }
-        return tightPng(canvas, dpr);
+        var crop = tightCrop(canvas, dpr);
+        if (opts.measure) {
+          opts.measure.w = crop.canvas.width;
+          opts.measure.h = crop.canvas.height;
+          opts.measure.found = crop.found;
+        }
+        return crop.canvas.toDataURL("image/png");
       }
 
       // These script fonts draw the last letter with a long exit stroke.
@@ -1056,7 +1425,9 @@
         sctx.putImageData(image, 0, 0);
       }
 
-      function tightPng(source, dpr) {
+      /* The inked part of a canvas, with a small margin. found is false when
+         nothing was drawn, and then the canvas comes back as it was. */
+      function tightCrop(source, dpr) {
         var ctx = source.getContext("2d");
         var w = source.width, h = source.height;
         var data = ctx.getImageData(0, 0, w, h).data;
@@ -1072,7 +1443,7 @@
             }
           }
         }
-        if (!found) return source.toDataURL("image/png");
+        if (!found) return { canvas: source, found: false };
         var pad = 4 * (dpr || 1);
         minX = Math.max(0, minX - pad);
         minY = Math.max(0, minY - pad);
@@ -1083,7 +1454,7 @@
         out.width = cw;
         out.height = ch;
         out.getContext("2d").drawImage(source, minX, minY, cw, ch, 0, 0, cw, ch);
-        return out.toDataURL("image/png");
+        return { canvas: out, found: true };
       }
 
       function SignaturePad(canvas) {
@@ -1092,6 +1463,16 @@
         this.strokes = [];
         this.current = null;
         this.inkLength = 0;
+        /* The drawing surface, in the units the points are kept in: CSS
+           pixels of the pad at the first stroke. When the pad changes shape
+           afterwards (a phone turned round, another window size) all of the
+           surface is shown, smaller if need be, and a stroke added then
+           widens the surface to everything the pad has in view. So whatever
+           can be seen on the pad is in the signature that prints. */
+        this.base = null;
+        /* Called after the drawing really changed: a stroke ended, or Clear. */
+        this.onChange = null;
+        this._png = undefined;
         this._drawing = false;
         var self = this;
         this._onDown = function (e) { self.start(e); };
@@ -1105,27 +1486,52 @@
         window.addEventListener("resize", function () { self.fit(); });
         this.fit();
       }
+      SignaturePad.prototype.cssSize = function () {
+        return { w: this.canvas.clientWidth || 343, h: this.canvas.clientHeight || 180 };
+      };
+      /* How much smaller than drawn the strokes are shown right now. */
+      SignaturePad.prototype.viewScale = function () {
+        if (!this.base) return 1;
+        var size = this.cssSize();
+        return Math.min(size.w / this.base.w, size.h / this.base.h);
+      };
+      /* Ink is about to go down, so the surface takes in all the pad shows
+         right now. The drawing is not shown any smaller for it: only the side
+         that had room to spare gets longer. */
+      SignaturePad.prototype.grow = function () {
+        var size = this.cssSize();
+        if (!this.strokes.length || !this.base) {
+          this.base = size;
+          return;
+        }
+        var s = this.viewScale();
+        this.base = { w: Math.max(this.base.w, size.w / s), h: Math.max(this.base.h, size.h / s) };
+      };
       SignaturePad.prototype.fit = function () {
-        var cssW = this.canvas.clientWidth || 343;
-        var cssH = this.canvas.clientHeight || 180;
+        var size = this.cssSize();
         var dpr = Math.max(window.devicePixelRatio || 1, 1);
-        this.canvas.width = Math.round(cssW * dpr);
-        this.canvas.height = Math.round(cssH * dpr);
+        this.canvas.width = Math.round(size.w * dpr);
+        this.canvas.height = Math.round(size.h * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // A stroke still going while the pad changes shape keeps its ink too.
+        if (this._drawing) this.grow();
         this.redraw();
       };
       SignaturePad.prototype.pos = function (e) {
         var r = this.canvas.getBoundingClientRect();
-        return { x: e.clientX - r.left, y: e.clientY - r.top, t: (typeof performance !== "undefined" ? performance.now() : Date.now()) };
+        var s = this.viewScale();
+        return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s, t: (typeof performance !== "undefined" ? performance.now() : Date.now()) };
       };
       SignaturePad.prototype.start = function (e) {
         if (e.buttons !== undefined && e.buttons !== 1 && e.pointerType === "mouse") return;
         e.preventDefault();
         this._drawing = true;
+        this.grow();
         var p = this.pos(e);
         p.w = 2.4;
         this.current = [p];
         this.strokes.push(this.current);
+        this._png = undefined;
         if (this.canvas.setPointerCapture) {
           try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
         }
@@ -1145,6 +1551,7 @@
         p.w = prev.w * 0.65 + raw * 0.35;
         this.current.push(p);
         this.inkLength += dist;
+        this._png = undefined;
         this.redraw();
       };
       SignaturePad.prototype.end = function (e) {
@@ -1152,16 +1559,22 @@
         this._drawing = false;
         if (this.current && this.current.length === 1) this.inkLength += 8;
         this.current = null;
+        this._png = undefined;
         if (e && this.canvas.releasePointerCapture) {
           try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) {}
         }
         this.redraw();
+        if (this.onChange) this.onChange();
       };
       SignaturePad.prototype.clear = function () {
         this.strokes = [];
         this.current = null;
         this.inkLength = 0;
+        this.base = null;
+        this._png = undefined;
+        this._drawing = false;
         this.redraw();
+        if (this.onChange) this.onChange();
       };
       SignaturePad.prototype.smooth = function (pts) {
         if (pts.length < 3) return pts.slice();
@@ -1178,14 +1591,10 @@
         out.push(pts[pts.length - 1]);
         return out;
       };
-      SignaturePad.prototype.redraw = function () {
-        var ctx = this.ctx;
-        var w = this.canvas.clientWidth || 343;
-        var h = this.canvas.clientHeight || 180;
+      /* Draws the strokes with ctx at `scale` times the size they were drawn. */
+      SignaturePad.prototype.paint = function (ctx, scale) {
         ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        ctx.restore();
+        ctx.scale(scale, scale);
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.strokeStyle = INK;
@@ -1212,27 +1621,48 @@
             ctx.stroke();
           }
         }
+        ctx.restore();
       };
+      SignaturePad.prototype.redraw = function () {
+        var ctx = this.ctx;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.restore();
+        this.paint(ctx, this.viewScale());
+      };
+      /* The whole drawing surface at the size it was drawn, whatever size the
+         pad is now. null when there is nothing to see: no strokes, or strokes
+         that all fell outside the pad. */
       SignaturePad.prototype.toPng = function () {
-        if (!this.strokes.length) return null;
-        var cssW = this.canvas.clientWidth || 343;
-        var cssH = this.canvas.clientHeight || 180;
-        var dpr = 2;
-        var c = document.createElement("canvas");
-        c.width = cssW * dpr;
-        c.height = cssH * dpr;
-        var ctx = c.getContext("2d");
-        ctx.scale(dpr, dpr);
-        var saved = { canvas: this.canvas, ctx: this.ctx };
-        this.ctx = ctx;
-        this.redraw();
-        this.ctx = saved.ctx;
-        return tightPng(c, dpr);
+        if (this._png !== undefined) return this._png;
+        this._png = null;
+        if (this.strokes.length && this.base) {
+          // Twice the drawn size, or less for a surface that has grown very large.
+          var dpr = Math.min(2, 4096 / Math.max(this.base.w, this.base.h));
+          var c = document.createElement("canvas");
+          c.width = Math.round(this.base.w * dpr);
+          c.height = Math.round(this.base.h * dpr);
+          var ctx = c.getContext("2d");
+          ctx.scale(dpr, dpr);
+          this.paint(ctx, 1);
+          var crop = tightCrop(c, dpr);
+          if (crop.found) this._png = crop.canvas.toDataURL("image/png");
+        }
+        return this._png;
+      };
+      /* True when a real signature was drawn and it will show on the page. */
+      SignaturePad.prototype.hasInk = function () {
+        return this.inkLength >= 12 && !!this.toPng();
       };
 
       var personPad = new SignaturePad(document.getElementById("signature-pad"));
       var lrpPad = new SignaturePad(document.getElementById("lrp-signature-pad"));
       var qpPad = new SignaturePad(document.getElementById("qp-signature-pad"));
+      var npPad = new SignaturePad(document.getElementById("np-signature-pad"));
+      /* A stroke or Clear changes what would be signed, the same as typing does. */
+      personPad.onChange = lrpPad.onChange = qpPad.onChange = npPad.onChange = function () { formChanged(); };
+      document.getElementById("clear-np-pad").addEventListener("click", function () { npPad.clear(); });
       document.getElementById("clear-pad").addEventListener("click", function () { personPad.clear(); });
       document.getElementById("clear-lrp-pad").addEventListener("click", function () { lrpPad.clear(); });
       document.getElementById("clear-qp-pad").addEventListener("click", function () { qpPad.clear(); });
@@ -1272,6 +1702,13 @@
         if (!drawn) updateAdopt(qpAdoptScript, qpName.value, "Type the name above to preview the signature.", qpStyle());
         else qpPad.fit();
       }
+      function updateNpMethodPanels() {
+        var drawn = method("np-sig-method") === "drawn";
+        npDrawPanel.hidden = !drawn;
+        npAdoptPanel.hidden = drawn;
+        if (!drawn) updateAdopt(npAdoptScript, npName.value, "Type the printed name above to preview the signature.", npStyle());
+        else npPad.fit();
+      }
       function updateQpVisibility() {
         qpFields.hidden = !qpInclude.checked;
         if (qpInclude.checked) updateQpMethodPanels();
@@ -1285,7 +1722,9 @@
       document.querySelectorAll('input[name="lrp-sig-method"]').forEach(function (el) { el.addEventListener("change", updateLrpMethodPanels); });
       document.querySelectorAll('input[name="lrp-self"]').forEach(function (el) { el.addEventListener("change", updateLrpVisibility); });
       document.querySelectorAll('input[name="qp-sig-method"]').forEach(function (el) { el.addEventListener("change", updateQpMethodPanels); });
+      document.querySelectorAll('input[name="np-sig-method"]').forEach(function (el) { el.addEventListener("change", updateNpMethodPanels); });
       qpInclude.addEventListener("change", updateQpVisibility);
+      npName.addEventListener("input", function () { updateAdopt(npAdoptScript, npName.value, "Type the printed name above to preview the signature.", npStyle()); });
       signNameInput.addEventListener("input", function () {
         updateAdopt(adoptScript, personName(), "Type your name above to preview your signature.", clientStyle());
         if (document.getElementById("style-grid").childElementCount) {
@@ -1327,9 +1766,15 @@
       });
 
       function signaturePngFor(kind) {
-        var field = kind === "qp" ? FIELDS.qp.sig : kind === "lrp" ? FIELDS.lrp.sig : FIELDS.person.sig;
+        var field = kind === "np" ? FIELDS.np.sig : kind === "qp" ? FIELDS.qp.sig : kind === "lrp" ? FIELDS.lrp.sig : FIELDS.person.sig;
         var aspect = field.maxW / field.h;
-        var style = kind === "qp" ? qpStyle() : clientStyle();
+        var style = kind === "np" ? npStyle() : kind === "qp" ? qpStyle() : clientStyle();
+        if (kind === "np") {
+          if (method("np-sig-method") === "adopted") {
+            return renderHandwriting(npName.value.trim(), { fontSize: 78, salt: "np", targetAspect: aspect, style: style });
+          }
+          return npPad.toPng();
+        }
         if (kind === "lrp") {
           if (method("lrp-sig-method") === "adopted") {
             return renderHandwriting(lrpName.value.trim(), { fontSize: 78, salt: "lrp", targetAspect: aspect, style: style });
@@ -1392,6 +1837,7 @@
       // be read as "11". The official page already prints the slashes.
       // The client signature date (Section I, Person Receiving Services) is
       // drawn a little larger, in darker ink, with a slightly heavier stroke.
+      // The Section II date (person responsible for the PCP) is drawn the same way.
       var dateEmphasis = false;
       var CLIENT_DATE_SCALE = 1.18;
       function renderDate(text, style, clientDate) {
@@ -1572,14 +2018,14 @@
       function validate() {
         var errors = [];
         var focusEl = null;
-        if (mode !== "qp") {
+        if (mode === "client") {
           if (!dateInput.value) { errors.push("Enter the date."); focusEl = focusEl || dateInput; }
           if (!chkAgree.checked || !chkProviders.checked) {
             errors.push("Check the first two boxes in Section I to agree with your plan and your choice of providers.");
             focusEl = focusEl || chkAgree;
           }
           if (!lrpSelf()) { errors.push("Say whether you are your own legally responsible person."); focusEl = focusEl || document.getElementById("lrp-yes"); }
-          if (method("sig-method") === "drawn" && personPad.inkLength < 12) {
+          if (method("sig-method") === "drawn" && !personPad.hasInk()) {
             errors.push("Draw your signature, or switch to Type and adopt.");
             focusEl = focusEl || document.getElementById("signature-pad");
           }
@@ -1591,7 +2037,7 @@
             if (!lrpName.value.trim()) { errors.push("Enter the legally responsible person’s printed name."); focusEl = focusEl || lrpName; }
             if (!lrpRel.value.trim()) { errors.push("Enter the relationship to the individual."); focusEl = focusEl || lrpRel; }
             if (!lrpDate.value) { errors.push("Enter the legally responsible person’s date."); focusEl = focusEl || lrpDate; }
-            if (method("lrp-sig-method") === "drawn" && lrpPad.inkLength < 12) {
+            if (method("lrp-sig-method") === "drawn" && !lrpPad.hasInk()) {
               errors.push("Draw the legally responsible person’s signature, or switch to Type and adopt.");
               focusEl = focusEl || document.getElementById("lrp-signature-pad");
             }
@@ -1607,7 +2053,11 @@
           if (!qpBytes) { errors.push("Open the PDF the client sent back before you finish Section II."); focusEl = focusEl || document.getElementById("qp-file"); }
           if (!qpAgency.value.trim()) { errors.push("Type the name of the case management agency."); focusEl = focusEl || qpAgency; }
           if (!qpDate.value) { errors.push("Enter the date for Section II."); focusEl = focusEl || qpDate; }
-          if (method("qp-sig-method") === "drawn" && qpPad.inkLength < 12) {
+          if (qpAgency.value.trim() && agencyPrintSize(qpAgency.value) < FIELDS.qp.agency.minPrintSize) {
+            errors.push("The agency name is too long to print at a readable size on its line (about 60 characters fit). Use a shorter name, such as the agency’s usual short name or its initials.");
+            focusEl = focusEl || qpAgency;
+          }
+          if (method("qp-sig-method") === "drawn" && !qpPad.hasInk()) {
             errors.push("Draw your signature, or switch to Type and adopt.");
             focusEl = focusEl || document.getElementById("qp-signature-pad");
           }
@@ -1616,6 +2066,31 @@
             focusEl = focusEl || qpName;
           }
           if (qpTimeOn.checked && !qpTime.value) { errors.push("Enter the time, or turn the time off."); focusEl = focusEl || qpTime; }
+        }
+        if (mode === "np") {
+          if (!npBytes) { errors.push("Open the signed PDF before you finish Section III."); focusEl = focusEl || document.getElementById("np-file"); }
+          if (!document.querySelector('input[name="np-direct"]:checked')) { errors.push("Say whether there was direct contact with the individual."); focusEl = focusEl || document.getElementById("np-direct-yes"); }
+          if (!document.querySelector('input[name="np-reviewed"]:checked')) { errors.push("Say whether the individual’s assessment was reviewed."); focusEl = focusEl || document.getElementById("np-reviewed-yes"); }
+          if (!cleanLine(npName.value)) { errors.push("Type the printed name."); focusEl = focusEl || npName; }
+          if (!cleanLine(npCredentials.value)) { errors.push("Type the credentials or title, such as NP."); focusEl = focusEl || npCredentials; }
+          if (!cleanLine(npLicense.value)) { errors.push("Type the license number."); focusEl = focusEl || npLicense; }
+          if (!npDate.value) { errors.push("Enter the date for Section III."); focusEl = focusEl || npDate; }
+          if (cleanLine(npPrintText()) && printSizeFor(npPrintText(), FIELDS.np.print, npStyle(), "np-print") < FIELDS.np.print.minPrintSize) {
+            errors.push("The name and credentials are too long to print at a readable size on their line. Shorten them.");
+            focusEl = focusEl || npName;
+          }
+          if (cleanLine(npLicense.value) && printSizeFor(npLicense.value, FIELDS.np.license, npStyle(), "np-license") < FIELDS.np.license.minPrintSize) {
+            errors.push("The license number is too long to print at a readable size on its line.");
+            focusEl = focusEl || npLicense;
+          }
+          if (method("np-sig-method") === "drawn" && !npPad.hasInk()) {
+            errors.push("Draw your signature, or switch to Type and adopt.");
+            focusEl = focusEl || document.getElementById("np-signature-pad");
+          }
+          if (method("np-sig-method") === "adopted" && !cleanLine(npName.value)) {
+            errors.push("Type the printed name to adopt a signature.");
+            focusEl = focusEl || npName;
+          }
         }
         if (!consent.checked) { errors.push("Check the box to agree to use your electronic signature."); focusEl = focusEl || consent; }
         return { ok: errors.length === 0, errors: errors, focusEl: focusEl };
@@ -1633,52 +2108,77 @@
       function buildRecord() {
         return whenFontReady().then(function () {
           var signedAt = new Date().toISOString();
-          var personSig = signaturePngFor("person");
+          // A page signed in the QP's part holds the QP's marks and nothing
+          // else. What was typed or drawn in the client's part of this page,
+          // for whatever case, stays out of the record and out of the file.
+          var clientPart = mode === "client";
+          var npOn = mode === "np";
+          var headerOn = mode !== "np";
+          var lrpOn = clientPart && lrpSelf() === "no";
+          var personSig = clientPart ? signaturePngFor("person") : "";
           var base = {
-            documentType: "PCP_Plan_Signatures_Section_I",
+            documentType: npOn ? "PCP_Plan_Signatures_Section_III" : "PCP_Plan_Signatures_Section_I",
             schemaVersion: 3,
             title: TITLE,
             acknowledgment: ACK_TEXT,
-            fullName: mode === "qp" ? cleanLine(nameInput.value) : personName(),
-            headerName: cleanLine(nameInput.value),
-            dob: dobInput.value,
-            dobText: formatMDYYYY(dobInput.value),
-            medicaidId: cleanLine(medicaidInput.value),
-            recordNumber: cleanLine(recordInput.value),
-            providerName: cleanLine(providerInput.value),
+            fullName: mode === "client" ? personName() : (headerOn ? cleanLine(nameInput.value) : ""),
+            headerName: headerOn ? cleanLine(nameInput.value) : "",
+            dob: headerOn ? dobInput.value : "",
+            dobText: headerOn ? formatMDYYYY(dobInput.value) : "",
+            medicaidId: headerOn ? cleanLine(medicaidInput.value) : "",
+            recordNumber: headerOn ? cleanLine(recordInput.value) : "",
+            providerName: headerOn ? cleanLine(providerInput.value) : "",
             printStyle: selectedPrint().id,
-            printPngDataUrl: printPngFor(personName(), "person-print", clientStyle()),
-            signatureDate: dateInput.value,
-            signatureTime: timeTextFor(timeOn, timeInput),
-            signatureMethod: method("sig-method"),
-            signatureStyle: clientStyle().id,
+            printPngDataUrl: clientPart ? printPngFor(personName(), "person-print", clientStyle()) : "",
+            signatureDate: clientPart ? dateInput.value : "",
+            signatureTime: clientPart ? timeTextFor(timeOn, timeInput) : "",
+            signatureMethod: clientPart ? method("sig-method") : "",
+            signatureStyle: clientPart ? clientStyle().id : "",
             signaturePngDataUrl: personSig,
             signedAt: signedAt,
             userAgent: navigator.userAgent,
             consentAccepted: true,
             sectionI: {
-              agreeWithPcp: !!chkAgree.checked,
-              choiceOfProviders: !!chkProviders.checked,
+              agreeWithPcp: clientPart && !!chkAgree.checked,
+              choiceOfProviders: clientPart && !!chkProviders.checked,
               iddChoice: false,
-              legallyResponsibleSelf: lrpSelf() === "yes",
-              lrpPrintName: lrpSelf() === "no" ? lrpName.value.trim() : "",
-              lrpRelationship: lrpSelf() === "no" ? lrpRel.value.trim() : "",
-              lrpSignatureDate: lrpSelf() === "no" ? lrpDate.value : "",
-              lrpSignatureTime: lrpSelf() === "no" ? timeTextFor(lrpTimeOn, lrpTime) : "",
-              lrpSignatureMethod: lrpSelf() === "no" ? method("lrp-sig-method") : "",
-              lrpSignaturePngDataUrl: lrpSelf() === "no" ? signaturePngFor("lrp") : "",
-              lrpPrintPngDataUrl: lrpSelf() === "no" ? printPngFor(lrpName.value, "lrp-print", clientStyle()) : ""
+              legallyResponsibleSelf: clientPart && lrpSelf() === "yes",
+              lrpPrintName: lrpOn ? lrpName.value.trim() : "",
+              lrpRelationship: lrpOn ? lrpRel.value.trim() : "",
+              lrpSignatureDate: lrpOn ? lrpDate.value : "",
+              lrpSignatureTime: lrpOn ? timeTextFor(lrpTimeOn, lrpTime) : "",
+              lrpSignatureMethod: lrpOn ? method("lrp-sig-method") : "",
+              lrpSignaturePngDataUrl: lrpOn ? signaturePngFor("lrp") : "",
+              lrpPrintPngDataUrl: lrpOn ? printPngFor(lrpName.value, "lrp-print", clientStyle()) : ""
             },
             sectionII: {
-              included: !!qpInclude.checked,
-              agencyName: cleanLine(qpInclude.checked ? qpAgency.value : providerInput.value),
-              signatureDate: qpInclude.checked ? qpDate.value : "",
-              signatureTime: qpInclude.checked ? timeTextFor(qpTimeOn, qpTime) : "",
-              signatureStyle: qpInclude.checked ? qpStyle().id : "",
-              signatureMethod: qpInclude.checked ? method("qp-sig-method") : "",
-              signaturePngDataUrl: qpInclude.checked ? signaturePngFor("qp") : ""
+              included: !npOn && !!qpInclude.checked,
+              agencyName: cleanLine(qpInclude.checked && !npOn ? qpAgency.value : (headerOn ? providerInput.value : "")),
+              signatureDate: !npOn && qpInclude.checked ? qpDate.value : "",
+              signatureTime: !npOn && qpInclude.checked ? timeTextFor(qpTimeOn, qpTime) : "",
+              signatureStyle: !npOn && qpInclude.checked ? qpStyle().id : "",
+              signatureMethod: !npOn && qpInclude.checked ? method("qp-sig-method") : "",
+              signaturePngDataUrl: !npOn && qpInclude.checked ? signaturePngFor("qp") : ""
+            },
+            sectionIII: {
+              included: npOn,
+              directContact: npOn ? (document.querySelector('input[name="np-direct"]:checked') || {}).value || "" : "",
+              reviewedAssessment: npOn ? (document.querySelector('input[name="np-reviewed"]:checked') || {}).value || "" : "",
+              printText: npOn ? npPrintText() : "",
+              license: npOn ? cleanLine(npLicense.value) : "",
+              signatureDate: npOn ? npDate.value : "",
+              signatureStyle: npOn ? npStyle().id : "",
+              signatureMethod: npOn ? method("np-sig-method") : "",
+              signaturePngDataUrl: npOn ? signaturePngFor("np") : ""
             }
           };
+          // A signature that would not show on the page is never handed on.
+          if ((clientPart && !base.signaturePngDataUrl)
+            || (lrpOn && !base.sectionI.lrpSignaturePngDataUrl)
+            || (base.sectionII.included && !base.sectionII.signaturePngDataUrl)
+            || (base.sectionIII.included && !base.sectionIII.signaturePngDataUrl)) {
+            throw new Error("a signature has no visible ink");
+          }
           var canonical = JSON.stringify(base);
           return sha256Hex(canonical).then(function (hash) {
             base.payloadHashSha256 = hash;
@@ -1750,7 +2250,7 @@
 
       function overlayPdf(page, fonts, images, record, parts) {
         var rgb = window.PDFLib.rgb;
-        parts = parts || { header: true, sectionI: true, sectionII: true };
+        parts = parts || { header: true, sectionI: true, sectionII: true, sectionIII: false };
         if (parts.sectionI) {
         if (record.sectionI.agreeWithPcp) drawCheckPdf(page, FIELDS.checks.agree);
         if (record.sectionI.choiceOfProviders) drawCheckPdf(page, FIELDS.checks.providers);
@@ -1800,13 +2300,30 @@
           placeSig(images.qpSig, FIELDS.qp.sig, qpBox);
           placeDate(images.qpDate, FIELDS.qp.date);
           if (images.qpTime) placeDate(images.qpTime, FIELDS.qp.time);
-          if (images.agencyPrint) placeSig(images.agencyPrint, { x: FIELDS.qp.agency.x, lineTop: FIELDS.qp.date.lineTop, maxW: FIELDS.qp.agency.maxW, h: 9.2, hang: 1.1 });
+          if (images.agencyPrint) placeSig(images.agencyPrint, FIELDS.qp.agency, fitImage(images.agencyPrint, FIELDS.qp.agency.maxW, FIELDS.qp.agency.h, 1));
           else placePrint(record.sectionII.agencyName, FIELDS.qp.agency);
         }
-        placePrint(record.headerName || "", FIELDS.header.name);
-        placePrint(record.dobText, FIELDS.header.dob);
-        placePrint(record.medicaidId, FIELDS.header.medicaid);
-        placePrint(record.recordNumber, FIELDS.header.record);
+        if (parts.sectionIII && record.sectionIII && record.sectionIII.included && images.npSig) {
+          // Section III (A) and nothing else: the header, Section I and
+          // Section II are left exactly as the page came.
+          var three = record.sectionIII;
+          if (three.directContact === "yes") drawCheckPdf(page, FIELDS.np.checks.directContactYes);
+          else if (three.directContact === "no") drawCheckPdf(page, FIELDS.np.checks.directContactNo);
+          if (three.reviewedAssessment === "yes") drawCheckPdf(page, FIELDS.np.checks.reviewedAssessmentYes);
+          else if (three.reviewedAssessment === "no") drawCheckPdf(page, FIELDS.np.checks.reviewedAssessmentNo);
+          placeSig(images.npSig, FIELDS.np.sig, fitImage(images.npSig, FIELDS.np.sig.maxW, FIELDS.np.sig.h, 1.7));
+          if (images.npPrint) placeSig(images.npPrint, FIELDS.np.print, fitImage(images.npPrint, FIELDS.np.print.maxW, FIELDS.np.print.h, 1));
+          else placePrint(three.printText, FIELDS.np.print);
+          if (images.npLicense) placeSig(images.npLicense, FIELDS.np.license, fitImage(images.npLicense, FIELDS.np.license.maxW, FIELDS.np.license.h, 1));
+          else placePrint(three.license, FIELDS.np.license);
+          placeDate(images.npDate, FIELDS.np.date);
+        }
+        if (parts.header) {
+          placePrint(record.headerName || "", FIELDS.header.name);
+          placePrint(record.dobText, FIELDS.header.dob);
+          placePrint(record.medicaidId, FIELDS.header.medicaid);
+          placePrint(record.recordNumber, FIELDS.header.record);
+        }
       }
 
       function prepareImages(record) {
@@ -1816,12 +2333,17 @@
           var personOn = !!record.signaturePngDataUrl;
           var lrpOn = personOn && !!record.sectionI.lrpPrintName;
           var qpOn = !!(record.sectionII && record.sectionII.included);
+          var npOn = !!(record.sectionIII && record.sectionIII.included);
+          var npHand = styleById(record.sectionIII && record.sectionIII.signatureStyle);
           var urls = {
+            npDate: npOn ? datePng(record.sectionIII.signatureDate, npHand, true) : "",
+            npPrint: npOn ? printPngFor(record.sectionIII.printText, "np-print", npHand) : "",
+            npLicense: npOn ? printPngFor(record.sectionIII.license, "np-license", npHand) : "",
             personDate: personOn ? datePng(record.signatureDate, client, true) : "",
             personTime: personOn ? timePng(record.signatureTime, client) : "",
             lrpDate: lrpOn ? datePng(record.sectionI.lrpSignatureDate, client) : "",
             lrpTime: lrpOn ? timePng(record.sectionI.lrpSignatureTime, client) : "",
-            qpDate: qpOn ? datePng(record.sectionII.signatureDate, qpHand) : "",
+            qpDate: qpOn ? datePng(record.sectionII.signatureDate, qpHand, true) : "",
             qpTime: qpOn ? timePng(record.sectionII.signatureTime, qpHand) : "",
             personPrint: personOn ? (record.printPngDataUrl || "") : "",
             lrpPrint: lrpOn ? (record.sectionI.lrpPrintPngDataUrl || "") : "",
@@ -1840,7 +2362,11 @@
             opt(urls.qpTime),
             opt(urls.personPrint),
             opt(urls.lrpPrint),
-            opt(urls.agencyPrint)
+            opt(urls.agencyPrint),
+            npOn ? loadImage(record.sectionIII.signaturePngDataUrl) : Promise.resolve(null),
+            opt(urls.npDate),
+            opt(urls.npPrint),
+            opt(urls.npLicense)
           ]).then(function (imgs) {
             return {
               personSig: imgs[0], personDate: imgs[1], personTime: imgs[2], personDateUrl: urls.personDate, personTimeUrl: urls.personTime,
@@ -1848,7 +2374,9 @@
               qpSig: imgs[6], qpDate: imgs[7], qpTime: imgs[8], qpDateUrl: urls.qpDate, qpTimeUrl: urls.qpTime,
               personPrint: imgs[9], personPrintUrl: urls.personPrint,
               lrpPrint: imgs[10], lrpPrintUrl: urls.lrpPrint,
-              agencyPrint: imgs[11], agencyPrintUrl: urls.agencyPrint
+              agencyPrint: imgs[11], agencyPrintUrl: urls.agencyPrint,
+              npSig: imgs[12], npDate: imgs[13], npPrint: imgs[14], npLicense: imgs[15],
+              npDateUrl: urls.npDate, npPrintUrl: urls.npPrint, npLicenseUrl: urls.npLicense
             };
           });
         });
@@ -1856,7 +2384,7 @@
 
       function buildPdfBlob(record, opts) {
         opts = opts || {};
-        var parts = opts.parts || { header: mode !== "qp", sectionI: mode !== "qp", sectionII: mode === "qp" };
+        var parts = opts.parts || window.FormStamp.stampParts(mode, {});
         return loadAssets().then(function () {
           return prepareImages(record).then(function (imgs) {
             var PDFLib = window.PDFLib;
@@ -1876,14 +2404,19 @@
                 embed(imgs.qpTimeUrl),
                 embed(imgs.personPrintUrl),
                 embed(imgs.lrpPrintUrl),
-                embed(imgs.agencyPrintUrl)
+                embed(imgs.agencyPrintUrl),
+                embed(record.sectionIII && record.sectionIII.signaturePngDataUrl),
+                embed(imgs.npDateUrl),
+                embed(imgs.npPrintUrl),
+                embed(imgs.npLicenseUrl)
               ]).then(function (emb) {
                 var page = pdf.getPages()[0];
                 overlayPdf(page, { helvetica: emb[0] }, {
                   personSig: emb[1], personDate: emb[2], personTime: emb[3],
                   lrpSig: emb[4], lrpDate: emb[5], lrpTime: emb[6],
                   qpSig: emb[7], qpDate: emb[8], qpTime: emb[9],
-                  personPrint: emb[10], lrpPrint: emb[11], agencyPrint: emb[12]
+                  personPrint: emb[10], lrpPrint: emb[11], agencyPrint: emb[12],
+                  npSig: emb[13], npDate: emb[14], npPrint: emb[15], npLicense: emb[16]
                 }, record, parts);
                 return pdf.save();
               });
@@ -1956,7 +2489,7 @@
               place(imgs.qpSig, FIELDS.qp.sig, null, 1.7, qpBox);
               place(imgs.qpDate, FIELDS.qp.date);
               if (imgs.qpTime) place(imgs.qpTime, FIELDS.qp.time);
-              if (imgs.agencyPrint) place(imgs.agencyPrint, { x: FIELDS.qp.agency.x, lineTop: FIELDS.qp.date.lineTop, maxW: FIELDS.qp.agency.maxW, h: 9.2, hang: 1.1 }, null, 1);
+              if (imgs.agencyPrint) place(imgs.agencyPrint, FIELDS.qp.agency, null, 1);
               else textAt(record.sectionII.agencyName, FIELDS.qp.agency);
             }
             return dataUrlToBlob(canvas.toDataURL("image/png"));
@@ -1971,30 +2504,66 @@
           medicaidId: medicaidInput.value,
           recordNumber: recordInput.value
         });
-        if (mode === "qp") return { bytes: qpBytes, parts: parts };
+        if (mode === "qp") {
+          // A signing session adds Section II and nothing else. The header on
+          // that page is the client's and is never printed over.
+          if (qpSession.active) parts.header = false;
+          return { bytes: qpBytes, parts: parts };
+        }
+        // Section III adds Section III and nothing else, from any file or link.
+        if (mode === "np") return { bytes: npBytes, parts: parts };
+        // A one-tap client link prints the client's own Section I and the header it came with.
         return { parts: parts };
       }
+      /* What a local copy is made from, fixed when its button is pressed:
+         this document's own bytes, the parts of the page to print, and the
+         form as it stood. current() is false once any of that has moved on. */
+      function exportSnapshot() {
+        var snap = { generation: docGeneration, revision: formRevision, options: pdfOptions() };
+        snap.current = function () {
+          return snap.generation === docGeneration && snap.revision === formRevision;
+        };
+        return snap;
+      }
+      var COPY_DROPPED = "The page changed before the copy was ready, so nothing was downloaded. Check the page, then press the button again.";
+      /* Resolves with the PDF, or with null when there is nothing to hand
+         over: the form is not complete, or the page moved on while the copy
+         was being made. A signature never lands on a document other than the
+         one it was pressed for. */
       function makePdf() {
+        var snap = exportSnapshot();
         var pending = requireValid();
         if (!pending) return Promise.resolve(null);
         return pending.then(function (built) {
-          return buildPdfBlob(built.record, pdfOptions());
+          // The record is built once the fonts are in. It is used only if
+          // nothing changed since the press.
+          if (!snap.current()) return null;
+          return buildPdfBlob(built.record, snap.options);
+        }).then(function (blob) {
+          if (blob && snap.current()) return blob;
+          setStatus(COPY_DROPPED, "error");
+          return null;
         });
       }
       document.getElementById("btn-pdf").addEventListener("click", function () {
         makePdf().then(function (blob) {
           if (!blob) return;
           downloadBlob(blob, stampFilename("pdf"));
-          setStatus("Finished PDF downloaded. The client’s Section I was left as they signed it.", "ok");
+          setStatus("Finished PDF downloaded. The client’s Section I was left as they signed it." + (qpSession.active ? " This copy is not saved to the signing link." : ""), "ok");
         }).catch(function () {
           setStatus("Could not create the signed PDF. Refresh and try again.", "error");
         });
       });
       document.getElementById("btn-image").addEventListener("click", function () {
+        var snap = exportSnapshot();
         var pending = requireValid();
         if (!pending) return;
         pending.then(function (built) {
           return buildPagePng(built.record).then(function (blob) {
+            if (!snap.current()) {
+              setStatus(COPY_DROPPED, "error");
+              return;
+            }
             downloadBlob(blob, stampFilename("png"));
             setStatus("Image downloaded. You can also download the signed PDF.", "ok");
           });
@@ -2003,9 +2572,14 @@
         });
       });
       document.getElementById("btn-json").addEventListener("click", function () {
+        var snap = exportSnapshot();
         var pending = requireValid();
         if (!pending) return;
         pending.then(function (built) {
+          if (!snap.current()) {
+            setStatus(COPY_DROPPED, "error");
+            return;
+          }
           var json = JSON.stringify(built.record, null, 2);
           downloadBlob(new Blob([json], { type: "application/json" }), stampFilename("json"));
           setStatus("Office proof file downloaded.", "ok");
@@ -2049,11 +2623,14 @@
         return window.LinkMessages.inviteBody(clientPageLink());
       }
       var BACK_SUBJECT = "Signed plan signatures page";
+      /* A message that hands back a finished page says only that a signed page
+         is attached. It never carries a link, and so never a name, date of
+         birth or ID typed for any invitation or any other client. */
       function backBody() {
-        return window.LinkMessages.withLink("I signed my plan signatures page. If the PDF is not already attached, attach the file that downloaded on this phone.", clientPageLink());
+        return window.LinkMessages.attachText();
       }
       function finishedBody() {
-        return window.LinkMessages.withLink("The finished Plan Signatures page is ready. Attach the downloaded PDF if it is not already attached.", clientPageLink());
+        return window.LinkMessages.attachText();
       }
       function copyByCommand(text) {
         var area = document.getElementById("copy-buffer");
@@ -2062,21 +2639,26 @@
         area.select();
         try { return document.execCommand("copy"); } catch (e) { return false; }
       }
-      function selectForCopy(selectEl) {
+      function selectForCopy(selectEl, say) {
         if (selectEl && selectEl.focus && selectEl.select) {
           selectEl.focus();
           selectEl.select();
+        } else if (selectEl && window.getSelection) {
+          window.getSelection().selectAllChildren(selectEl);
         }
-        setStatus("Copy did not work. The text is selected. Long-press it and choose Copy.", "error");
+        (say || setStatus)("Copy did not work. The text is selected. Long-press it and choose Copy.", "error");
       }
-      function copyText(text, selectEl) {
+      /* say and copied are optional: where to report, and what to report. */
+      function copyText(text, selectEl, say, copied) {
+        say = say || setStatus;
+        copied = copied || "Copied";
         function afterCommand() {
-          if (copyByCommand(text)) setStatus("Copied", "ok");
-          else selectForCopy(selectEl);
+          if (copyByCommand(text)) say(copied, "ok");
+          else selectForCopy(selectEl, say);
         }
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(function () {
-            setStatus("Copied", "ok");
+            say(copied, "ok");
           }).catch(afterCommand);
           return;
         }
@@ -2099,14 +2681,16 @@
         });
       }
       function scheduleClientPdf() {
-        if (mode !== "client") return;
+        if (mode !== "client" || clientSession.active) return;
         var token = ++clientPdfToken;
         clientPdfFile = null;
         setClientSendReady(false);
         if (!validate().ok) return;
+        var snap = exportSnapshot();
         buildRecord().then(function (built) {
-          return buildPdfBlob(built.record, pdfOptions()).then(function (blob) {
-            if (token !== clientPdfToken || mode !== "client") return;
+          if (token !== clientPdfToken || !snap.current()) return null;
+          return buildPdfBlob(built.record, snap.options).then(function (blob) {
+            if (token !== clientPdfToken || mode !== "client" || !snap.current()) return;
             clientPdfFile = new File([blob], window.LinkMessages.SIGNED_PDF_NAME, { type: "application/pdf" });
             setClientSendReady(true);
           });
@@ -2150,7 +2734,6 @@
         var wantText = kind === "text" || kind === "both";
         var wantEmail = kind === "email" || kind === "both";
         document.getElementById(ids.box).hidden = false;
-        if (ids.link) showLink(document.getElementById(ids.link), clientPageLink());
         document.getElementById(ids.sms).hidden = !wantText;
         document.getElementById(ids.mailto).hidden = !wantEmail;
         document.getElementById(ids.gmail).hidden = !wantEmail;
@@ -2178,54 +2761,133 @@
         var close = function (a, b) { return Math.abs(a - b) < 3; };
         return (close(w, PAGE_W) && close(h, PAGE_H)) || (close(w, PAGE_H) && close(h, PAGE_W));
       }
+      /* A signing link must hold this form's page the right way up: one
+         upright portrait page. Section II is placed for that page and no
+         other. (A file opened by hand keeps the looser check above.) */
+      function ourUprightPage(pdf) {
+        if (!pdf || pdf.getPageCount() !== 1) return false;
+        var page = pdf.getPages()[0];
+        var close = function (a, b) { return Math.abs(a - b) < 3; };
+        var turn = ((page.getRotation().angle % 360) + 360) % 360;
+        // The MediaBox starts at the origin (x and y near 0) and is the page's
+        // width and height, all to the same 3 point tolerance, on an
+        // unrotated page.
+        var box = page.getMediaBox();
+        return turn === 0
+          && close(box.x, 0) && close(box.y, 0)
+          && close(box.width, PAGE_W) && close(box.height, PAGE_H);
+      }
       function showQpFileError(message) {
         var el = document.getElementById("qp-file-error");
         el.hidden = !message;
         el.textContent = message || "";
       }
+      var NP_CONSENT = "I agree that the signature above is my electronic signature, and that it has the same effect as signing on paper. My signature confirms the service order in Section III (A) of this PCP.";
+      function sessionPhaseOf(which) {
+        return which === "qp" ? qpSession : which === "client" ? clientSession : which === "np" ? npSession : null;
+      }
       function setMode(next) {
+        // Consent is given for one kind of signing. It does not follow the
+        // person from one part of the page to another.
+        if (next !== mode) {
+          consent.checked = false;
+          formRevision++;
+          docGeneration++;
+          // The handoff card and the copy made ready to share belong to the
+          // page signed in the client's part. They do not wait there for the
+          // next case.
+          if (mode === "client") {
+            resetQpHandoff();
+            clientPdfToken++;
+            clientPdfFile = null;
+            setClientSendReady(false);
+          }
+        }
         mode = next;
         var form = document.getElementById("sign-form");
         var start = document.getElementById("start-screen");
         var blurb = document.getElementById("mode-blurb");
         var upload = document.getElementById("qp-upload");
+        // A page opened from a signing link works from its session, not from
+        // a file: no start screen, no file box, one way to finish.
+        var session = sessionPhaseOf(next);
+        var inSession = !!(session && session.active);
+        var signing = inSession && session.phase === "ready";
+        var qpIn = next === "qp" && inSession;
+        var clientIn = next === "client" && inSession;
+        var npIn = next === "np" && inSession;
         start.hidden = next !== "start";
-        document.getElementById("page-foot").hidden = next === "start";
-        document.getElementById("back-start").hidden = next === "start";
-        document.getElementById("top-note").hidden = next === "client";
-        blurb.hidden = next === "start";
-        upload.hidden = next !== "qp";
+        document.getElementById("page-foot").hidden = next === "start" || (inSession && !signing);
+        document.getElementById("back-start").hidden = next === "start" || inSession;
+        document.getElementById("top-note").hidden = next === "client" || next === "np" || inSession;
+        blurb.hidden = next === "start" || (inSession && !signing);
+        upload.hidden = next !== "qp" || qpIn;
+        document.getElementById("np-upload").hidden = next !== "np" || npIn;
         document.getElementById("client-name-field").hidden = next !== "client";
-        document.getElementById("office-fields").hidden = next === "start";
+        document.getElementById("office-fields").hidden = next === "start" || next === "np" || qpIn;
         document.getElementById("client-block").hidden = next !== "client";
         document.getElementById("qp-panel").hidden = next !== "qp";
-        document.getElementById("client-send").hidden = next !== "client";
-        document.getElementById("qp-send").hidden = next !== "qp";
+        document.getElementById("np-panel").hidden = next !== "np";
+        document.getElementById("client-send").hidden = next !== "client" || clientIn;
+        document.getElementById("client-session-send").hidden = !clientIn;
+        document.getElementById("qp-send").hidden = next !== "qp" || (qpIn && !qpSession.keepFileButtons);
+        document.getElementById("qp-session-send").hidden = !qpIn;
+        document.getElementById("np-send").hidden = next !== "np" || npIn;
+        document.getElementById("np-session-send").hidden = !npIn;
+        document.getElementById("qp-completed-panel").hidden = !(qpIn && qpSession.phase === "completed");
+        document.getElementById("np-completed-panel").hidden = !(npIn && npSession.phase === "completed");
+        document.getElementById("client-result-panel").hidden = !(clientIn && clientSession.phase === "submitted");
+        if (!(inSession && (session.phase === "completed" || session.phase === "submitted"))) hideNextHandoff();
+        // The QP can look at the client's page before agreeing to anything.
+        document.getElementById("qp-review").hidden = !(qpIn && signing);
+        document.getElementById("qp-review-note").hidden = !(qpIn && signing);
+        // The office proof file describes the client's own signing. It has
+        // nothing to say about a page signed from a link.
+        document.getElementById("proof-file-row").hidden = inSession;
+        consentLabel.textContent = next === "qp" ? QP_CONSENT : next === "np" ? NP_CONSENT : CLIENT_CONSENT;
+        if (!inSession) showSessionBanner("");
         document.getElementById("btn-image").hidden = true;
         if (next === "client") {
-          blurb.textContent = "Confirm your name and the header details, pick a signature and a handwritten print style, then sign. The date uses that same pen. When you are done, send the PDF back.";
-          if (!canShareFiles(new File(["%PDF-1.1"], "probe.pdf", { type: "application/pdf" }))) {
-            document.getElementById("client-send-hint").textContent = "This phone cannot attach the PDF in a share sheet. Tap Text, Email, or Both and the PDF downloads. Then open one app and attach that file. Press Send there.";
+          blurb.textContent = clientIn
+            ? "Check your details, pick a signature style, then sign. Tap Submit Signed Page when you are done."
+            : "Confirm your name and the header details, pick a signature and a handwritten print style, then sign. The date uses that same pen. When you are done, send the PDF back.";
+          if (!clientIn) {
+            if (!canShareFiles(new File(["%PDF-1.1"], "probe.pdf", { type: "application/pdf" }))) {
+              document.getElementById("client-send-hint").textContent = "This phone cannot attach the PDF in a share sheet. Tap Text, Email, or Both and the PDF downloads. Then open one app and attach that file. Press Send there.";
+            }
+            var replyTo = replyFromUrl();
+            var backPhone = document.getElementById("back-phone");
+            if (replyTo && backPhone && !backPhone.value) backPhone.value = replyTo;
+            showReplyNumber();
+            scheduleClientPdf();
           }
-          var replyTo = replyFromUrl();
-          var backPhone = document.getElementById("back-phone");
-          if (replyTo && backPhone && !backPhone.value) backPhone.value = replyTo;
-          showReplyNumber();
-          scheduleClientPdf();
           qpInclude.checked = false;
           updateQpVisibility();
-          form.hidden = false;
-          document.getElementById("done-actions").hidden = false;
+          var clientReady = !clientIn || signing;
+          form.hidden = !clientReady;
+          document.getElementById("done-actions").hidden = !clientReady;
         } else if (next === "qp") {
-          blurb.textContent = "Open the PDF the client sent. Then add the header lines if you have them, and sign Section II. Their Section I is not changed.";
+          blurb.textContent = qpIn
+            ? "The client-signed page is loaded. Sign Section II below. The client’s Section I and the lines at the top of the page stay exactly as they are."
+            : "Open the PDF the client sent. Then add the header lines if you have them, and sign Section II. Their Section I is not changed.";
           qpInclude.checked = true;
           updateQpVisibility();
-          var ready = !!qpBytes;
+          var ready = !!qpBytes && (!qpIn || signing);
           form.hidden = !ready;
           document.getElementById("qp-fields").hidden = !ready;
           document.getElementById("done-actions").hidden = !ready;
           document.querySelector("#qp-panel .hint").hidden = true;
           document.querySelector("#qp-panel .choice").hidden = true;
+        } else if (next === "np") {
+          blurb.textContent = npIn
+            ? "The page is loaded. Fill in Section III and sign. The header, Section I and Section II stay exactly as they are."
+            : "Open the signed PDF. Then fill in Section III (A) and sign. Nothing else on the page is changed.";
+          qpInclude.checked = false;
+          updateQpVisibility();
+          var npReady = !!npBytes && (!npIn || signing);
+          form.hidden = !npReady;
+          document.getElementById("done-actions").hidden = !npReady;
+          updateNpMethodPanels();
         } else {
           form.hidden = true;
           document.getElementById("done-actions").hidden = true;
@@ -2237,9 +2899,1348 @@
             personPad.fit();
             lrpPad.fit();
             qpPad.fit();
+            npPad.fit();
           });
         }
       }
+
+      /* ---- QP (Section II) handoff through the signing service ---- */
+
+      var SERVICE_DOWN = "The signing service could not be reached.";
+      var CANNOT_OPEN = "This signing link could not be opened.";
+      var KEEP_LOCAL = "Your signed page is still on this device: use Download PDF and send it to the QP yourself.";
+      var QP_LINK_STALE = "The form changed after this link was created. The link still opens the page as it was then. Create a new link to send the changes.";
+      var EARLIER_LINK = "The link shown is the earlier one. It opens the page as it was when that link was made.";
+      /* Said when an answer was lost: the request may or may not have landed. */
+      var LINK_UNCONFIRMED = "It is not confirmed whether a link was created. Press Create QP Signing Link again: the same request is checked first, so no second copy is stored.";
+      var TEXT_UNCONFIRMED = "It is not confirmed whether the text was sent. Press Send SMS via Server again: the same request is checked first, so the text is not sent twice.";
+      /* Said when the texting provider gave no clear answer: the signing service keeps that text marked as submitted. */
+      var TEXT_MAY_HAVE_GONE = "It is not confirmed whether the text was sent, so pressing Send SMS via Server again will not send it a second time.";
+      var SAVE_CHANGED = "The form changed before the page was saved. Check it, then press Finish again.";
+      /* The Worker's own wording, used only when its answer cannot be read. */
+      var SMS_NOT_CONFIGURED = "SMS provider is not configured on this server. Use Copy QP Link or the native Text Link to QP button.";
+      var PRIVACY_NOTE = document.getElementById("privacy-note").textContent;
+      var SESSION_PRIVACY_NOTE = "You opened a QP signing link. The signing service holds this link’s page until the link expires: the client-signed page comes from there, and the dual-signed page is saved there when Section II is finished. Nothing else on this page is sent or saved.";
+
+      function bytesToBase64(bytes) {
+        var chunks = [];
+        for (var i = 0; i < bytes.length; i += 0x8000) {
+          chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+        }
+        return btoa(chunks.join(""));
+      }
+      function isPdf(buffer) {
+        var head = new Uint8Array(buffer, 0, Math.min(5, buffer.byteLength));
+        return head.length === 5 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46 && head[4] === 0x2d;
+      }
+      /* Resolves with { ok, status, body } for any answer from the Worker. body
+         is the PDF bytes for a good bytes request and the JSON object otherwise.
+         Rejects only when the Worker could not be reached. */
+      function apiCall(path, opts) {
+        opts = opts || {};
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, opts.timeout || 30000) : 0;
+        var init = { method: opts.method || "GET", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" };
+        if (controller) init.signal = controller.signal;
+        if (opts.json) {
+          init.headers = { "Content-Type": "application/json" };
+          init.body = JSON.stringify(opts.json);
+        }
+        return fetch(API_BASE + path, init).then(function (res) {
+          var read = opts.bytes && res.ok ? res.arrayBuffer() : res.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (e) { data = null; }
+            return data && typeof data === "object" ? data : {};
+          });
+          return read.then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
+        }).then(function (answer) {
+          clearTimeout(timer);
+          return answer;
+        }, function () {
+          clearTimeout(timer);
+          throw new Error("unreachable");
+        });
+      }
+      /* Names one try at creating, saving or texting. Asking again after an
+         answer was lost repeats the name, so the signing service does not do
+         the same thing twice. */
+      function newOperationId() {
+        var bytes = crypto.getRandomValues(new Uint8Array(16));
+        var text = "";
+        for (var i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+        return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+      /* While a page is being built and uploaded, nothing on the form can be changed. */
+      function setFormFrozen(frozen) {
+        var form = document.getElementById("sign-form");
+        form.inert = !!frozen;
+        if (frozen) form.setAttribute("aria-busy", "true");
+        else form.removeAttribute("aria-busy");
+      }
+      /* When a link stops working: the day and the time of day. */
+      function untilWhen(iso) {
+        var when = new Date(iso || "");
+        if (isNaN(when.getTime())) return "";
+        return when.toLocaleString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+      }
+
+      /* Stage 1: the client's finished page makes a link for the QP. */
+      function sayHandoff(message, kind) {
+        var el = document.getElementById("qp-handoff-status");
+        el.textContent = message || "";
+        el.className = "status" + (kind ? " " + kind : "");
+      }
+      function sayQpText(message, kind) {
+        var el = document.getElementById("qp-text-status");
+        el.textContent = message || "";
+        el.className = "status" + (kind ? " " + kind : "");
+      }
+      function setHandoffBusy(busy) {
+        qpHandoff.busy = busy;
+        document.getElementById("create-qp-link").disabled = busy;
+        document.getElementById("send-qp-sms-api").disabled = busy;
+      }
+      /* The phone's own text app: generic words plus the link, never a name or
+         an ID. A blank number lets the phone pick the person. A number that is
+         typed has to be a real one, or there is no link to tap. */
+      function armQpText() {
+        var el = document.getElementById("text-qp-link");
+        var typed = document.getElementById("qp-handoff-phone").value;
+        var href = qpHandoff.link && !qpHandoff.creating
+          ? window.LinkMessages.qpSmsHref(typed, qpHandoff.link, smsPlatform())
+          : "";
+        if (href) {
+          el.href = href;
+          el.removeAttribute("aria-disabled");
+        } else {
+          el.removeAttribute("href");
+          el.setAttribute("aria-disabled", "true");
+        }
+      }
+      /* While a new link is being made, the earlier one cannot be copied or
+         texted by mistake. */
+      function armHandoffActions() {
+        document.getElementById("copy-qp-link").disabled = qpHandoff.creating || !qpHandoff.link;
+        armQpText();
+      }
+      /* Kept apart from the line that reports a copy, so copying the link
+         does not wipe the warning away. */
+      function showQpLinkStale(stale) {
+        var el = document.getElementById("qp-handoff-stale");
+        qpHandoff.stale = !!stale;
+        el.hidden = !stale;
+        el.textContent = stale ? QP_LINK_STALE : "";
+      }
+      function showQpHandoff(link, token) {
+        // A recipient belongs to one link. A new link starts with none, so it
+        // cannot go to the number that was typed for the last one.
+        if (token !== qpHandoff.token) {
+          document.getElementById("qp-handoff-phone").value = "";
+          qpHandoff.smsOp = null;
+        }
+        qpHandoff.link = link;
+        qpHandoff.token = token;
+        document.getElementById("qp-handoff-link").textContent = link;
+        document.getElementById("qp-handoff-result").hidden = !link;
+        showQpLinkStale(false);
+        sayQpText("");
+        armHandoffActions();
+      }
+      /* The card belongs to the page that was signed here. When the client's
+         part of the page is left, its link, its recipient and what was said
+         about them go, and an answer still on its way is not shown. */
+      function resetQpHandoff() {
+        qpHandoff.epoch++;
+        qpHandoff.attempt = null;
+        qpHandoff.changed = false;
+        showQpHandoff("", "");
+        document.getElementById("qp-handoff-phone").value = "";
+        qpHandoff.smsOp = null;
+        sayHandoff("");
+      }
+      /* No link came of this try. A link made earlier stays on screen and is
+         named as the earlier one, so it is not taken for a new one. */
+      function noNewQpLink(what, otherwise) {
+        sayHandoff(what + (qpHandoff.link ? " " + EARLIER_LINK : otherwise ? " " + otherwise : ""), "error");
+      }
+      function createQpLink() {
+        if (qpHandoff.busy) return;
+        var revision = formRevision;
+        var epoch = qpHandoff.epoch;
+        var snap = exportSnapshot();
+        var pending = requireValid();
+        if (!pending) {
+          sayHandoff("Finish Section I first. What is missing is listed above.", "error");
+          return;
+        }
+        // One name stands for one page. Pressing again after a lost answer
+        // sends the very same copy under the same name, and the signing
+        // service hands back the link it made for it.
+        var earlier = qpHandoff.attempt && qpHandoff.attempt.revision === revision ? qpHandoff.attempt : null;
+        function settled(attempt) {
+          if (qpHandoff.attempt === attempt) qpHandoff.attempt = null;
+        }
+        function changedSince() {
+          return mode !== "client" || formRevision !== revision || qpHandoff.epoch !== epoch;
+        }
+        function tooLate() {
+          if (qpHandoff.epoch === epoch) noNewQpLink("The form changed before the link was made. Check it, then create the link again.");
+          return null;
+        }
+        qpHandoff.creating = true;
+        qpHandoff.changed = false;
+        setHandoffBusy(true);
+        setFormFrozen(true);
+        armHandoffActions();
+        sayHandoff("Creating the QP signing link…");
+        pending.then(function (built) {
+          // The fonts can take a while to arrive. Only the page that was
+          // checked when the button was pressed is uploaded, and only if it
+          // is still complete.
+          if (changedSince() || !validate().ok) return tooLate();
+          if (earlier) return earlier;
+          // One snapshot: the record. The agency and the file name come from it.
+          var agency = cleanLine(built.record.providerName);
+          var filename = "PCP-Plan-Signatures-" + (built.record.signatureDate || todayLocalISO()) + ".pdf";
+          return buildPdfBlob(built.record, snap.options).then(function (blob) {
+            return blob.arrayBuffer();
+          }).then(function (buffer) {
+            return {
+              revision: revision,
+              opId: newOperationId(),
+              pdfBase64: bytesToBase64(new Uint8Array(buffer)),
+              agency: agency,
+              filename: filename
+            };
+          });
+        }).then(function (attempt) {
+          if (!attempt) return null;
+          if (changedSince()) return tooLate();
+          qpHandoff.attempt = attempt;
+          return apiCall("/api/sessions", {
+            method: "POST",
+            json: { pdfBase64: attempt.pdfBase64, agencyName: attempt.agency, filename: attempt.filename, operationId: attempt.opId },
+            timeout: 90000
+          }).then(function (answer) {
+            // The client's part of the page was left while the link was on
+            // its way. The card it belonged to is gone, so it is not shown.
+            if (qpHandoff.epoch !== epoch) return;
+            var link = "";
+            try { link = answer.ok ? window.LinkMessages.qpLink(window.location.href, answer.body.token) : ""; } catch (e) { link = ""; }
+            if (link) {
+              var until = untilWhen(answer.body.expiresAt);
+              settled(attempt);
+              showQpHandoff(link, answer.body.token);
+              // A change that landed while the link was on its way.
+              showQpLinkStale(qpHandoff.changed);
+              sayHandoff("QP signing link created. " + (until ? "It works until " + until + ". " : "") + (qpHandoff.changed ? "" : "Copy it or text it to the QP."), "ok");
+            } else if (answer.ok || answer.status >= 500) {
+              // An answer that cannot be read, or trouble on the service's
+              // side: the upload may have been stored all the same.
+              noNewQpLink((answer.body.error || "The signing service did not give a clear answer.") + " " + LINK_UNCONFIRMED, KEEP_LOCAL);
+            } else {
+              // A plain no, such as a name already used for another page.
+              settled(attempt);
+              noNewQpLink(answer.body.error || "The signing service could not create the link.", KEEP_LOCAL);
+            }
+          }, function () {
+            // No answer at all: the upload may or may not have arrived.
+            if (qpHandoff.epoch === epoch) noNewQpLink(SERVICE_DOWN + " " + LINK_UNCONFIRMED, KEEP_LOCAL);
+          });
+        }).catch(function () {
+          if (qpHandoff.epoch === epoch) noNewQpLink("Could not create the signed PDF. Refresh and try again.");
+        }).then(function () {
+          qpHandoff.creating = false;
+          setHandoffBusy(false);
+          setFormFrozen(false);
+          armHandoffActions();
+        });
+      }
+      /* Every change to what would be signed comes through here: typing, a
+         choice, a stroke on a pad, or Clear. */
+      function formChanged() {
+        formRevision++;
+        scheduleClientPdf();
+        noteQpHandoffChange();
+      }
+      /* A link opens the page as it was when the link was made. A change after
+         that is called out at once. One that lands while the link is still on
+         its way is called out when the link arrives. */
+      function noteQpHandoffChange() {
+        if (mode !== "client") return;
+        // A changed page is a new upload: a new copy, under a new name.
+        qpHandoff.attempt = null;
+        if (qpHandoff.creating) {
+          qpHandoff.changed = true;
+        } else if (qpHandoff.link) {
+          // "Link created. Copy it or text it" stops being the thing to say.
+          if (!qpHandoff.stale) sayHandoff("");
+          showQpLinkStale(true);
+        }
+      }
+      function sendQpSms() {
+        if (qpHandoff.busy || !qpHandoff.token) return;
+        var phone = document.getElementById("qp-handoff-phone");
+        var to = window.LinkMessages.e164(phone.value);
+        if (!to) {
+          sayQpText("Enter the QP’s mobile number, such as +1 555 555 0100.", "error");
+          phone.focus();
+          return;
+        }
+        // One name per text. Asking again after a lost answer repeats the
+        // name, and the signing service does not send that text a second time.
+        var op = qpHandoff.smsOp;
+        if (!op || op.to !== to || op.token !== qpHandoff.token) {
+          op = qpHandoff.smsOp = { id: newOperationId(), to: to, token: qpHandoff.token };
+        }
+        function settled() {
+          if (qpHandoff.smsOp === op) qpHandoff.smsOp = null;
+        }
+        var epoch = qpHandoff.epoch;
+        setHandoffBusy(true);
+        sayQpText("Sending the text…");
+        apiCall("/api/sessions/" + qpHandoff.token + "/sms", { method: "POST", json: { to: to, operationId: op.id } }).then(function (answer) {
+          // The card this text belonged to was cleared while it was on its way.
+          if (qpHandoff.epoch !== epoch) return;
+          var said = answer.body.outcome;
+          if (answer.ok) {
+            settled();
+            // The provider took the text. Whether the phone has it yet is not known here.
+            sayQpText(answer.body.repeated
+              ? "That text was already handed to the texting provider, so it was not sent a second time."
+              : "Text submitted to the texting provider. It should reach the QP shortly.", "ok");
+          } else if (answer.body.status === "submitted") {
+            // Asked about again: still marked as submitted. The name is kept.
+            sayQpText(answer.body.error || "This text was already submitted and may have been sent, so it was not sent again.", "error");
+          } else if (said === "uncertain") {
+            // The signing service could not tell whether the provider took
+            // the text. The request keeps its name, so asking again cannot
+            // send a second one.
+            sayQpText((answer.body.error || "The texting provider gave no clear answer.") + " " + TEXT_MAY_HAVE_GONE, "error");
+          } else if (said !== "not_sent" && answer.status >= 500 && answer.status !== 501) {
+            // Trouble on the way, with nothing said about the text itself.
+            sayQpText((answer.body.error || "The signing service had a problem.") + " " + TEXT_UNCONFIRMED, "error");
+          } else {
+            // A plain no: nothing was sent, so the next press is a new text.
+            settled();
+            sayQpText(answer.body.error || (answer.status === 501 ? SMS_NOT_CONFIGURED : "The text was not sent. Use Copy QP Link or Text Link to QP."), "error");
+          }
+        }, function () {
+          // No answer at all: the text may or may not have gone out.
+          if (qpHandoff.epoch === epoch) sayQpText(SERVICE_DOWN + " " + TEXT_UNCONFIRMED, "error");
+        }).then(function () {
+          setHandoffBusy(false);
+        });
+      }
+
+      /* Stage 2: a page opened from a ?qp= link signs Section II in its session. */
+      function showSessionBanner(message, kind, retry, manual) {
+        var banner = document.getElementById("qp-session-banner");
+        banner.hidden = !message;
+        banner.className = "session-banner" + (kind ? " " + kind : "");
+        document.getElementById("qp-session-text").textContent = message || "";
+        document.getElementById("qp-session-retry").hidden = !retry;
+        document.getElementById("qp-manual-upload").hidden = !manual;
+      }
+      function sayCompleted(message, kind) {
+        var el = document.getElementById("qp-completed-status");
+        el.textContent = message || "";
+        el.className = "status" + (kind ? " " + kind : "");
+      }
+      /* Review client-signed PDF: the very bytes this session will sign on,
+         there to be looked at before the QP agrees to anything. */
+      function setReviewSource(bytes) {
+        if (qpSession.reviewUrl) URL.revokeObjectURL(qpSession.reviewUrl);
+        qpSession.reviewUrl = bytes ? URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })) : "";
+        document.querySelectorAll(".qp-review-link").forEach(function (link) {
+          if (qpSession.reviewUrl) link.href = qpSession.reviewUrl;
+          else link.removeAttribute("href");
+        });
+      }
+      function openQpSession() {
+        qpSession.active = true;
+        qpSession.token = window.LinkMessages.qpToken(window.location.href);
+        document.getElementById("privacy-note").textContent = SESSION_PRIVACY_NOTE;
+        if (qpSession.token) loadQpSession();
+        else failQpSession("This signing link is not complete. Open the full link from the text or email, or ask for a new link.", false);
+      }
+      function failQpSession(message, retry) {
+        qpSession.phase = "error";
+        setQpBytes(null);
+        setReviewSource(null);
+        setMode("qp");
+        showSessionBanner(message, "error", retry, true);
+      }
+      function loadQpSession() {
+        var run = ++qpSession.run;
+        var base = "/api/sessions/" + qpSession.token;
+        // The QP may leave for the file route while this loads. An answer that
+        // comes back after that is dropped.
+        function current() { return qpSession.active && qpSession.run === run; }
+        function down() {
+          if (current()) failQpSession(SERVICE_DOWN + " Check your connection and try again.", true);
+        }
+        qpSession.phase = "loading";
+        qpSession.blob = null;
+        qpSession.attempt = null;
+        setQpBytes(null);
+        setReviewSource(null);
+        setMode("qp");
+        showSessionBanner("Opening the client-signed page…", "", false, true);
+        apiCall(base).then(function (answer) {
+          if (!current()) return null;
+          if (!answer.ok) return failQpSession(answer.body.error || CANNOT_OPEN, answer.status >= 500);
+          qpSession.meta = answer.body;
+          if (answer.body.status === "completed" || answer.body.status === "awaiting_np") return showQpCompleted(false);
+          if (answer.body.status !== "awaiting_qp") return failQpSession(CANNOT_OPEN, false);
+          // The exact bytes the client uploaded. Section II is drawn on top of
+          // them, so Section I stays as the client signed it.
+          return apiCall(base + "/pdf?stage=client", { bytes: true, timeout: 90000 }).then(function (pdf) {
+            if (!current()) return null;
+            if (!pdf.ok) return failQpSession(pdf.body.error || CANNOT_OPEN, pdf.status >= 500);
+            return window.PDFLib.PDFDocument.load(pdf.body).then(ourUprightPage, function () { return false; }).then(function (ours) {
+              if (!current()) return;
+              if (!ours) return failQpSession("The page behind this link is not a Plan Signatures page from this form.", false);
+              setQpBytes(new Uint8Array(pdf.body));
+              setReviewSource(qpBytes);
+              readyQpSession();
+            });
+          }, down);
+        }, down).catch(function () {
+          if (current()) failQpSession(CANNOT_OPEN + " Try again.", true);
+        });
+      }
+      function readyQpSession() {
+        var agency = cleanLine(qpSession.meta.agencyName) || window.LinkMessages.qpAgency(window.location.href);
+        qpSession.phase = "ready";
+        qpAgency.value = agency.slice(0, 120);
+        setMode("qp");
+        showSessionBanner("Loaded client-signed PDF — ready for Section II (Person Responsible for the PCP)", "", false, true);
+      }
+      function showQpCompleted(justSigned) {
+        var until = untilWhen(qpSession.meta && qpSession.meta.expiresAt);
+        var kept = until ? " The link keeps it until " + until + "." : "";
+        var note = qpSession.note;
+        var title = document.getElementById("qp-completed-title");
+        qpSession.phase = "completed";
+        qpSession.note = "";
+        qpSession.keepFileButtons = false;
+        qpSession.attempt = null;
+        setQpBytes(null);
+        setReviewSource(null);
+        setMode("qp");
+        var waitingNp = !!(qpSession.meta && qpSession.meta.status === "awaiting_np");
+        title.textContent = justSigned || waitingNp ? "Section II Signed and Saved" : "Already Completed";
+        document.getElementById("qp-completed-text").textContent = waitingNp
+          ? "Section II is saved to this signing link. The client’s Section I is exactly as they signed it. Section III (NP / Licensed Professional) is still to be signed: send the link below to that person." + kept
+          : justSigned
+          ? "The dual-signed PDF is saved to this signing link, and your copy should be in your downloads. If it is not, use the button below. The client’s Section I is exactly as they signed it. Anyone with the link can download the dual-signed copy." + kept
+          : "This Plan Signatures page already has both signatures, so it cannot be signed again from this link. Download the dual-signed copy below." + kept;
+        document.getElementById("qp-download-completed").textContent = waitingNp ? "Download Section II Copy" : justSigned ? "Download Dual-Signed PDF" : "Download Completed Dual-Signed PDF";
+        if (waitingNp && qpSession.meta.npUrl) showNextHandoff("np", qpSession.meta.npUrl);
+        sayCompleted("");
+        // What just happened goes above the panel. What to do next is in it.
+        showSessionBanner(note || (waitingNp ? "Section II saved to this signing link." : justSigned ? "Dual-signed PDF saved to this signing link." : "This signing link is already completed."), note ? "error" : "", false, false);
+        // The form just went away under the QP, so take them to the result.
+        if (justSigned || note) title.focus();
+      }
+      function completedFilename() {
+        var name = qpSession.meta && qpSession.meta.completedFilename;
+        return typeof name === "string" && /^[A-Za-z0-9._-]{1,80}\.pdf$/.test(name) ? name : "PCP-Plan-Signatures-dual-signed.pdf";
+      }
+      function downloadCompleted() {
+        if (qpSession.blob) {
+          downloadBlob(qpSession.blob, completedFilename());
+          sayCompleted("Dual-signed PDF downloaded.", "ok");
+          return;
+        }
+        if (qpSession.busy) return;
+        var button = document.getElementById("qp-download-completed");
+        qpSession.busy = true;
+        button.disabled = true;
+        sayCompleted("Getting the completed PDF…");
+        var stage = qpSession.meta && qpSession.meta.status === "awaiting_np" ? "qp" : "completed";
+        apiCall("/api/sessions/" + qpSession.token + "/pdf?stage=" + stage, { bytes: true, timeout: 90000 }).then(function (answer) {
+          if (!answer.ok || !isPdf(answer.body)) {
+            sayCompleted((!answer.ok && answer.body.error) || "The completed PDF could not be downloaded. Try again.", "error");
+            return;
+          }
+          qpSession.blob = new Blob([answer.body], { type: "application/pdf" });
+          downloadBlob(qpSession.blob, completedFilename());
+          sayCompleted("Completed dual-signed PDF downloaded.", "ok");
+        }, function () {
+          sayCompleted(SERVICE_DOWN + " Check your connection and try again.", "error");
+        }).then(function () {
+          qpSession.busy = false;
+          button.disabled = false;
+        });
+      }
+      /* Nothing is lost when a save fails: the file-based buttons come back. */
+      function qpNotSaved(what, retry) {
+        qpSession.keepFileButtons = true;
+        document.getElementById("qp-send").hidden = false;
+        setStatus(what + (retry ? " Press Finish to try again, or use" : " Use") + " the buttons below to download or send your copy yourself.", "error");
+      }
+      /* While a save is on its way the form cannot be changed and there is no
+         way out of the session, so a save can only ever land on the session
+         it started in, with the page that was checked. */
+      function setQpSaving(saving) {
+        qpSession.busy = saving;
+        document.getElementById("qp-finish-session").disabled = saving;
+        setFormFrozen(saving);
+        if (qpSession.phase === "ready") document.getElementById("qp-manual-upload").hidden = saving;
+      }
+      function finishQpSession() {
+        if (qpSession.busy || qpSession.phase !== "ready") return;
+        var revision = formRevision;
+        var pending = requireValid();
+        if (!pending) return;
+        // Fixed here, at the press: the session this finish belongs to, the
+        // client's own bytes, and the form as it stands. Section II is only
+        // ever drawn on those bytes, from that form.
+        var run = qpSession.run;
+        var source = qpBytes;
+        function current() {
+          return mode === "qp" && qpSession.active && qpSession.run === run && qpSession.phase === "ready" && formRevision === revision;
+        }
+        // Pressing Finish again on an unchanged form sends the same copy under
+        // the same name, so a save whose answer was lost is not made twice.
+        var earlier = qpSession.attempt && qpSession.attempt.run === run && qpSession.attempt.revision === revision ? qpSession.attempt : null;
+        setQpSaving(true);
+        setStatus("Saving the dual-signed PDF…");
+        pending.then(function (built) {
+          // The fonts can take a while to arrive. Go on only if this is still
+          // the same session and the same, complete form.
+          if (!current() || !validate().ok) return null;
+          if (earlier) return earlier;
+          var options = pdfOptions();
+          options.bytes = source;
+          return buildPdfBlob(built.record, options).then(function (blob) {
+            // One snapshot: the record. The page, the agency and the file
+            // name all come from it.
+            return {
+              run: run,
+              revision: revision,
+              opId: newOperationId(),
+              blob: blob,
+              agency: cleanLine(built.record.sectionII.agencyName),
+              filename: "PCP-Plan-Signatures-dual-signed-" + (built.record.sectionII.signatureDate || todayLocalISO()) + ".pdf"
+            };
+          });
+        }).then(function (attempt) {
+          if (!attempt || !current()) {
+            setStatus(SAVE_CHANGED, "error");
+            return null;
+          }
+          qpSession.attempt = attempt;
+          return sendDualSigned(attempt, false);
+        }).catch(function () {
+          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
+        }).then(function () {
+          setQpSaving(false);
+        });
+      }
+      /* Sends one finished copy. checked is true on the one repeat that
+         follows an unclear answer. */
+      function sendDualSigned(attempt, checked) {
+        return attempt.blob.arrayBuffer().then(function (buffer) {
+          return apiCall("/api/sessions/" + qpSession.token + "/complete", {
+            method: "POST",
+            json: { pdfBase64: bytesToBase64(new Uint8Array(buffer)), agencyName: attempt.agency, filename: attempt.filename, operationId: attempt.opId },
+            timeout: 90000
+          });
+        }).then(function (answer) {
+          if (answer.ok && (answer.body.status === "completed" || answer.body.status === "awaiting_np")) {
+            qpSession.meta = answer.body;
+            qpSession.blob = attempt.blob;
+            qpSession.note = "";
+            downloadBlob(attempt.blob, completedFilename());
+            showQpCompleted(true);
+          } else if (checked && answer.status !== 409) {
+            // The link is already shown as completed. A later 404, 429 or any
+            // other refusal of the repeat changes nothing: the page stays closed.
+            return;
+          } else if (answer.status === 409) {
+            // Completed already, by someone else's copy or by an earlier one
+            // of this QP's. That copy stands. The answer itself says so, so
+            // the page goes straight to the finished state: it does not go
+            // back and ask, and the form cannot come back.
+            qpSession.meta = Object.assign({}, qpSession.meta, answer.body, { status: answer.body.status === "awaiting_np" ? "awaiting_np" : "completed" });
+            qpSession.note = "This signing link was already completed, so the copy you just signed was not saved over it.";
+            showQpCompleted(false);
+          } else if (answer.ok || answer.status >= 500) {
+            // An answer that cannot be read, or trouble on the service's side.
+            return unconfirmedSave(attempt, checked, "did not give a clear answer");
+          } else {
+            // A plain no. The service's own words say why. They are followed by
+            // "not saved" unless they already say it.
+            var why = answer.body.error || "The signing service could not save the page.";
+            qpSession.attempt = null;
+            qpNotSaved(why + (/not saved/.test(why) ? "" : " The dual-signed page is not saved to the signing link."), false);
+          }
+        }, function () {
+          // No answer at all.
+          return unconfirmedSave(attempt, checked, "could not be reached");
+        });
+      }
+      /* A save with no clear answer may or may not have landed. The signing
+         service knows, so ask it. If the link reads as completed, the very
+         same copy goes once more under the same name: the service answers
+         "saved" when that copy is the one it kept, and "already completed"
+         when another one is. */
+      function unconfirmedSave(attempt, checked, why) {
+        // The link was already shown as completed and the repeat found nothing
+        // new to say. It stays closed: no signing or fallback button returns.
+        if (checked) return;
+        function cannotTell() {
+          qpNotSaved("The signing service " + why + ", so it is not confirmed whether the dual-signed page was saved to the signing link.", true);
+        }
+        setStatus("Checking whether the page was saved…");
+        return apiCall("/api/sessions/" + qpSession.token).then(function (answer) {
+          if (answer.ok && (answer.body.status === "completed" || answer.body.status === "awaiting_np")) {
+            // The service has said this link is past Section II. That read is
+            // final: the page goes to its finished view now, and never back
+            // to signing, whatever the repeat below is answered with. The
+            // repeat only finds out whose copy was kept.
+            qpSession.meta = answer.body;
+            qpSession.blob = null;
+            qpSession.note = "This signing link is completed, but it is not confirmed whether the copy saved to it is the one you just signed. Download the copy below and check it.";
+            showQpCompleted(false);
+            return sendDualSigned(attempt, true);
+          }
+          if (answer.ok && answer.body.status === "awaiting_qp") {
+            // Nothing is saved yet, but the copy that was sent may still be
+            // on its way. Finish sends that same copy under the same name.
+            qpNotSaved("The signing service has not recorded the dual-signed page, so it is not confirmed whether it was saved to the signing link.", true);
+          } else if (!answer.ok && answer.status < 500) {
+            qpSession.attempt = null;
+            qpNotSaved((answer.body.error || CANNOT_OPEN) + " The dual-signed page is not saved to the signing link.", false);
+          } else {
+            cannotTell();
+          }
+        }, cannotTell);
+      }
+      /* A different document gets a fresh Section II: nothing signed, agreed
+         or typed for one page is carried over to the next. The agency stays
+         only when the QP typed it and is moving from one file to another. */
+      function resetQpSigning(keepAgency) {
+        qpPad.clear();
+        qpName.value = "";
+        document.getElementById("qp-method-drawn").checked = true;
+        qpDate.value = todayLocalISO();
+        qpTimeOn.checked = false;
+        qpTime.value = "";
+        qpTimeWrap.hidden = true;
+        consent.checked = false;
+        nameInput.value = "";
+        dobInput.value = "";
+        medicaidInput.value = "";
+        recordInput.value = "";
+        if (!keepAgency) syncProvider("");
+        document.getElementById("qp-send-phone").value = "";
+        document.getElementById("qp-send-email").value = "";
+        document.getElementById("qp-actions").hidden = true;
+        qpSession.attempt = null;
+        formRevision++;
+        updateQpMethodPanels();
+        if (document.getElementById("qp-style-grid").childElementCount) {
+          paintStyleGrid(document.getElementById("qp-style-grid"), "Signature", "qp-");
+        }
+      }
+      /* Leaving a signing link takes it out of the address too, so a refresh
+         does not bring that session back. */
+      function dropSessionFromAddress() {
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.delete("qp");
+          url.searchParams.delete("agency");
+          history.replaceState(null, document.title, url.pathname + url.search);
+        } catch (e) {}
+      }
+      /* A different document gets a fresh Section III too. */
+      function resetNpSigning() {
+        npPad.clear();
+        npName.value = "";
+        npCredentials.value = "";
+        npLicense.value = "";
+        npDate.value = todayLocalISO();
+        document.querySelectorAll('input[name="np-direct"], input[name="np-reviewed"]').forEach(function (el) { el.checked = false; });
+        document.getElementById("np-method-drawn").checked = true;
+        document.getElementById("np-send-phone").value = "";
+        document.getElementById("np-send-email").value = "";
+        document.getElementById("np-actions").hidden = true;
+        updateNpMethodPanels();
+      }
+
+      /* ---- Next signer: the link for whoever signs after this page ---- */
+      var nextHandoff = { kind: "", link: "" };
+      function armNextHandoff() {
+        var el = document.getElementById("next-handoff-sms");
+        var typed = document.getElementById("next-handoff-phone").value;
+        var href = "";
+        if (nextHandoff.link) {
+          href = nextHandoff.kind === "np"
+            ? window.LinkMessages.npSmsHref(typed, nextHandoff.link, smsPlatform())
+            : window.LinkMessages.qpSmsHref(typed, nextHandoff.link, smsPlatform());
+        }
+        if (href) {
+          el.href = href;
+          el.removeAttribute("aria-disabled");
+        } else {
+          el.removeAttribute("href");
+          el.setAttribute("aria-disabled", "true");
+        }
+      }
+      function hideNextHandoff() {
+        nextHandoff.kind = "";
+        nextHandoff.link = "";
+        document.getElementById("next-handoff").hidden = true;
+        document.getElementById("next-handoff-link").textContent = "";
+        document.getElementById("next-handoff-phone").value = "";
+        document.getElementById("next-handoff-status").textContent = "";
+        document.getElementById("next-handoff-sms").removeAttribute("href");
+      }
+      /* url is what the signing service answered. Only its token is used: the
+         link shown is built for this page, in the #fragment form. */
+      function showNextHandoff(kind, url) {
+        var link = "";
+        try {
+          link = kind === "np"
+            ? window.LinkMessages.npLink(window.location.href, window.LinkMessages.npToken(String(url || "")))
+            : window.LinkMessages.qpLink(window.location.href, window.LinkMessages.qpToken(String(url || "")));
+        } catch (e) { link = ""; }
+        if (!link) { hideNextHandoff(); return false; }
+        nextHandoff.kind = kind;
+        nextHandoff.link = link;
+        document.getElementById("next-handoff-title").textContent = kind === "np" ? "Send the Section III link" : "Send the Section II link";
+        document.getElementById("next-handoff-text").textContent = kind === "np"
+          ? "The next signer is the NP / licensed professional for Section III. Copy this link or text it. It holds no name, date of birth, or ID."
+          : "The next signer is the person responsible for the PCP (QP) for Section II. Copy this link or text it. It holds no name, date of birth, or ID.";
+        document.getElementById("next-handoff-link").textContent = link;
+        document.getElementById("next-handoff-phone").value = "";
+        document.getElementById("next-handoff-status").textContent = "";
+        document.getElementById("next-handoff").hidden = false;
+        armNextHandoff();
+        return true;
+      }
+
+      /* ---- Starting a case clean ---- */
+
+      /* A page opened from a link takes its token out of the address when it
+         is left, so a refresh does not bring that session back. */
+      function leaveSessions() {
+        [qpSession, clientSession, npSession].forEach(function (one) {
+          one.active = false;
+          one.run++;
+          one.phase = "";
+          one.token = "";
+          one.meta = null;
+          one.blob = null;
+          one.attempt = null;
+        });
+        qpSession.note = "";
+        qpSession.keepFileButtons = false;
+        setReviewSource(null);
+        dropSessionFromAddress();
+        document.documentElement.classList.remove("qp-link");
+        document.getElementById("privacy-note").textContent = PRIVACY_NOTE;
+      }
+      function resetInvitation() {
+        inviteState.epoch++;
+        inviteState.link = "";
+        inviteState.attempt = null;
+        ["send-phone", "send-email", "prefill-name", "prefill-dob", "prefill-mid", "prefill-rec", "prefill-provider-custom",
+          "invite-name", "invite-dob", "invite-mid", "invite-rec", "invite-pcp-date", "invite-agency", "invite-client-phone",
+          "invite-notify-email", "invite-qp-phone", "invite-qp-agency", "invite-np-phone"].forEach(function (id) {
+          document.getElementById(id).value = "";
+        });
+        document.getElementById("prefill-provider").value = "";
+        document.getElementById("prefill-provider-wrap").hidden = true;
+        document.getElementById("include-prefill").checked = false;
+        document.getElementById("prefill-fields").hidden = true;
+        document.getElementById("invite-agree").checked = true;
+        document.getElementById("invite-providers").checked = true;
+        document.getElementById("invite-include-qp").checked = false;
+        document.getElementById("invite-qp-fields").hidden = true;
+        document.getElementById("invite-include-np").checked = false;
+        document.getElementById("invite-np-fields").hidden = true;
+        document.getElementById("send-from").hidden = true;
+        document.getElementById("send-link-panel").hidden = true;
+        invalidateInviteActions();
+      }
+      /* Everything one client's case put on this page, all of it. Whatever
+         starts next starts empty: no name, date of birth, ID, record number,
+         signature, recipient, link or loaded file from the last case can reach
+         the next page, link or message. */
+      function resetAllCaseState() {
+        leaveSessions();
+        // The header and Section I.
+        nameInput.value = "";
+        signNameInput.value = "";
+        dobInput.value = "";
+        medicaidInput.value = "";
+        recordInput.value = "";
+        chkAgree.checked = false;
+        chkProviders.checked = false;
+        document.getElementById("lrp-yes").checked = true;
+        document.getElementById("lrp-no").checked = false;
+        document.getElementById("method-drawn").checked = true;
+        personPad.clear();
+        dateInput.value = todayLocalISO();
+        timeOn.checked = false;
+        timeInput.value = "";
+        timeWrap.hidden = true;
+        // The legally responsible person.
+        lrpName.value = "";
+        lrpRel.value = "";
+        lrpDate.value = todayLocalISO();
+        lrpTimeOn.checked = false;
+        lrpTime.value = "";
+        lrpTimeWrap.hidden = true;
+        document.getElementById("lrp-method-drawn").checked = true;
+        lrpPad.clear();
+        // Section II, Section III, the provider, the agency.
+        resetQpSigning(false);
+        resetNpSigning();
+        qpInclude.checked = false;
+        // Where the signed page goes back to.
+        document.getElementById("back-phone").value = "";
+        document.getElementById("back-email").value = "";
+        document.getElementById("back-actions").hidden = true;
+        document.getElementById("reply-number-box").hidden = true;
+        document.getElementById("reply-number-visible").textContent = "";
+        // The invitation, the QP card, the next-signer card.
+        resetInvitation();
+        resetQpHandoff();
+        hideNextHandoff();
+        // Loaded and chosen files, and reads still on their way.
+        setQpBytes(null);
+        setNpBytes(null);
+        qpFileLoad++;
+        npFileLoad++;
+        document.getElementById("qp-file").value = "";
+        document.getElementById("np-file").value = "";
+        showQpFileError("");
+        showNpFileError("");
+        clientPdfToken++;
+        clientPdfFile = null;
+        setClientSendReady(false);
+        consent.checked = false;
+        formRevision++;
+        docGeneration++;
+        updateMethodPanels();
+        updateLrpVisibility();
+        updateLrpMethodPanels();
+        updateQpMethodPanels();
+        updateNpMethodPanels();
+        updateQpVisibility();
+        setStatus("");
+        document.getElementById("client-result-panel").hidden = true;
+        document.getElementById("qp-completed-panel").hidden = true;
+        document.getElementById("np-completed-panel").hidden = true;
+        showSessionBanner("");
+        try {
+          var cleanUrl = new URL(window.location.href);
+          if (cleanUrl.searchParams.has("reply") || cleanUrl.searchParams.has("for")) {
+            cleanUrl.searchParams.delete("reply");
+            cleanUrl.searchParams.delete("for");
+            history.replaceState(null, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+          }
+        } catch (e) {}
+        if (typeof refreshStyleGallery === "function") refreshStyleGallery();
+      }
+      /* The quiet way out of a link: sign from a PDF file instead. Nothing of
+         the session comes along: not its page, its agency, its key, or what
+         was signed and agreed for it. */
+      function leaveSession() {
+        if (qpSession.busy || npSession.busy || clientSession.busy) return;
+        var wasNp = npSession.active;
+        resetAllCaseState();
+        setMode(wasNp ? "np" : "qp");
+      }
+      function retrySession() {
+        if (qpSession.active) loadQpSession();
+        else if (clientSession.active) loadClientSession();
+        else if (npSession.active) loadNpSession();
+      }
+
+      /* ---- One-tap client link (#client=) ---- */
+      var CLIENT_PRIVACY_NOTE = "You opened a signing link. Your signed page is sent to the signing service when you tap Submit Signed Page. Nothing else on this page is sent or saved.";
+      function isoFromAny(value) {
+        var v = String(value == null ? "" : value).trim();
+        var iso = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (iso) return iso[1] + "-" + iso[2].padStart(2, "0") + "-" + iso[3].padStart(2, "0");
+        var us = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (us) return us[3] + "-" + us[1].padStart(2, "0") + "-" + us[2].padStart(2, "0");
+        return "";
+      }
+      function fillClientFromPrefill(prefill) {
+        var p = prefill && typeof prefill === "object" ? prefill : {};
+        var name = cleanLine(p.name);
+        signNameInput.value = name;
+        nameInput.value = name;
+        dobInput.value = isoFromAny(p.dob);
+        medicaidInput.value = cleanLine(p.medicaidId);
+        recordInput.value = cleanLine(p.recordNumber);
+        dateInput.value = isoFromAny(p.pcpDate) || todayLocalISO();
+        syncProvider(cleanLine(p.agencyName));
+        chkAgree.checked = p.agreeWithPcp !== false;
+        chkProviders.checked = p.choiceOfProviders !== false;
+        document.getElementById(p.legallyResponsibleSelf === false ? "lrp-no" : "lrp-yes").checked = true;
+        updateLrpVisibility();
+        formRevision++;
+        if (document.getElementById("style-grid").childElementCount) refreshStyleGallery();
+        refreshClientPreviews();
+      }
+      function openClientSession() {
+        clientSession.active = true;
+        clientSession.token = window.LinkMessages.clientToken(window.location.href);
+        document.getElementById("privacy-note").textContent = CLIENT_PRIVACY_NOTE;
+        if (clientSession.token) loadClientSession();
+        else failClientSession("This signing link is not complete. Open the full link from the text, or ask for a new link.", false);
+      }
+      function failClientSession(message, retry) {
+        clientSession.phase = "error";
+        setMode("client");
+        showSessionBanner(message, "error", retry, false);
+      }
+      function loadClientSession() {
+        var run = ++clientSession.run;
+        function current() { return clientSession.active && clientSession.run === run; }
+        clientSession.phase = "loading";
+        clientSession.attempt = null;
+        setMode("client");
+        showSessionBanner("Opening your signature page…", "", false, false);
+        apiCall("/api/sessions/" + clientSession.token).then(function (answer) {
+          if (!current()) return;
+          if (!answer.ok) return failClientSession(answer.body.error || CANNOT_OPEN, answer.status >= 500);
+          clientSession.meta = answer.body;
+          if (answer.body.status !== "awaiting_client") return showClientSubmitted(false);
+          fillClientFromPrefill(answer.body.prefill);
+          clientSession.phase = "ready";
+          setMode("client");
+          showSessionBanner("Check your details, sign, then tap Submit Signed Page.", "", false, false);
+        }, function () {
+          if (current()) failClientSession(SERVICE_DOWN + " Check your connection and try again.", true);
+        });
+      }
+      function setClientBusy(busy) {
+        clientSession.busy = busy;
+        document.getElementById("client-submit-session").disabled = busy;
+        setFormFrozen(busy);
+      }
+      function showClientSubmitted(justNow, note) {
+        var meta = clientSession.meta || {};
+        clientSession.phase = "submitted";
+        clientSession.attempt = null;
+        setMode("client");
+        var next = meta.status === "awaiting_qp" ? "The person responsible for the PCP will add Section II next."
+          : meta.status === "awaiting_np" ? "The NP / licensed professional will add Section III next."
+          : "Nothing more is needed from you.";
+        document.getElementById("client-result-title").textContent = "Signed and Submitted!";
+        document.getElementById("client-result-text").textContent = (justNow
+          ? "Your signed page was submitted. "
+          : "This page was already signed and submitted, so it cannot be signed again from this link. ") + next;
+        document.getElementById("client-download-copy").hidden = !clientSession.blob;
+        document.getElementById("client-result-status").textContent = "";
+        showSessionBanner(note || "Signed and submitted.", note ? "error" : "", false, false);
+        if (justNow && meta.status === "awaiting_qp" && meta.qpUrl) showNextHandoff("qp", meta.qpUrl);
+        else if (justNow && meta.status === "awaiting_np" && meta.npUrl) showNextHandoff("np", meta.npUrl);
+        document.getElementById("client-result-title").focus();
+      }
+      function submitClientSession() {
+        if (clientSession.busy || clientSession.phase !== "ready") return;
+        var revision = formRevision;
+        var run = clientSession.run;
+        var snap = exportSnapshot();
+        var pending = requireValid();
+        if (!pending) return;
+        function current() {
+          return mode === "client" && clientSession.active && clientSession.run === run && clientSession.phase === "ready" && formRevision === revision;
+        }
+        // Pressing again on an unchanged form sends the same copy under the
+        // same name, so a submit whose answer was lost is not made twice.
+        var earlier = clientSession.attempt && clientSession.attempt.run === run && clientSession.attempt.revision === revision ? clientSession.attempt : null;
+        setClientBusy(true);
+        setStatus("Submitting your signed page…");
+        pending.then(function (built) {
+          if (!current() || !validate().ok) return null;
+          if (earlier) return earlier;
+          return buildPdfBlob(built.record, snap.options).then(function (blob) {
+            return blob.arrayBuffer().then(function (buffer) {
+              return {
+                run: run,
+                revision: revision,
+                opId: newOperationId(),
+                blob: blob,
+                pdfBase64: bytesToBase64(new Uint8Array(buffer)),
+                agency: cleanLine(built.record.providerName) || cleanLine(clientSession.meta && clientSession.meta.agencyName),
+                filename: "PCP-Plan-Signatures-" + (built.record.signatureDate || todayLocalISO()) + ".pdf"
+              };
+            });
+          });
+        }).then(function (attempt) {
+          if (!attempt || !current()) {
+            setStatus("The form changed before it was submitted. Check it, then tap Submit Signed Page again.", "error");
+            return null;
+          }
+          clientSession.attempt = attempt;
+          return postClientSubmit(attempt, run);
+        }).catch(function () {
+          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
+        }).then(function () {
+          setClientBusy(false);
+        });
+      }
+      function postClientSubmit(attempt, run) {
+        function stillHere() { return clientSession.active && clientSession.run === run; }
+        function unsure(why) {
+          setStatus("The signing service " + why + ", so it is not confirmed that your page was submitted. Tap Submit Signed Page again: the same request is checked first, so it is not submitted twice.", "error");
+        }
+        return apiCall("/api/sessions/" + clientSession.token + "/client-submit", {
+          method: "POST",
+          json: { pdfBase64: attempt.pdfBase64, filename: attempt.filename, agencyName: attempt.agency, operationId: attempt.opId },
+          timeout: 90000
+        }).then(function (answer) {
+          if (!stillHere()) return;
+          var status = answer.body.status;
+          if (answer.ok && (status === "awaiting_qp" || status === "awaiting_np" || status === "completed")) {
+            clientSession.meta = Object.assign({}, clientSession.meta, answer.body);
+            clientSession.blob = attempt.blob;
+            showClientSubmitted(true);
+          } else if (answer.status === 409) {
+            clientSession.meta = Object.assign({}, clientSession.meta, answer.body);
+            showClientSubmitted(false, "This link was already submitted, so the copy you just signed was not saved over it.");
+          } else if (answer.ok || answer.status >= 500) {
+            unsure("did not give a clear answer");
+          } else {
+            clientSession.attempt = null;
+            setStatus((answer.body.error || "The signing service could not accept the page.") + " Your page was not submitted.", "error");
+          }
+        }, function () {
+          if (stillHere()) unsure("could not be reached");
+        });
+      }
+
+      /* ---- Section III link (#np=) ---- */
+      var NP_PRIVACY_NOTE = "You opened a Section III signing link. The signing service holds this page until the link expires: the signed page comes from there, and the finished page is saved there when Section III is signed. Nothing else on this page is sent or saved.";
+      function showNpFileError(message) {
+        var el = document.getElementById("np-file-error");
+        el.hidden = !message;
+        el.textContent = message || "";
+      }
+      function sayNpCompleted(message, kind) {
+        var el = document.getElementById("np-completed-status");
+        el.textContent = message || "";
+        el.className = "status" + (kind ? " " + kind : "");
+      }
+      function openNpSession() {
+        npSession.active = true;
+        npSession.token = window.LinkMessages.npToken(window.location.href);
+        document.getElementById("privacy-note").textContent = NP_PRIVACY_NOTE;
+        if (npSession.token) loadNpSession();
+        else failNpSession("This signing link is not complete. Open the full link from the text or email, or ask for a new link.", false);
+      }
+      function failNpSession(message, retry) {
+        npSession.phase = "error";
+        setNpBytes(null);
+        setMode("np");
+        showSessionBanner(message, "error", retry, true);
+      }
+      function loadNpSession() {
+        var run = ++npSession.run;
+        var base = "/api/sessions/" + npSession.token;
+        function current() { return npSession.active && npSession.run === run; }
+        function down() {
+          if (current()) failNpSession(SERVICE_DOWN + " Check your connection and try again.", true);
+        }
+        npSession.phase = "loading";
+        npSession.blob = null;
+        npSession.attempt = null;
+        setNpBytes(null);
+        setMode("np");
+        showSessionBanner("Opening the signed page…", "", false, true);
+        apiCall(base).then(function (answer) {
+          if (!current()) return null;
+          if (!answer.ok) return failNpSession(answer.body.error || CANNOT_OPEN, answer.status >= 500);
+          npSession.meta = answer.body;
+          if (answer.body.status === "completed") return showNpCompleted(false);
+          if (answer.body.status !== "awaiting_np") return failNpSession("This link is not ready for Section III yet.", false);
+          // The latest page the service holds: the one with every earlier signature.
+          return apiCall(base + "/pdf", { bytes: true, timeout: 90000 }).then(function (pdf) {
+            if (!current()) return null;
+            if (!pdf.ok) return failNpSession(pdf.body.error || CANNOT_OPEN, pdf.status >= 500);
+            return window.PDFLib.PDFDocument.load(pdf.body).then(ourUprightPage, function () { return false; }).then(function (ours) {
+              if (!current()) return;
+              if (!ours) return failNpSession("The page behind this link is not a Plan Signatures page from this form.", false);
+              setNpBytes(new Uint8Array(pdf.body));
+              npSession.phase = "ready";
+              setMode("np");
+              showSessionBanner("Loaded signed PDF — ready for Section III (NP / Licensed Professional)", "", false, true);
+            });
+          }, down);
+        }, down).catch(function () {
+          if (current()) failNpSession(CANNOT_OPEN + " Try again.", true);
+        });
+      }
+      function npCompletedFilename() {
+        var name = npSession.meta && npSession.meta.completedFilename;
+        return typeof name === "string" && /^[A-Za-z0-9._-]{1,80}\.pdf$/.test(name) ? name : "PCP-Plan-Signatures-completed.pdf";
+      }
+      function showNpCompleted(justSigned, note) {
+        var until = untilWhen(npSession.meta && npSession.meta.expiresAt);
+        npSession.phase = "completed";
+        npSession.attempt = null;
+        setNpBytes(null);
+        setMode("np");
+        document.getElementById("np-completed-title").textContent = justSigned ? "Section III Signed and Saved" : "Already Completed";
+        document.getElementById("np-completed-text").textContent = (justSigned
+          ? "The completed PDF is saved to this signing link, and your copy should be in your downloads. If it is not, use the button below."
+          : "This Plan Signatures page is already completed, so it cannot be signed again from this link. Download the completed copy below.")
+          + (until ? " The link keeps it until " + until + "." : "");
+        sayNpCompleted("");
+        showSessionBanner(note || (justSigned ? "Completed PDF saved to this signing link." : "This signing link is already completed."), note ? "error" : "", false, false);
+        document.getElementById("np-completed-title").focus();
+      }
+      function downloadNpCompleted() {
+        if (npSession.blob) {
+          downloadBlob(npSession.blob, npCompletedFilename());
+          sayNpCompleted("Completed PDF downloaded.", "ok");
+          return;
+        }
+        if (npSession.busy) return;
+        var button = document.getElementById("np-download-completed");
+        npSession.busy = true;
+        button.disabled = true;
+        sayNpCompleted("Getting the completed PDF…");
+        apiCall("/api/sessions/" + npSession.token + "/pdf?stage=completed", { bytes: true, timeout: 90000 }).then(function (answer) {
+          if (!answer.ok || !isPdf(answer.body)) {
+            sayNpCompleted((!answer.ok && answer.body.error) || "The completed PDF could not be downloaded. Try again.", "error");
+            return;
+          }
+          npSession.blob = new Blob([answer.body], { type: "application/pdf" });
+          downloadBlob(npSession.blob, npCompletedFilename());
+          sayNpCompleted("Completed PDF downloaded.", "ok");
+        }, function () {
+          sayNpCompleted(SERVICE_DOWN + " Check your connection and try again.", "error");
+        }).then(function () {
+          npSession.busy = false;
+          button.disabled = false;
+        });
+      }
+      function setNpSaving(saving) {
+        npSession.busy = saving;
+        document.getElementById("np-finish-session").disabled = saving;
+        setFormFrozen(saving);
+        if (npSession.phase === "ready") document.getElementById("qp-manual-upload").hidden = saving;
+      }
+      function finishNpSession() {
+        if (npSession.busy || npSession.phase !== "ready") return;
+        var revision = formRevision;
+        var run = npSession.run;
+        var source = npBytes;
+        var pending = requireValid();
+        if (!pending) return;
+        function current() {
+          return mode === "np" && npSession.active && npSession.run === run && npSession.phase === "ready" && formRevision === revision;
+        }
+        var earlier = npSession.attempt && npSession.attempt.run === run && npSession.attempt.revision === revision ? npSession.attempt : null;
+        setNpSaving(true);
+        setStatus("Saving the completed PDF…");
+        pending.then(function (built) {
+          if (!current() || !validate().ok) return null;
+          if (earlier) return earlier;
+          var options = pdfOptions();
+          options.bytes = source;
+          return buildPdfBlob(built.record, options).then(function (blob) {
+            return blob.arrayBuffer().then(function (buffer) {
+              return {
+                run: run,
+                revision: revision,
+                opId: newOperationId(),
+                blob: blob,
+                pdfBase64: bytesToBase64(new Uint8Array(buffer)),
+                npName: built.record.sectionIII.printText,
+                npLicense: built.record.sectionIII.license,
+                filename: "PCP-Plan-Signatures-completed-" + (built.record.sectionIII.signatureDate || todayLocalISO()) + ".pdf"
+              };
+            });
+          });
+        }).then(function (attempt) {
+          if (!attempt || !current()) {
+            setStatus("The form changed before the page was saved. Check it, then press Finish again.", "error");
+            return null;
+          }
+          npSession.attempt = attempt;
+          return sendNpCompleted(attempt, run);
+        }).catch(function () {
+          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
+        }).then(function () {
+          setNpSaving(false);
+        });
+      }
+      function sendNpCompleted(attempt, run) {
+        function stillHere() { return npSession.active && npSession.run === run; }
+        function unsure(why) {
+          setStatus("The signing service " + why + ", so it is not confirmed whether the page was saved. Press Finish again: the same copy is checked first and is not saved twice.", "error");
+        }
+        // A link the service reports as completed is closed for good. Which
+        // copy it kept is only found out; the form does not come back.
+        function checkAndClose() {
+          return apiCall("/api/sessions/" + npSession.token).then(function (answer) {
+            if (!stillHere()) return;
+            if (answer.ok && answer.body.status === "completed") {
+              npSession.meta = answer.body;
+              npSession.blob = null;
+              showNpCompleted(false, "This signing link is completed, but it is not confirmed whether the copy saved to it is the one you just signed. Download the completed copy below and check it.");
+            } else {
+              unsure("did not give a clear answer");
+            }
+          }, function () { if (stillHere()) unsure("could not be reached"); });
+        }
+        return apiCall("/api/sessions/" + npSession.token + "/complete-np", {
+          method: "POST",
+          json: { pdfBase64: attempt.pdfBase64, npName: attempt.npName, npLicense: attempt.npLicense, filename: attempt.filename, operationId: attempt.opId },
+          timeout: 90000
+        }).then(function (answer) {
+          if (!stillHere()) return;
+          if (answer.ok && answer.body.status === "completed") {
+            npSession.meta = answer.body;
+            npSession.blob = attempt.blob;
+            downloadBlob(attempt.blob, npCompletedFilename());
+            showNpCompleted(true);
+          } else if (answer.status === 409) {
+            npSession.meta = Object.assign({}, npSession.meta, answer.body, { status: "completed" });
+            showNpCompleted(false, "This signing link was already completed, so the copy you just signed was not saved over it.");
+          } else if (answer.ok || answer.status >= 500) {
+            return checkAndClose();
+          } else {
+            npSession.attempt = null;
+            setStatus((answer.body.error || "The signing service could not save the page.") + " The page is not saved to the signing link.", "error");
+          }
+        }, function () {
+          if (stillHere()) return checkAndClose();
+        });
+      }
+
+      /* ---- Invitations made on the start screen ---- */
+      var INVITE_INPUT = /^(send-phone|send-email|include-prefill|prefill-.+|quo-number|send-from-.+|invite-.+)$/;
+      /* Anything that was made from the old values stops being offered: no
+         link, no button, no message text, no address. */
+      function invalidateInviteActions() {
+        inviteState.epoch++;
+        inviteState.link = "";
+        document.getElementById("send-actions").hidden = true;
+        document.getElementById("link-visible").textContent = "";
+        document.getElementById("quo-message").value = "";
+        ["do-sms", "do-mailto", "do-gmail", "do-outlook"].forEach(function (id) {
+          document.getElementById(id).removeAttribute("href");
+        });
+        document.getElementById("invite-link-result").hidden = true;
+        document.getElementById("invite-link-visible").textContent = "";
+        document.getElementById("invite-text-client").removeAttribute("href");
+        document.getElementById("invite-status").textContent = "";
+        document.getElementById("invite-status").className = "status";
+      }
+      function sayInvite(message, kind) {
+        var el = document.getElementById("invite-status");
+        el.textContent = message || "";
+        el.className = "status" + (kind ? " " + kind : "");
+      }
+      function inviteField(id) { return cleanLine(document.getElementById(id).value); }
+      function armInviteText() {
+        var el = document.getElementById("invite-text-client");
+        var href = inviteState.link
+          ? window.LinkMessages.clientSmsHref(document.getElementById("invite-client-phone").value, inviteState.link, smsPlatform())
+          : "";
+        if (href) {
+          el.href = href;
+          el.removeAttribute("aria-disabled");
+        } else {
+          el.removeAttribute("href");
+          el.setAttribute("aria-disabled", "true");
+        }
+      }
+      function createInvite() {
+        if (inviteState.busy) return;
+        var LM = window.LinkMessages;
+        function phoneOrBlank(id, label) {
+          var typed = document.getElementById(id).value.trim();
+          if (!typed) return { ok: true, value: "" };
+          var e = LM.e164(typed);
+          if (!e) { sayInvite(label + " is not a full mobile number. Enter one such as +1 555 555 0100, or leave it blank.", "error"); document.getElementById(id).focus(); return { ok: false }; }
+          return { ok: true, value: e };
+        }
+        if (!inviteField("invite-name")) {
+          sayInvite("Enter the client’s full name.", "error");
+          document.getElementById("invite-name").focus();
+          return;
+        }
+        var notify = phoneOrBlank("invite-notify-phone", "The text-back phone");
+        if (!notify.ok) return;
+        var includeQp = document.getElementById("invite-include-qp").checked;
+        var includeNp = document.getElementById("invite-include-np").checked;
+        var qpPhone = includeQp ? phoneOrBlank("invite-qp-phone", "The QP phone") : { ok: true, value: "" };
+        if (!qpPhone.ok) return;
+        var npPhone = includeNp ? phoneOrBlank("invite-np-phone", "The NP phone") : { ok: true, value: "" };
+        if (!npPhone.ok) return;
+        if (document.getElementById("invite-client-phone").value.trim() && !LM.e164(document.getElementById("invite-client-phone").value)) {
+          sayInvite("The client phone is not a full mobile number. Enter one such as +1 555 555 0100, or leave it blank.", "error");
+          document.getElementById("invite-client-phone").focus();
+          return;
+        }
+        var payload = {
+          prefill: {
+            name: inviteField("invite-name"),
+            dob: document.getElementById("invite-dob").value,
+            medicaidId: inviteField("invite-mid"),
+            recordNumber: inviteField("invite-rec"),
+            pcpDate: document.getElementById("invite-pcp-date").value,
+            agencyName: inviteField("invite-agency") || (includeQp ? inviteField("invite-qp-agency") : ""),
+            agreeWithPcp: document.getElementById("invite-agree").checked,
+            choiceOfProviders: document.getElementById("invite-providers").checked,
+            legallyResponsibleSelf: true
+          },
+          notifyPhone: notify.value,
+          notifyEmail: inviteField("invite-notify-email"),
+          includeQp: includeQp,
+          qpPhone: qpPhone.value,
+          qpAgency: includeQp ? inviteField("invite-qp-agency") : "",
+          includeNp: includeNp,
+          npPhone: npPhone.value
+        };
+        // The same request, asked again after a lost answer, keeps its name.
+        var key = JSON.stringify(payload);
+        if (!inviteState.attempt || inviteState.attempt.key !== key) inviteState.attempt = { key: key, opId: newOperationId() };
+        var attempt = inviteState.attempt;
+        var epoch = ++inviteState.epoch;
+        inviteState.busy = true;
+        document.getElementById("invite-create").disabled = true;
+        sayInvite("Creating the client link…");
+        apiCall("/api/invites", { method: "POST", json: Object.assign({ operationId: attempt.opId }, payload), timeout: 60000 }).then(function (answer) {
+          // An input changed while the link was on its way: that link is not shown.
+          if (inviteState.epoch !== epoch) return;
+          var link = "";
+          try { link = answer.ok ? LM.clientTokenLink(window.location.href, answer.body.token) : ""; } catch (e) { link = ""; }
+          if (!link) {
+            if (!answer.ok && answer.status < 500) inviteState.attempt = null;
+            sayInvite((answer.body.error || "The signing service did not give a clear answer.") + (answer.ok || answer.status >= 500 ? " Press the button again: the same request is checked first, so no second link is made." : ""), "error");
+            return;
+          }
+          inviteState.attempt = null;
+          inviteState.link = link;
+          document.getElementById("invite-link-visible").textContent = link;
+          document.getElementById("invite-link-result").hidden = false;
+          armInviteText();
+          sayInvite("Client link created. It holds no name, date of birth, or ID.", "ok");
+        }, function () {
+          if (inviteState.epoch === epoch) sayInvite(SERVICE_DOWN + " Press the button again: the same request is checked first, so no second link is made.", "error");
+        }).then(function () {
+          inviteState.busy = false;
+          document.getElementById("invite-create").disabled = false;
+        });
+      }
+
 
       function fillStyleGrid(grid, group, fallbackIndex, onPick) {
         if (grid.childElementCount) return;
@@ -2404,8 +4405,14 @@
           qpMatchChosen = qpStyle().id === clientStyle().id;
           refreshQpPreview();
         });
+        var npGrid = document.getElementById("np-style-grid");
+        fillStyleGrid(npGrid, "np-sig-style", 2, function () {
+          if (adjustingStyles) return;
+          updateNpMethodPanels();
+        });
         paintStyleGrid(clientGrid, personName() || "Signature", "client-");
         paintStyleGrid(qpGrid, qpName.value.trim() || "Signature", "qp-");
+        paintStyleGrid(npGrid, npName.value.trim() || "Signature", "np-");
         paintPrintGrid();
       }
 
@@ -2423,8 +4430,10 @@
       updateQpVisibility();
       whenFontReady().then(refreshStyleGallery);
 
-      document.getElementById("go-client").addEventListener("click", function () { setMode("client"); });
-      document.getElementById("go-qp").addEventListener("click", function () { setMode("qp"); });
+      /* Every way into a case starts it empty. */
+      document.getElementById("go-client").addEventListener("click", function () { resetAllCaseState(); setMode("client"); });
+      document.getElementById("go-qp").addEventListener("click", function () { resetAllCaseState(); setMode("qp"); });
+      document.getElementById("go-np").addEventListener("click", function () { resetAllCaseState(); setMode("np"); });
       var pendingSendKind = "";
       function showSendFrom(kind) {
         pendingSendKind = kind;
@@ -2476,7 +4485,7 @@
         document.getElementById("send-from").hidden = true;
         document.getElementById("send-actions").hidden = true;
       });
-      document.getElementById("back-start").addEventListener("click", function () { setMode("start"); });
+      document.getElementById("back-start").addEventListener("click", function () { resetAllCaseState(); setMode("start"); });
       document.getElementById("send-text").addEventListener("click", function () { showSendFrom("text"); });
       document.getElementById("send-mail").addEventListener("click", function () { showSendFrom("email"); });
       document.getElementById("send-both").addEventListener("click", function () { showSendFrom("both"); });
@@ -2502,20 +4511,89 @@
           setStatus("Could not create the signed PDF. Refresh and try again.", "error");
         });
       });
+      document.getElementById("create-qp-link").addEventListener("click", createQpLink);
+      document.getElementById("copy-qp-link").addEventListener("click", function () {
+        if (!qpHandoff.link || qpHandoff.creating) return;
+        copyText(qpHandoff.link, document.getElementById("qp-handoff-link"), sayHandoff,
+          qpHandoff.stale ? "Earlier QP link copied. It opens the page as it was before the change." : "QP link copied.");
+      });
+      document.getElementById("qp-handoff-phone").addEventListener("input", function () {
+        armQpText();
+        sayQpText("");
+      });
+      document.getElementById("text-qp-link").addEventListener("click", function (e) {
+        if (this.getAttribute("href")) return;
+        e.preventDefault();
+        sayQpText(qpHandoff.creating
+          ? "A new link is being made. Text it when it is ready."
+          : "That is not a full mobile number. Enter one such as +1 555 555 0100, or leave the number blank to pick the QP in your text app.", "error");
+      });
+      document.getElementById("send-qp-sms-api").addEventListener("click", sendQpSms);
+      document.getElementById("qp-finish-session").addEventListener("click", finishQpSession);
+      document.getElementById("qp-download-completed").addEventListener("click", downloadCompleted);
+      document.getElementById("qp-session-retry").addEventListener("click", retrySession);
+      document.getElementById("qp-manual-upload").addEventListener("click", leaveSession);
+      document.getElementById("client-submit-session").addEventListener("click", submitClientSession);
+      document.getElementById("client-download-copy").addEventListener("click", function () {
+        if (!clientSession.blob) return;
+        downloadBlob(clientSession.blob, window.LinkMessages.SIGNED_PDF_NAME);
+        var el = document.getElementById("client-result-status");
+        el.textContent = "A copy was downloaded.";
+        el.className = "status ok";
+      });
+      document.getElementById("np-finish-session").addEventListener("click", finishNpSession);
+      document.getElementById("np-download-completed").addEventListener("click", downloadNpCompleted);
+      document.getElementById("next-handoff-copy").addEventListener("click", function () {
+        if (!nextHandoff.link) return;
+        copyText(nextHandoff.link, document.getElementById("next-handoff-link"), function (message, kind) {
+          var el = document.getElementById("next-handoff-status");
+          el.textContent = message || "";
+          el.className = "status" + (kind ? " " + kind : "");
+        }, "Link copied.");
+      });
+      document.getElementById("next-handoff-phone").addEventListener("input", armNextHandoff);
+      document.getElementById("next-handoff-sms").addEventListener("click", function (e) {
+        if (this.getAttribute("href")) return;
+        e.preventDefault();
+        var el = document.getElementById("next-handoff-status");
+        el.textContent = "That is not a full mobile number. Enter one such as +1 555 555 0100, or leave the number blank to pick the person in your text app.";
+        el.className = "status error";
+      });
+      document.getElementById("invite-create").addEventListener("click", createInvite);
+      document.getElementById("invite-copy-link").addEventListener("click", function () {
+        if (!inviteState.link) return;
+        copyText(inviteState.link, document.getElementById("invite-link-visible"), sayInvite, "Client link copied.");
+      });
+      document.getElementById("invite-text-client").addEventListener("click", function (e) {
+        if (this.getAttribute("href")) return;
+        e.preventDefault();
+        sayInvite("That is not a full mobile number. Enter one such as +1 555 555 0100, or leave the number blank to pick the client in your text app.", "error");
+      });
+      document.getElementById("invite-include-qp").addEventListener("change", function () {
+        document.getElementById("invite-qp-fields").hidden = !this.checked;
+      });
+      document.getElementById("invite-include-np").addEventListener("change", function () {
+        document.getElementById("invite-np-fields").hidden = !this.checked;
+      });
+      /* Changing anything an invitation was made from takes its prepared
+         links and buttons away: they cannot stay tappable for the wrong
+         recipient or the old details. */
+      function onInviteInput(e) {
+        var el = e.target;
+        // The client's number only addresses the text button: it re-arms it.
+        if (el && el.id === "invite-client-phone") { armInviteText(); return; }
+        if (el && (INVITE_INPUT.test(el.id || "") || el.name === "send-from")) invalidateInviteActions();
+      }
+      document.getElementById("start-screen").addEventListener("input", onInviteInput);
+      document.getElementById("start-screen").addEventListener("change", onInviteInput);
       var backIds = { box: "back-actions", sms: "back-do-sms", mailto: "back-do-mailto", gmail: "back-gmail", outlook: "back-outlook" };
-      var qpIds = { box: "qp-actions", link: "qp-link-visible", sms: "qp-do-sms", mailto: "qp-do-mailto", gmail: "qp-gmail", outlook: "qp-outlook" };
+      var qpIds = { box: "qp-actions", sms: "qp-do-sms", mailto: "qp-do-mailto", gmail: "qp-gmail", outlook: "qp-outlook" };
+      var npIds = { box: "np-actions", sms: "np-do-sms", mailto: "np-do-mailto", gmail: "np-gmail", outlook: "np-outlook" };
       document.getElementById("copy-reply-number").addEventListener("click", function () {
         copyText(document.getElementById("reply-number-visible").textContent, null);
       });
-      document.getElementById("qp-copy-link").addEventListener("click", function () { copyText(clientPageLink(), null); });
-      document.getElementById("sign-form").addEventListener("input", scheduleClientPdf);
-      document.getElementById("sign-form").addEventListener("change", scheduleClientPdf);
-      personPad.end = (function (orig) {
-        return function (e) { orig.call(personPad, e); scheduleClientPdf(); };
-      })(personPad.end);
-      lrpPad.end = (function (orig) {
-        return function (e) { orig.call(lrpPad, e); scheduleClientPdf(); };
-      })(lrpPad.end);
+      document.getElementById("sign-form").addEventListener("input", formChanged);
+      document.getElementById("sign-form").addEventListener("change", formChanged);
       document.getElementById("back-text").addEventListener("click", function () { clientSendTap("text"); });
       document.getElementById("back-mail").addEventListener("click", function () { clientSendTap("email"); });
       document.getElementById("back-both").addEventListener("click", function () { clientSendTap("both"); });
@@ -2528,25 +4606,106 @@
       document.getElementById("qp-both").addEventListener("click", function () {
         prepareReturn("both", "qp-send-phone", "qp-send-email", "Finished plan signatures page", finishedBody(), qpIds);
       });
-      document.getElementById("qp-file").addEventListener("change", function () {
+      ["text", "mail", "both"].forEach(function (id) {
+        var kind = id === "mail" ? "email" : id;
+        document.getElementById("np-" + id).addEventListener("click", function () {
+          prepareReturn(kind, "np-send-phone", "np-send-email", "Finished plan signatures page", finishedBody(), npIds);
+        });
+      });
+      document.getElementById("np-btn-pdf").addEventListener("click", function () {
+        makePdf().then(function (blob) {
+          if (!blob) return;
+          downloadBlob(blob, stampFilename("pdf"));
+          setStatus("Finished PDF downloaded. Only Section III was added.", "ok");
+        }).catch(function () {
+          setStatus("Could not create the signed PDF. Refresh and try again.", "error");
+        });
+      });
+      /* Counts the files chosen, so a slow one cannot replace a later one. */
+      var npFileLoad = 0;
+      document.getElementById("np-file").addEventListener("change", function () {
         var file = this.files && this.files[0];
-        showQpFileError("");
+        if (npSession.active) {
+          this.value = "";
+          return;
+        }
+        showNpFileError("");
         if (!file) return;
+        var load = ++npFileLoad;
+        resetNpSigning();
+        consent.checked = false;
+        setNpBytes(null);
+        var input = this;
+        function chosen() {
+          if (load === npFileLoad && mode === "np" && !npSession.active) return true;
+          if (load === npFileLoad) input.value = "";
+          return false;
+        }
         file.arrayBuffer().then(function (buf) {
           return window.PDFLib.PDFDocument.load(buf).then(function (pdf) {
+            if (!chosen()) return;
             if (!ourPageSize(pdf)) {
-              qpBytes = null;
+              setNpBytes(null);
+              showNpFileError("That PDF is not a Plan Signatures page from this form. Please choose the signed file from this form.");
+              setMode("np");
+              return;
+            }
+            setNpBytes(new Uint8Array(buf));
+            showNpFileError("");
+            setMode("np");
+            setStatus("PDF opened. Fill in Section III, then download or send the finished page. Everything already on the page is left as it is.", "ok");
+          });
+        }).catch(function () {
+          if (!chosen()) return;
+          setNpBytes(null);
+          showNpFileError("That file could not be opened. Please choose the signed PDF from this form.");
+          setMode("np");
+        });
+      });
+      var qpFileLoad = 0;
+      document.getElementById("qp-file").addEventListener("change", function () {
+        var file = this.files && this.files[0];
+        // A signing link works from its own page. A file is never swapped in under it.
+        if (qpSession.active) {
+          this.value = "";
+          return;
+        }
+        showQpFileError("");
+        if (!file) return;
+        // Another document. What was signed and agreed for the last one goes,
+        // and so do header lines left over from another part of the page:
+        // every file starts with a Section II and a header of its own.
+        var load = ++qpFileLoad;
+        resetQpSigning(true);
+        setQpBytes(null);
+        // Only the file chosen last is opened. One that is still being read
+        // when another is chosen, or when this part of the page is left, is
+        // dropped when it arrives.
+        var input = this;
+        function chosen() {
+          if (load === qpFileLoad && mode === "qp" && !qpSession.active) return true;
+          // Dropped with nothing chosen since: forget the choice, so the same
+          // file can be chosen again.
+          if (load === qpFileLoad) input.value = "";
+          return false;
+        }
+        file.arrayBuffer().then(function (buf) {
+          return window.PDFLib.PDFDocument.load(buf).then(function (pdf) {
+            if (!chosen()) return;
+            if (!ourPageSize(pdf)) {
+              setQpBytes(null);
               showQpFileError("That PDF is not a Plan Signatures page from this form. Please choose the file the client downloaded or shared from this page.");
               setMode("qp");
               return;
             }
-            qpBytes = new Uint8Array(buf);
+            setQpBytes(new Uint8Array(buf));
             showQpFileError("");
             setMode("qp");
             setStatus("Client PDF opened. Add Section II, then download or send the finished page. Their signature is left as they signed it.", "ok");
           });
         }).catch(function () {
-          qpBytes = null;
+          if (!chosen()) return;
+          setQpBytes(null);
           showQpFileError("That file could not be opened. Please choose the PDF the client sent back from this form.");
           setMode("qp");
         });
@@ -2576,21 +4735,28 @@
       document.getElementById("prefill-provider").addEventListener("change", function () {
         document.getElementById("prefill-provider-wrap").hidden = this.value !== "other";
       });
+      var here = window.location.href;
       var opened = "";
       try { opened = window.location.hash || ""; } catch (e) { opened = ""; }
-      if (opened && window.LinkMessages.parseHash) {
-        var pre = window.LinkMessages.parseHash(opened);
-        if (pre.name) {
-          signNameInput.value = pre.name;
-          nameInput.value = pre.name;
+      if (window.LinkMessages.hasClientToken(here)) openClientSession();
+      else if (window.LinkMessages.hasQpParam(here)) openQpSession();
+      else if (window.LinkMessages.hasNpParam(here)) openNpSession();
+      else {
+        // An older link that carried the client's typed details after the #.
+        if (opened && window.LinkMessages.parseHash) {
+          var pre = window.LinkMessages.parseHash(opened);
+          if (pre.name) {
+            signNameInput.value = pre.name;
+            nameInput.value = pre.name;
+          }
+          if (pre.dob) dobInput.value = pre.dob;
+          if (pre.mid) medicaidInput.value = pre.mid;
+          if (pre.rec) recordInput.value = pre.rec;
+          if (pre.provider) syncProvider(pre.provider);
+          history.replaceState(null, document.title, window.location.pathname + window.location.search);
         }
-        if (pre.dob) dobInput.value = pre.dob;
-        if (pre.mid) medicaidInput.value = pre.mid;
-        if (pre.rec) recordInput.value = pre.rec;
-        if (pre.provider) syncProvider(pre.provider);
-        history.replaceState(null, document.title, window.location.pathname + window.location.search);
+        if (new URL(window.location.href).searchParams.get("for") === "client") setMode("client");
       }
-      if (new URL(window.location.href).searchParams.get("for") === "client") setMode("client");
     })();
   </script>
 </body>

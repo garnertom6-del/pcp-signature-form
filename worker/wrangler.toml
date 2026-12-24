@@ -1,0 +1,47 @@
+# PCP signature sessions: hands a client-signed Plan Signatures PDF to the QP
+# for Section II and keeps the dual-signed copy until the session expires.
+# Deploy from this folder with: npx wrangler deploy
+
+name = "pcp-signature-sessions"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# KV holds the PDF bytes only. Every value carries a KV expiration at the
+# session's expiresAt, so the PDFs delete themselves.
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "fcf48147c2074acba082b94e670a47b6"
+
+# One small Durable Object per signing link is the only authority for its
+# status. KV cannot compare-and-swap, so "is this link completed, and by which
+# copy" is decided here: two finishes at once get one winner and one 409. The
+# same class also remembers which link a retried "create" already made, and
+# counts server texts per day. Each instance deletes itself by alarm when its
+# time is up.
+[[durable_objects.bindings]]
+name = "SESSION_STATE"
+class_name = "SessionState"
+
+# SQLite-backed, the kind of Durable Object the Workers Free plan allows.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SessionState"]
+
+[vars]
+PUBLIC_APP_URL = "https://garnertom6-del.github.io/pcp-signature-form/"
+SESSION_TTL_SECONDS = "604800"
+# Server texting is off unless this is exactly "true" AND a provider's secrets
+# are set. Off, POST /api/sessions/:token/sms answers 501 and the page falls
+# back to Copy QP Link and the phone's own text app.
+# Leave it off: nothing checks who is sending yet, and there is no limit per
+# sender or per recipient.
+SMS_ENABLED = "false"
+# Provider calls allowed per UTC day across every signing link (1 to 500).
+# Each link is also limited to 5 texts.
+SMS_DAILY_LIMIT = "50"
+
+# Provider secrets are never written in this file. Set them with:
+#   npx wrangler secret put QUO_API_KEY          (with QUO_FROM_NUMBER)
+#   npx wrangler secret put TWILIO_AUTH_TOKEN    (with TWILIO_ACCOUNT_SID and TWILIO_FROM_NUMBER)
+# Quo texts go to https://api.quo.com/v1/messages. QUO_API_URL (https only)
+# points them somewhere else.
