@@ -228,6 +228,159 @@
     return "";
   }
 
+  /* One column order for spreadsheet imports and the editable staff table. */
+  var BATCH_COLUMNS = [
+    ["label", "Label/Ref"], ["name", "Client Name"], ["dob", "DOB"],
+    ["medicaidId", "Medicaid ID"], ["recordNumber", "Record #"], ["pcpDate", "PCP Date"],
+    ["agencyName", "Agency"], ["clientPhone", "Client Phone"], ["includeQp", "Include QP"],
+    ["qpPhone", "QP Phone"], ["includeNp", "Include NP"], ["npPhone", "NP Phone"]
+  ];
+
+  function batchRows(text) {
+    text = String(text || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    // A pasted spreadsheet can contain unquoted commas. Ignore tabs inside quotes.
+    var first = text.replace(/"[^"]*"/g, "_").split("\n").find(function (line) { return line.trim(); });
+    if (!first) return [];
+    var delimiter = first.indexOf("\t") < 0 ? "," : "\t";
+    var rows = [], cells = [], field = "", quoted = false, closed = false;
+    for (var i = 0; i <= text.length; i++) {
+      var c = i === text.length ? "\n" : text[i];
+      if (quoted) {
+        if (c !== '"') field += c;
+        else if (text[i + 1] === '"') { field += '"'; i++; }
+        else { quoted = false; closed = true; }
+      } else if (c === delimiter || c === "\n") {
+        cells.push(field.trim());
+        field = "";
+        closed = false;
+        if (c === "\n") {
+          if (cells.some(Boolean)) rows.push(cells);
+          cells = [];
+        }
+      } else if (c === '"' && !closed && !field.trim()) {
+        field = "";
+        quoted = true;
+      } else if (c === '"' || (closed && c.trim())) {
+        throw new Error("Check the quotation marks in row " + (rows.length + 1) + ".");
+      } else {
+        field += c;
+      }
+    }
+    if (quoted) throw new Error("Missing closing quote in row " + (rows.length + 1) + ".");
+    return rows;
+  }
+
+  function batchHeader(cell) {
+    function key(s) { return s.toLowerCase().replace(/[\s_#\/-]/g, ""); }
+    var value = key(cell);
+    if (value === "ref") return "label";
+    var column = BATCH_COLUMNS.find(function (pair) {
+      return key(pair[0]) === value || key(pair[1]) === value;
+    });
+    return column && column[0];
+  }
+
+  function stageFlag(value, field) {
+    var flag = String(value == null ? "" : value).trim().toLowerCase();
+    if (/^(yes|y|true|1|x|on)$/.test(flag)) return true;
+    if (!flag || /^(no|n|false|0|off)$/.test(flag)) return false;
+    throw new Error("Use yes or no for " + field + ".");
+  }
+
+  // Check both imported and edited rows before a name can reach the staff index.
+  function batchLabel(row, number) {
+    var label = cleanPrefillValue(row.label);
+    if (label && label.toLowerCase() === cleanPrefillValue(row.name).toLowerCase()) {
+      throw new Error("Label/Ref" + (number ? " in row " + number : "") +
+        " matches the client name. Use a non-PHI reference or leave it blank.");
+    }
+    return label;
+  }
+
+  function parseBatchCsv(text) {
+    var rows = batchRows(text);
+    if (!rows.length) return [];
+    var headers = rows[0].map(batchHeader);
+    var hasHeader = headers.filter(Boolean).length >= 2 || headers.every(Boolean);
+    var keys = BATCH_COLUMNS.map(function (pair) { return pair[0]; });
+    if (hasHeader) {
+      if (!headers.every(Boolean) || new Set(headers).size !== headers.length) {
+        throw new Error("Check the column headers for unrecognized or repeated columns.");
+      }
+      rows.shift();
+      keys = headers;
+    }
+    return rows.map(function (cells, i) {
+      var number = i + (hasHeader ? 2 : 1);
+      if (cells.length > keys.length) throw new Error("Too many columns in row " + number + ".");
+      var row = {};
+      BATCH_COLUMNS.forEach(function (pair) { row[pair[0]] = ""; });
+      keys.forEach(function (key, col) { row[key] = cells[col] || ""; });
+      batchLabel(row, number);
+      row.includeQp = stageFlag(row.includeQp, "Include QP in row " + number);
+      row.includeNp = stageFlag(row.includeNp, "Include NP in row " + number);
+      return row;
+    });
+  }
+
+  /* Validate after staff can review/edit the imported cells. Never echo input in errors. */
+  function batchInviteItem(row) {
+    function phone(value, label) {
+      if (!String(value || "").trim()) return "";
+      var normalized = e164(value);
+      if (!normalized) throw new Error("Enter a full " + label + " phone number or leave it blank.");
+      return normalized;
+    }
+    function date(value, label) {
+      if (!cleanPrefillValue(value)) return "";
+      var iso = normalizeDob(value);
+      var d = new Date(iso + "T00:00:00Z");
+      if (!iso || isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) {
+        throw new Error("Enter a valid " + label + " in MM/DD/YYYY or YYYY-MM-DD format.");
+      }
+      return iso;
+    }
+    var includeQp = stageFlag(row.includeQp, "Include QP");
+    var includeNp = stageFlag(row.includeNp, "Include NP");
+    var agency = cleanPrefillValue(row.agencyName).slice(0, MAX_AGENCY);
+    return {
+      label: batchLabel(row),
+      agencyName: agency,
+      clientPhone: phone(row.clientPhone, "client"),
+      includeQp: includeQp,
+      qpPhone: includeQp ? phone(row.qpPhone, "QP") : "",
+      includeNp: includeNp,
+      npPhone: includeNp ? phone(row.npPhone, "NP") : "",
+      notifyPhone: phone(row.notifyPhone, "notification"),
+      prefill: {
+        name: cleanPrefillValue(row.name),
+        dob: date(row.dob, "DOB"),
+        medicaidId: cleanPrefillValue(row.medicaidId),
+        recordNumber: cleanPrefillValue(row.recordNumber),
+        pcpDate: date(row.pcpDate, "PCP date"),
+        agencyName: agency
+      }
+    };
+  }
+
+  function staffBadge(session) {
+    var badge = String(session.badge || session.status || "").toLowerCase().replace(/[ _-]/g, "");
+    if (session.revokedAt || session.status === "revoked" || badge === "revoked") return "Revoked";
+    if (session.status === "expired" || badge === "expired") return "Expired";
+    if (session.completedAt || session.status === "completed" || badge === "completed") return "Completed";
+    if (badge === "clientsigned") return "Client Signed";
+    if (badge === "waitingonqp" || session.status === "awaiting_qp" || session.activeStage === "qp") return "Waiting on QP";
+    if (badge === "waitingonnp" || session.status === "awaiting_np" || session.activeStage === "np") return "Waiting on NP";
+    return session.clientSignedAt ? "Client Signed" : "Sent";
+  }
+
+  function staffFilter(session) {
+    var badge = staffBadge(session);
+    if (badge === "Completed") return "completed";
+    if (badge === "Revoked" || badge === "Expired") return "expired";
+    return "open";
+  }
+
   function stageSmsHref(typed, body, platform) {
     var raw = String(typed == null ? "" : typed).trim();
     var to = raw ? e164(raw) : "";
@@ -316,6 +469,11 @@
     npSmsHref: npSmsHref,
     completedNotifyBody: completedNotifyBody,
     e164: e164,
+    BATCH_COLUMNS: BATCH_COLUMNS,
+    parseBatchCsv: parseBatchCsv,
+    batchInviteItem: batchInviteItem,
+    staffBadge: staffBadge,
+    staffFilter: staffFilter,
     normalizeReply: normalizeReply,
     parseHash: parseHash,
     cleanPrefillValue: cleanPrefillValue,

@@ -1754,7 +1754,11 @@ async function lostAnswers(browser, started, api, handoff) {
   api.dropAnswer = isPost(knownRoute);
   await known.click("#qp-finish-session");
   await known.locator("#qp-completed-panel").waitFor({ state: "visible", timeout: 15000 });
+  // The panel appears after the status read, before the retry has finished.
+  // Keep dropping replies until the whole save operation has settled.
+  await known.waitForFunction(function () { return !document.getElementById("qp-finish-session").disabled; });
   api.dropAnswer = null;
+  assert.ok(posts(knownRoute).length >= 2 && posts(knownRoute).every(function (call) { return call.dropped; }));
   assert.equal((await api.session(knownToken)).status, "completed");
   assert.equal(await visible(known, "#sign-form"), false, "a completed link cannot be signed again");
   assert.equal(await visible(known, "#qp-finish-session"), false);
@@ -2705,6 +2709,36 @@ async function oneTapClient(browser, started, api) {
   return { token: token };
 }
 
+/* Follow an issued fragment in a tab where staff already turned timestamps on.
+   Even reading the saved preference on a signing link would be a regression. */
+async function signerFromStaff(context, link) {
+  var signer = await context.newPage();
+  await signer.goto(link.split("#")[0]);
+  await signer.evaluate(function () { sessionStorage.setItem("pcp_staff_key", "synthetic-key"); });
+  await signer.click("#go-staff");
+  assert.equal(await signer.inputValue("#staff-key"), "synthetic-key");
+  await signer.click("#staff-timestamp-toggle");
+  assert.equal(await signer.evaluate(function () { return sessionStorage.getItem("pcp_timestamp_enabled"); }), "true");
+  await signer.addInitScript(function () {
+    window.timestampReads = 0;
+    var getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === "pcp_timestamp_enabled") window.timestampReads++;
+      return getItem.call(this, key);
+    };
+  });
+  await Promise.all([
+    signer.waitForEvent("load"),
+    signer.evaluate(function (hash) { location.hash = hash; }, new URL(link).hash)
+  ]);
+  await signer.waitForFunction(function () { return document.querySelectorAll("#print-grid input").length >= 7; });
+  assert.strictEqual(await signer.evaluate(function () { return sessionStorage.getItem("pcp_staff_key"); }), null);
+  assert.strictEqual(await signer.evaluate(function () { return window.timestampReads; }), 0);
+  assert.equal(await visible(signer, "#go-staff"), false);
+  assert.equal(await visible(signer, "#staff-dashboard"), false);
+  return signer;
+}
+
 /* Client -> optional QP Section II -> (optional NP Section III) -> completed. */
 async function fullChain(browser, started, api, withNp) {
   var label = withNp ? "client-qp-np" : "client-qp";
@@ -2720,7 +2754,8 @@ async function fullChain(browser, started, api, withNp) {
   assert.equal(made.json.qpAgency, "Welliance Care");
   assert.equal(made.json.npPhone, withNp ? "+15555550102" : "");
 
-  var client = await clientOpensLink(browser, link);
+  var client = withNp ? await signerFromStaff(context, link) : await clientOpensLink(browser, link);
+  await client.locator("#client-submit-session").waitFor();
   await clientSubmits(client);
   assert.equal((await api.session(token)).status, "awaiting_qp");
   // The QP link and a text for it are on the confirmation.
@@ -2732,9 +2767,14 @@ async function fullChain(browser, started, api, withNp) {
   assert.equal(await client.getAttribute("#next-handoff-sms", "href"), "sms:?body=" + encodeURIComponent(qpBody));
   var clientPdf = await storedStage(api, started, token, "client", label + "-client.pdf");
   assertHeader(clientPdf);
+  var clientCopy = await downloadFrom(client, "#client-download-copy");
+  assert.ok(fs.readFileSync(clientCopy).equals(fs.readFileSync(clientPdf)), "no staff timestamp on the client copy");
 
   // The QP opens the link and signs Section II. The header is the client's.
-  var qp = await openSession(browser, qpLink);
+  var qp = withNp ? await signerFromStaff(context, qpLink) : await openSession(browser, qpLink);
+  await waitForText(qp, "#qp-session-banner", /Loaded client-signed PDF/);
+  assert.equal(await visible(qp, "#go-staff"), false);
+  assert.equal(await visible(qp, "#staff-dashboard"), false);
   assert.equal(await qp.inputValue("#qp-agency"), "Welliance Care");
   await signSectionII(qp, "Jordan Quinn", "formal", "2026-12-23");
   await qp.click("#qp-finish-session");
@@ -2761,12 +2801,13 @@ async function fullChain(browser, started, api, withNp) {
   var npBody = await qp.evaluate(function (l) { return window.LinkMessages.npInviteBody(l); }, npLink);
   assert.equal(await qp.getAttribute("#next-handoff-sms", "href"), "sms:?body=" + encodeURIComponent(npBody));
   var qpPdf = await storedStage(api, started, token, "qp", label + "-qp.pdf");
+  var qpCopy = await downloadFrom(qp, "#qp-download-completed");
+  assert.ok(fs.readFileSync(qpCopy).equals(fs.readFileSync(qpPdf)), "no staff timestamp on the QP copy");
   assert.equal(headerText(qpPdf), headerText(clientPdf), "the QP session printed nothing in the header");
   assertSectionIIAdded(clientPdf, qpPdf, label + " (qp stage)");
 
   // The NP opens the Section III link.
-  var np = await freshPage(browser);
-  await np.goto(npLink, { waitUntil: "networkidle" });
+  var np = await signerFromStaff(context, npLink);
   await waitForText(np, "#qp-session-banner", /Loaded signed PDF/);
   await np.locator("#np-panel").waitFor({ state: "visible" });
   assert.equal(await visible(np, "#client-block"), false);
@@ -3140,6 +3181,263 @@ async function hashTokens(browser, started, api, handoff) {
   await page.context().close();
 }
 
+/* Check the download itself, including the signed page inside a merged PCP. */
+async function checkStaffPdf(file, count, timestamp, exported) {
+  var bytes = fs.readFileSync(file);
+  var pdf = await PDFLib.PDFDocument.load(bytes);
+  assert.equal(pdf.getPageCount(), count);
+  var text = child.execFileSync("pdftotext", [file, "-"], { encoding: "utf8" }).replace(/\s+/g, " ");
+  if (count > 1) {
+    assert.ok(text.includes("Synthetic cover"));
+    assert.equal(text.includes("Synthetic last page"), count === 3, "only append keeps the old last page");
+    var single = await PDFLib.PDFDocument.create();
+    single.addPage((await single.copyPages(pdf, [count - 1]))[0]);
+    bytes = await single.save();
+  }
+  var check = await import(pathToFileURL(path.join(WORKER_DIR, "src/pdf-check.js")).href);
+  var inspected = await check.inspectPlanPage(bytes, { stage: "client" });
+  var footer = inspected.page.marks.filter(function (mark) {
+    return mark.kind === "text" && mark.top >= 728 && mark.bottom <= 764;
+  });
+  assert.equal(footer.length, timestamp ? 1 : 0);
+  assert.equal((text.match(/Electronic Signature Audit/g) || []).length, timestamp ? 1 : 0);
+  if (timestamp) {
+    assert.ok(text.includes("Electronic Signature Audit: " + (exported ? "Exported" : "Client signed")));
+    assert.ok(/\d{4}-\d\d-\d\d \d\d:\d\d [AP]M ET/.test(text));
+  }
+}
+
+async function staffDashboard(browser, started, api) {
+  var page = await freshPage(browser);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: started.origin });
+  var key = crypto.randomUUID();
+  api.env.STAFF_API_KEY = key;
+  var toggle = "#staff-timestamp-toggle";
+  async function checkToggle(enabled, tab = page) {
+    assert.equal(await tab.getAttribute(toggle, "role"), "switch");
+    assert.equal(await tab.getAttribute(toggle, "aria-checked"), String(enabled));
+    assert.equal(await textOf(tab, toggle), "Timestamp: " + (enabled ? "ON" : "OFF"));
+    assert.ok(!(await tab.evaluate(function () { return Object.keys(localStorage); })).includes("pcp_timestamp_enabled"));
+  }
+  async function refresh(status) {
+    var [response] = await Promise.all([
+      page.waitForResponse(function (res) {
+        return res.request().method() === "GET" && res.url() === api.origin + "/api/staff/sessions";
+      }),
+      page.click("#staff-connect")
+    ]);
+    assert.equal(response.status(), status);
+  }
+  async function copied(links) {
+    await page.waitForFunction(async function (expected) {
+      var text = await navigator.clipboard.readText();
+      return text.trim().split(/\s+/).sort().join("\n") === expected.slice().sort().join("\n");
+    }, links);
+  }
+  async function manualCopy(enabled) {
+    await page.reload({ waitUntil: "networkidle" });
+    await typeClient(page);
+    await signClient(page);
+    var file = await downloadFrom(page, "#client-download");
+    await checkStaffPdf(file, 1, enabled);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.click("#go-staff");
+    await checkToggle(enabled);
+    return file;
+  }
+  try {
+    await page.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
+    await page.click("#go-staff");
+    await page.locator("#staff-dashboard").waitFor();
+    await checkToggle(false);
+    // Ignore a storage event from an older version in a different tab.
+    await page.evaluate(function () {
+      window.dispatchEvent(new StorageEvent("storage", { key: "pcp_timestamp_enabled", newValue: "true" }));
+    });
+    await checkToggle(false);
+    await page.fill("#staff-key", "incorrect-synthetic-key");
+    await refresh(401);
+    await waitForText(page, "#staff-status", /key|unauthorized|denied/i);
+    assert.equal(await page.locator("#staff-sessions [data-badge]").count(), 0);
+    assert.equal(await page.isDisabled("#batch-generate"), true);
+    await page.fill("#staff-key", key);
+    await refresh(200);
+    await page.locator("#staff-disconnect").waitFor();
+    assert.ok(await page.evaluate(function (value) {
+      return Object.values(sessionStorage).includes(value) && !JSON.stringify(localStorage).includes(value);
+    }, key));
+    await page.click("#staff-back");
+    assert.strictEqual(await page.evaluate(function () { return sessionStorage.getItem("pcp_staff_key"); }), null);
+    await page.click("#go-staff");
+    assert.equal(await page.inputValue("#staff-key"), "");
+    await page.fill("#staff-key", key);
+    await refresh(200);
+    await page.locator("#staff-disconnect").waitFor();
+
+    await page.click("#staff-batch-tab");
+    assert.equal(await page.isDisabled("#batch-sms"), true);
+    assert.equal(await page.isChecked("#batch-sms"), false);
+    await page.setInputFiles("#batch-file", {
+      name: "sample.csv", mimeType: "text/csv", buffer: Buffer.from("Ref,Client Name\nUpload,Alex Sample")
+    });
+    await waitForText(page, "#batch-status", /Loaded/);
+    assert.equal(await page.inputValue('#batch-rows input[name="label"]'), "Upload");
+    await page.click("#batch-add");
+    await page.locator('#batch-rows input[name="label"]').last().fill("Manual");
+    await page.locator('#batch-rows [data-action="remove"]').first().click();
+    assert.equal(await page.inputValue('#batch-rows input[name="label"]'), "Manual");
+    await page.click("#batch-clear");
+    await page.fill("#batch-csv", [
+      "Label/Ref,Client Name,DOB,Medicaid ID,Record #,PCP Date,Agency,Client Phone,Include QP,QP Phone,Include NP,NP Phone",
+      "Run-A,Alex Sample,1990-04-02,M900000000,REC1001,2026-12-22,Sample Agency,+15555550100,yes,+15555550101,no,",
+      "Run-B,Casey Sample,1991-04-03,M900000001,REC1002,2026-12-23,Sample Agency,+15555550102,no,,no,"
+    ].join("\n"));
+    await page.click("#batch-import");
+    assert.equal(await page.locator("#batch-rows tr").count(), 2);
+    await page.click("#batch-generate");
+    var copyButtons = page.locator('#batch-results tr [data-action="copy"]');
+    await copyButtons.nth(1).waitFor();
+    var batches = posts(api, "/api/staff/batch-invites");
+    assert.equal(batches.length, 1);
+    assert.equal(batches[0].json.sendSms, false);
+    assert.equal(batches[0].json.items.length, 2);
+    var results = batches[0].answer.results;
+    assert.equal(results.length, 2);
+    var links = results.map(function (result) {
+      assert.ok(result.ok && /^[A-Za-z0-9_-]{24,64}$/.test(result.token));
+      assert.ok(result.clientUrl === started.origin + "/index.html#client=" + result.token);
+      return result.clientUrl;
+    });
+    assert.ok(links[0] !== links[1]);
+    await copyButtons.first().click();
+    await copied([links[0]]);
+    await page.click("#batch-copy-all");
+    await copied(links);
+
+    // A real client submission changes which signing link the row offers.
+    var client = await clientOpensLink(browser, links[0]);
+    assert.equal(await visible(client, "#go-staff"), false);
+    assert.equal(await visible(client, "#staff-dashboard"), false);
+    await clientSubmits(client);
+    var qpLink = await textOf(client, "#next-handoff-link");
+    await client.context().close();
+    await page.bringToFront();
+    await page.click("#staff-sessions-tab");
+    await refresh(200);
+    var signed = '#staff-sessions [data-badge="Waiting on QP"]:has-text("Run-A") ';
+    var sent = '#staff-sessions [data-badge="Sent"]:has-text("Run-B") ';
+    await page.click(signed + '[data-action="copy"]');
+    await copied([qpLink]);
+    var route = "/api/staff/sessions/" + results[1].token;
+    for (var paused of [true, false]) {
+      await page.click(sent + '[data-action="pause"]');
+      await page.locator(sent + '[data-action="pause"]').filter({ hasText: paused ? /Resume/i : /Pause/i }).waitFor();
+      assert.equal(posts(api, route + "/reminders").pop().json.paused, paused);
+    }
+    await page.click(sent + '[data-action="remind"]');
+    await waitForText(page, "#staff-status", /SMS.*(?:off|disabled|not configured|not enabled|unavailable)/i);
+    assert.deepEqual(posts(api, route + "/remind").map(function (call) { return call.status; }), [501]);
+    page.once("dialog", function (dialog) { return dialog.dismiss(); });
+    await page.click(sent + '[data-action="revoke"]');
+    assert.equal(posts(api, route + "/revoke").length, 0);
+    page.once("dialog", function (dialog) { return dialog.accept(); });
+    await page.click(sent + '[data-action="revoke"]');
+    var revoked = page.locator('#staff-sessions [data-badge="Revoked"]:has-text("Run-B")');
+    await revoked.waitFor();
+    assert.equal(posts(api, route + "/revoke").length, 1);
+    await page.click('#staff-filters [data-filter="expired"]');
+    assert.ok(await revoked.isVisible());
+    assert.equal(await visible(page, signed), false);
+    await page.click('#staff-filters [data-filter="open"]');
+    assert.equal(await revoked.isVisible(), false);
+
+    var full = await PDFLib.PDFDocument.create();
+    full.addPage().drawText("Synthetic cover");
+    var cover = { name: "cover.pdf", mimeType: "application/pdf", buffer: Buffer.from(await full.save()) };
+    full.addPage().drawText("Synthetic last page");
+    var input = { name: "sample-pcp.pdf", mimeType: "application/pdf", buffer: Buffer.from(await full.save()) };
+    var original = await api.clientPdf(results[0].token);
+    for (var enabled of [false, true]) {
+      if (enabled) await page.click(toggle);
+      await checkToggle(enabled);
+      var copy = await downloadFrom(page, signed + '[data-action="download"]');
+      await checkStaffPdf(copy, 1, enabled);
+      if (!enabled) assert.ok(original.equals(fs.readFileSync(copy)));
+      await page.click(signed + '[data-action="merge"]');
+      await page.locator("#merge-source").waitFor();
+      assert.match(await textOf(page, "#merge-source"), /Run-A/);
+      assert.equal(await textOf(page, "#merge-timestamp"), await textOf(page, toggle));
+      assert.equal(await page.inputValue("#merge-mode"), "auto");
+      await page.setInputFiles("#merge-full", input);
+      await checkStaffPdf(await downloadFrom(page, "#merge-download"), 2, enabled);
+      assert.match(await textOf(page, "#merge-status"), /Replaced page 2 of 2/);
+      await page.click("#staff-sessions-tab");
+    }
+    assert.ok(original.equals(await api.clientPdf(results[0].token)), "downloads leave the stored copy untouched");
+
+    // The completed row uses both server signing instants for its audit line.
+    var qp = await openSession(browser, qpLink);
+    await signSectionII(qp, "Jordan Quinn", "formal", "2026-12-23");
+    await qp.click("#qp-finish-session");
+    await qp.locator("#qp-completed-panel").waitFor();
+    await qp.context().close();
+    await refresh(200);
+    await page.click('#staff-filters [data-filter="completed"]');
+    var dual = await downloadFrom(page, '#staff-sessions [data-badge="Completed"]:has-text("Run-A") [data-action="download"]');
+    var audit = require("../form-stamp.js").formatAuditTimestamp(await api.session(results[0].token));
+    assert.match(audit, /Client signed .* \| QP signed /);
+    assert.ok(child.execFileSync("pdftotext", [dual, "-"], { encoding: "utf8" }).replace(/\s+/g, " ").includes(audit));
+
+    // The same tab remembers ON across reloads. A new tab sharing the
+    // browser context starts OFF and cannot change the first tab's setting.
+    assert.equal(await page.evaluate(function () { return sessionStorage.getItem("pcp_timestamp_enabled"); }), "true");
+    // window.open can clone sessionStorage, including the connected staff key.
+    var [otherTab] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.evaluate(function () { window.open(location.href); })
+    ]);
+    await otherTab.click("#go-staff");
+    await checkToggle(false, otherTab);
+    assert.equal(await otherTab.inputValue("#staff-key"), "");
+    var stampedCopy = await manualCopy(true);
+    await page.click(toggle);
+    await checkToggle(false);
+    assert.equal(await page.evaluate(function () { return sessionStorage.getItem("pcp_timestamp_enabled"); }), "false");
+    await otherTab.click(toggle);
+    await checkToggle(true, otherTab);
+    await checkToggle(false);
+    await otherTab.close();
+    var localCopy = await manualCopy(false);
+    await page.click("#staff-disconnect");
+    assert.ok(await page.evaluate(function (value) { return !Object.values(sessionStorage).includes(value); }, key));
+    var callsBeforeMerge = api.calls.length;
+    await page.click("#staff-merge-tab");
+    assert.equal(await page.inputValue("#merge-mode"), "auto");
+    await page.setInputFiles("#merge-full", cover);
+    await page.setInputFiles("#merge-signed", stampedCopy);
+    await checkStaffPdf(await downloadFrom(page, "#merge-download"), 2, false);
+    assert.match(await textOf(page, "#merge-status"), /Appended as page 2/);
+    await page.setInputFiles("#merge-full", input);
+    await page.selectOption("#merge-mode", "replace_last");
+    await checkStaffPdf(await downloadFrom(page, "#merge-download"), 2, false);
+    assert.match(await textOf(page, "#merge-status"), /Replaced page 2 of 2/);
+    await page.selectOption("#merge-mode", "append");
+    await checkStaffPdf(await downloadFrom(page, "#merge-download"), 3, false);
+    assert.match(await textOf(page, "#merge-status"), /Appended as page 3/);
+    await page.setInputFiles("#merge-signed", localCopy);
+    await page.click(toggle);
+    await checkStaffPdf(await downloadFrom(page, "#merge-download"), 3, true, true);
+    await page.click("#merge-clear");
+    assert.equal(await page.inputValue("#merge-mode"), "auto");
+    assert.equal(api.calls.length, callsBeforeMerge, "standalone merges keep both PDFs on this device");
+    assert.ok(!api.calls.some(function (call) { return call.path.includes(key); }));
+    assert.ok(!started.hits.some(function (hit) { return hit.includes(key); }));
+  } finally {
+    delete api.env.STAFF_API_KEY;
+    await page.context().close();
+  }
+}
+
 /* PCP_ONLY=name,name runs just those scenarios after the shared setup, for
    a quick look at one of them. Unset, as in npm test, everything runs. */
 var ONLY = process.env.PCP_ONLY ? process.env.PCP_ONLY.split(",") : null;
@@ -3298,6 +3596,7 @@ async function scenario(name, run) {
     await scenario("cleanReturnMessages", function () { return cleanReturnMessages(browser, started, api, handoff); });
     await scenario("staleInvitations", function () { return staleInvitations(browser, started, api); });
     await scenario("terminalCompleted", function () { return terminalCompleted(browser, started, api, handoff); });
+    await scenario("staffDashboard", function () { return staffDashboard(browser, started, api); });
     api.calls.forEach(function (call) { assertNoClientDetails(call.path, "signing service request " + call.method); });
     // Page addresses carry the token and nothing else, apart from the one
     // test of the ?agency= hint. (File names are not checked: one of the

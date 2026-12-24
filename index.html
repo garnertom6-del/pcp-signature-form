@@ -5,7 +5,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Sign the official Plan Signatures page of your Person-Centered Plan. Nothing is sent to a server unless you create or open a QP signing link.">
+  <meta name="description" content="Sign the official Plan Signatures page of your Person-Centered Plan, manage signing links and merge signed pages into a full plan.">
   <title>Person-Centered Plan (PCP) Signature</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d5c4d'/%3E%3Cpath d='M9 17.5l4 4 10-11' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <!-- The handwriting fonts are declared in fonts.css, not here, so that a font request never names this page's address. See that file. -->
@@ -290,6 +290,80 @@
     #qp-review-note a { color: var(--teal-dark); font-weight: 650; }
     #sign-form[inert] { opacity: 0.6; }
     button.btn:disabled, a.btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+
+    /* Staff tools use a wider work area than the signing form. */
+    main.staff-view { max-width: 72rem; }
+    .staff-view > :is(#start-screen, #top-note, #privacy-note, h1),
+    .qp-link #staff-dashboard { display: none; }
+    .staff-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .staff-heading { justify-content: space-between; margin-bottom: 16px; }
+    .staff-heading h1 { margin: 0; }
+    #staff-dashboard .btn { width: auto; font-size: .96rem; min-height: 44px; padding: 9px 14px; }
+    #staff-dashboard :is(input[type=password], select) {
+      min-width: 0; padding: 10px; font: inherit; border: 1px solid #8a9b94;
+      border-radius: 9px; min-height: 44px; color: var(--ink); background: white;
+    }
+    #staff-key { flex: 1 1 14rem; }
+    #staff-dashboard :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    #staff-timestamp-toggle {
+      display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font: inherit;
+      font-weight: 700; border: 2px solid #677970; background: white; color: #394e44;
+      border-radius: 99px; padding: 12px 18px;
+    }
+    #staff-timestamp-toggle::before {
+      content: ""; width: 36px; height: 20px; border-radius: 12px;
+      background: radial-gradient(circle at 10px, white 7px, transparent 8px), #677970;
+    }
+    #staff-timestamp-toggle[aria-checked=true] { background: var(--teal); color: white; border-color: var(--teal); }
+    #staff-timestamp-toggle[aria-checked=true]::before {
+      background: radial-gradient(circle at 26px, var(--teal) 7px, transparent 8px), white;
+    }
+    .staff-tabs { margin-bottom: 14px; gap: 6px; }
+    .staff-tabs button, .staff-action {
+      border: 1px solid var(--line); border-radius: 8px; font: inherit; font-weight: 650;
+      background: white; color: var(--teal-dark); padding: 8px 12px; cursor: pointer; min-height: 42px;
+    }
+    .staff-tabs button[aria-pressed=true] { background: var(--teal); border-color: var(--teal); color: white; }
+    .staff-action { font-size: .9rem; min-height: 38px; padding: 7px 10px; }
+    .staff-action:hover, .staff-tabs button[aria-pressed=false]:hover { background: var(--teal-soft); }
+    .staff-action[data-action=revoke], .staff-action[data-action=remove] { color: var(--warn); }
+    .staff-row {
+      display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr;
+      align-items: center; gap: 14px; border-top: 1px solid var(--line); padding: 16px 0;
+      overflow-wrap: anywhere;
+    }
+    .staff-row:last-child { padding-bottom: 0; }
+    .staff-row small { display: block; color: var(--muted); margin-top: 4px; }
+    .staff-badge { display: inline-block; font-size: .84rem; font-weight: 700;
+      border-radius: 99px; padding: 4px 10px; background: #e8eef7; color: #244770; }
+    [data-badge="Client Signed"] .staff-badge, #staff-sessions .client-signed { background: #dcf4fa; color: #105a70; }
+    [data-badge="Waiting on QP"] .staff-badge { background: #fff0ca; color: #74440d; }
+    [data-badge="Waiting on NP"] .staff-badge { background: #f1e7fc; color: #5c2b83; }
+    [data-badge="Completed"] .staff-badge { background: #dcf4e5; color: #155332; }
+    [data-badge="Expired"] .staff-badge { background: #ecefee; color: #38453f; }
+    [data-badge="Revoked"] .staff-badge { background: var(--warn-bg); color: var(--warn); }
+    #staff-dashboard .status:empty { display: none; }
+    #staff-dashboard .status, #staff-dashboard .hint { margin: 10px 0; font-size: .94rem; }
+    .staff-scroll { overflow: auto; margin: 12px 0; max-height: 55vh; }
+    #staff-dashboard table { border-collapse: collapse; width: 100%; text-align: left; }
+    #staff-dashboard th, #staff-dashboard td { padding: 7px; border-bottom: 1px solid var(--line); }
+    #staff-dashboard th { position: sticky; top: 0; z-index: 1; font-size: .9rem; background: var(--teal-soft); white-space: nowrap; }
+    @media (min-width: 32rem) {
+      #batch-rows td:first-child, #batch-columns th:first-child { position: sticky; left: 0; background: var(--teal-soft); }
+      #batch-columns th:first-child { z-index: 2; }
+    }
+    #staff-dashboard[aria-busy=true] { cursor: progress; }
+    #staff-dashboard td input[type=text] { min-width: 9rem; min-height: 40px; padding: 6px; }
+    #staff-dashboard td input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--teal); }
+    #staff-dashboard input[type=file] { max-width: 100%; font: inherit; }
+    .merge-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+    .merge-inputs label { padding: 16px; border: 2px dashed #8a9b94; border-radius: var(--radius); overflow-wrap: anywhere; }
+    .merge-inputs label:focus-within, .merge-inputs label.dragging { background: var(--teal-soft); border-color: var(--teal); }
+    @media (max-width: 46rem) {
+      .staff-row, .merge-inputs { grid-template-columns: minmax(0, 1fr); }
+      #staff-dashboard .card { padding: 12px; }
+      .staff-tabs button { padding: 8px; font-size: .92rem; }
+    }
   </style>
   <script>
     /* A signing link (#client=, #qp=, #np=) never shows the start screen, not even while the rest of the page is loading. */
@@ -304,7 +378,7 @@
 <body>
   <main>
     <h1>Person-Centered Plan (PCP) Signature</h1>
-    <p class="privacy" id="privacy-note">This page stays on your phone or computer. Nothing is saved on this page. Nothing you enter is sent to a server unless you use Hand off to QP, which uploads the signed page so the QP can finish Section II. Blank lines stay blank.</p>
+    <p class="privacy" id="privacy-note">You can sign a PDF on this device. Nothing you enter is sent to a server unless you use Hand off to QP, a signing link or a connected staff tool. Blank lines stay blank.</p>
     <p class="note" id="top-note">Two steps. The client signs Section I. Then the person responsible for the PCP opens that PDF and finishes Section II.</p>
 
     <section id="start-screen" class="card">
@@ -314,6 +388,7 @@
         <button type="button" class="btn btn-secondary" id="go-qp">Sign a current PCP form — QP finishes</button>
         <button type="button" class="btn btn-secondary" id="go-np">Sign Section III — NP / Licensed Professional</button>
         <button type="button" class="btn btn-ghost" id="go-send">Send link to client</button>
+        <button type="button" class="btn btn-ghost" id="go-staff">Staff Dashboard &amp; Batch-Send</button>
       </div>
       <div id="invite-panel" style="margin-top:24px;">
         <h2>Create One-Tap Client SMS Link</h2>
@@ -497,6 +572,118 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="staff-dashboard" aria-labelledby="staff-title" hidden>
+      <button type="button" class="linkish" id="staff-back">← Back to start</button>
+      <header class="staff-bar staff-heading">
+        <h1 id="staff-title" tabindex="-1">Staff Dashboard &amp; Batch-Send</h1>
+        <button type="button" role="switch" aria-checked="false" id="staff-timestamp-toggle"
+          aria-describedby="staff-timestamp-help">Timestamp: OFF</button>
+      </header>
+      <p class="hint" id="staff-timestamp-help">Turn on to add an electronic signature audit line in Eastern Time to PDF copies in this tab. Signing links always start with timestamps off. The originals stay unchanged.</p>
+      <nav class="staff-bar staff-tabs" aria-label="Staff tools">
+        <button type="button" id="staff-sessions-tab" aria-controls="staff-sessions-panel" aria-pressed="true">Sessions</button>
+        <button type="button" id="staff-batch-tab" aria-controls="staff-batch-panel" aria-pressed="false">Batch-Send</button>
+        <button type="button" id="staff-merge-tab" aria-controls="staff-merge-panel" aria-pressed="false">Merge into Full PCP PDF</button>
+      </nav>
+      <div class="card" id="staff-auth">
+        <form class="staff-bar" id="staff-login" autocomplete="off">
+          <label for="staff-key"><strong>Staff API Key</strong></label>
+          <input type="password" id="staff-key" autocomplete="off" spellcheck="false" required aria-describedby="staff-auth-help">
+          <button type="submit" class="btn btn-primary" id="staff-connect">Connect / Refresh</button>
+          <button type="button" class="linkish" id="staff-disconnect" hidden>Disconnect</button>
+        </form>
+        <p class="hint" id="staff-auth-help">Your key stays in this tab. Disconnect, return to the start screen or open a signing link to clear it.</p>
+        <p class="status" id="staff-status" role="status"></p>
+      </div>
+
+      <section class="card" id="staff-sessions-panel" aria-labelledby="staff-sessions-tab">
+        <div class="staff-bar staff-tabs" id="staff-filters" role="group" aria-label="Filter sessions">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="open" aria-pressed="false">Open</button>
+          <button type="button" data-filter="completed" aria-pressed="false">Completed</button>
+          <button type="button" data-filter="expired" aria-pressed="false">Expired</button>
+        </div>
+        <p class="hint" id="staff-summary">Connect to see signing progress and reminder settings.</p>
+        <div id="staff-sessions"></div>
+      </section>
+
+      <section class="card" id="staff-batch-panel" aria-labelledby="staff-batch-tab" hidden>
+        <h2>Batch-Send</h2>
+        <p class="hint">Use a reference without personal details. Review up to 50 rows before generating links. Copy buttons include only the private signing links.</p>
+        <label class="field-label" for="batch-csv">Paste CSV or tab-separated rows</label>
+        <p class="hint" id="batch-format"></p>
+        <textarea id="batch-csv" rows="3" aria-describedby="batch-format" autocomplete="off" spellcheck="false"></textarea>
+        <div class="staff-bar">
+          <button type="button" class="btn btn-secondary" id="batch-import">Load pasted rows</button>
+          <label for="batch-file">Or upload CSV</label>
+          <input type="file" id="batch-file" accept=".csv,.tsv,text/csv,text/tab-separated-values">
+        </div>
+        <p class="hint">Dates can use MM/DD/YYYY or YYYY-MM-DD. Use Yes or No for each extra signer. Scroll across to check all columns.</p>
+        <div class="staff-scroll" role="region" aria-label="Edit invitations" tabindex="0">
+          <table aria-label="Batch invitations">
+            <thead><tr id="batch-columns"></tr></thead>
+            <tbody id="batch-rows"></tbody>
+          </table>
+        </div>
+        <div class="staff-bar">
+          <button type="button" class="btn btn-secondary" id="batch-add">+ Add row</button>
+          <button type="button" class="linkish" id="batch-clear">Clear batch</button>
+        </div>
+        <label class="choice" style="margin-top:16px">
+          <input type="checkbox" id="batch-sms" disabled>
+          <span>Queue Quo SMS texts (when server SMS is enabled)</span>
+        </label>
+        <p class="hint" id="batch-sms-info"></p>
+        <button type="button" class="btn btn-primary" id="batch-generate" disabled>Generate Batch Links</button>
+        <p class="status" id="batch-status" role="status"></p>
+        <div id="batch-output" hidden>
+          <div class="staff-bar">
+            <h2>Batch results</h2>
+            <button type="button" class="btn btn-secondary" id="batch-copy-all">Copy All Links</button>
+          </div>
+          <div class="staff-scroll">
+            <table aria-label="Generated links">
+              <thead><tr><th>Row</th><th>Label / Ref</th><th>Result</th><th>Client link</th></tr></thead>
+              <tbody id="batch-results"></tbody>
+            </table>
+          </div>
+          <p class="status" id="batch-copy-status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="card" id="staff-merge-panel" aria-labelledby="staff-merge-tab" hidden>
+        <h2>Merge into Full PCP PDF</h2>
+        <p class="hint">Choose or drop the two PDFs below. Check that both belong to the same person. The full plan stays on this device.</p>
+        <div class="merge-inputs">
+          <label>
+            <span class="field-label">Full PCP PDF</span>
+            <input type="file" id="merge-full" accept=".pdf,application/pdf">
+          </label>
+          <label>
+            <span class="field-label">Signed Plan Signatures page</span>
+            <span id="merge-source" class="field-label" hidden></span>
+            <input type="file" id="merge-signed" accept=".pdf,application/pdf">
+          </label>
+        </div>
+        <div class="staff-bar">
+          <label for="merge-mode"><strong>Placement</strong></label>
+          <select id="merge-mode" aria-describedby="merge-mode-help">
+            <option value="auto">Automatic (default)</option>
+            <option value="replace_last">Replace last page</option>
+            <option value="append">Append to end</option>
+          </select>
+          <strong id="merge-timestamp">Timestamp: OFF</strong>
+        </div>
+        <p class="hint" id="merge-mode-help">Automatic replaces the last page of a multi-page plan. For a one-page plan, it keeps the original page and adds the signed page after it.</p>
+        <p class="hint" id="merge-hint"></p>
+        <div class="staff-bar">
+          <button type="button" class="btn btn-primary" id="merge-download">Download merged PCP PDF</button>
+          <button type="button" class="linkish" id="merge-clear">Clear files</button>
+        </div>
+        <p class="status" id="merge-status" role="status"></p>
+      </section>
     </section>
 
     <div id="qp-session-banner" class="session-banner" hidden>
@@ -995,6 +1182,7 @@
   <script src="pdf-lib.min.js"></script>
   <script src="link-messages.js"></script>
   <script src="form-stamp.js"></script>
+  <script src="pcp-merge.js"></script>
   <script>
     (function () {
       "use strict";
@@ -1063,11 +1251,12 @@
       /* The page being signed in Section III: a file chosen by hand, or the
          latest page held by a #np= signing link. */
       var npBytes = null;
-      /* The Worker that holds a signing session. Only two things ever call it:
-         Create QP Signing Link on the client's finished page, and a page that
-         was opened from a ?qp= link. */
+      /* A staff credential must never follow a service override in a URL. */
       var apiMeta = document.querySelector('meta[name="pcp-api-base"]');
       var API_BASE = window.LinkMessages.apiBase(window.location.href, apiMeta ? apiMeta.getAttribute("content") : "");
+      var STAFF_BASE = window.LinkMessages.apiBase(location.origin + location.pathname, apiMeta ? apiMeta.content : "");
+      var STAFF_KEY = "pcp_staff_key";
+      var timestampEnabled = false;
       /* attempt is the one copy a "create link" press is sending, with the
          name it goes under. epoch counts the times the card was cleared. */
       var qpHandoff = { link: "", token: "", busy: false, creating: false, changed: false, stale: false, attempt: null, smsOp: null, epoch: 0 };
@@ -2206,6 +2395,46 @@
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
       }
+      /* Keep the stored stages intact for the next signer. Add the optional
+         line to the exported copy using only the known signing instants. */
+      function auditText(times) {
+        if (!timestampEnabled) return "";
+        var dates = {
+          clientSignedAt: times && times.clientSignedAt, qpSignedAt: times && times.qpSignedAt,
+          npSignedAt: times && times.npSignedAt, exportedAt: new Date()
+        };
+        // Reopened signer links may disclose only the last completion time.
+        if (times && times.completedAt) {
+          var last = times.includeNp ? "npSignedAt" : times.includeQp === false ? "clientSignedAt" : "qpSignedAt";
+          if (!dates[last]) dates[last] = times.completedAt;
+        }
+        return window.FormStamp.formatAuditTimestamp(dates);
+      }
+      async function signedCopy(bytes, times) {
+        var copy = await window.PcpMerge.stampAuditTimestampOnPage({
+          signedPageBytes: bytes, timestampText: auditText(times), PDFLib: window.PDFLib
+        });
+        return new Blob([copy], { type: "application/pdf" });
+      }
+      async function localPdf(record, options) {
+        var blob = await buildPdfBlob(record, options);
+        if (!timestampEnabled && !options.bytes) return blob;
+        var times = {};
+        var stage = options.parts.sectionIII ? "np" : options.parts.sectionII ? "qp" : "client";
+        times[stage + "SignedAt"] = record.signedAt;
+        return signedCopy(await blob.arrayBuffer(), times);
+      }
+      async function downloadSessionCopy(session, filename, say) {
+        var source = session.blob;
+        try {
+          var copy = timestampEnabled ? await signedCopy(await source.arrayBuffer(), session.meta) : source;
+          if (session.blob !== source) return;
+          downloadBlob(copy, filename);
+          say("PDF copy downloaded.", "ok");
+        } catch (e) {
+          say("Could not prepare this PDF copy. Try downloading again.", "error");
+        }
+      }
       function dataUrlToBytes(dataUrl) {
         var bin = atob(dataUrl.split(",")[1]);
         var bytes = new Uint8Array(bin.length);
@@ -2538,7 +2767,7 @@
           // The record is built once the fonts are in. It is used only if
           // nothing changed since the press.
           if (!snap.current()) return null;
-          return buildPdfBlob(built.record, snap.options);
+          return localPdf(built.record, snap.options);
         }).then(function (blob) {
           if (blob && snap.current()) return blob;
           setStatus(COPY_DROPPED, "error");
@@ -2689,7 +2918,7 @@
         var snap = exportSnapshot();
         buildRecord().then(function (built) {
           if (token !== clientPdfToken || !snap.current()) return null;
-          return buildPdfBlob(built.record, snap.options).then(function (blob) {
+          return localPdf(built.record, snap.options).then(function (blob) {
             if (token !== clientPdfToken || mode !== "client" || !snap.current()) return;
             clientPdfFile = new File([blob], window.LinkMessages.SIGNED_PDF_NAME, { type: "application/pdf" });
             setClientSendReady(true);
@@ -2946,7 +3175,12 @@
           init.headers = { "Content-Type": "application/json" };
           init.body = JSON.stringify(opts.json);
         }
-        return fetch(API_BASE + path, init).then(function (res) {
+        if (opts.staffKey) {
+          init.headers = init.headers || {};
+          init.headers.Authorization = "Bearer " + opts.staffKey;
+          init.redirect = "error";
+        }
+        return fetch((opts.staffKey || opts.staffPdf ? STAFF_BASE : API_BASE) + path, init).then(function (res) {
           var read = opts.bytes && res.ok ? res.arrayBuffer() : res.text().then(function (text) {
             var data = null;
             try { data = JSON.parse(text); } catch (e) { data = null; }
@@ -2961,6 +3195,497 @@
           throw new Error("unreachable");
         });
       }
+      function clearStaffKey() {
+        try { sessionStorage.removeItem(STAFF_KEY); } catch (e) {}
+      }
+      /* Staff data lives only in this panel. Loading a signing link does not
+         restore credentials, fetch the staff list or expose staff actions. */
+      function initStaff() {
+        const byId = id => document.getElementById(id);
+        const dashboard = byId("staff-dashboard");
+        const key = byId("staff-key");
+        const switchButton = byId("staff-timestamp-toggle");
+        const messages = window.LinkMessages;
+        const TIMESTAMP_KEY = "pcp_timestamp_enabled";
+        try {
+          // A new tab opened by script can inherit a copy of its opener's session storage.
+          if (window.opener && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
+            clearStaffKey();
+            sessionStorage.removeItem(TIMESTAMP_KEY);
+          } else {
+            timestampEnabled = sessionStorage.getItem(TIMESTAMP_KEY) === "true";
+          }
+        } catch (e) {}
+        const tabs = ["sessions", "batch", "merge"];
+        const rows = byId("batch-rows");
+        const sms = byId("batch-sms");
+        let data = null;
+        let filter = "all";
+        let busy = false;
+        let refreshing = false;
+        let mergeSource = null;
+
+        function report(id, message, kind) {
+          const el = byId(id);
+          el.textContent = message;
+          el.className = "status" + (kind ? " " + kind : "");
+          if (message && kind && !el.closest("[hidden]")) el.scrollIntoView({ block: "nearest" });
+        }
+        const staffStatus = (message, kind) => report("staff-status", message, kind);
+        const batchStatus = (message, kind) => report("batch-status", message, kind);
+        const mergeStatus = (message, kind) => report("merge-status", message, kind);
+        function element(tag, text, className) {
+          const el = document.createElement(tag);
+          if (text) el.textContent = text;
+          if (className) el.className = className;
+          return el;
+        }
+        function action(name, label, onClick) {
+          const button = element("button", label, "staff-action");
+          button.type = "button";
+          button.dataset.action = name;
+          button.addEventListener("click", onClick);
+          return button;
+        }
+        function copyLinks(links, say) {
+          const buffer = byId("copy-buffer");
+          copyText(links.join("\n"), buffer, function (message, kind) {
+            if (kind === "ok") buffer.value = "";
+            say(message, kind);
+          }, links.length === 1 ? "Signing link copied." : links.length + " signing links copied.");
+        }
+
+        function updateTimestamp() {
+          switchButton.setAttribute("aria-checked", String(timestampEnabled));
+          switchButton.textContent = byId("merge-timestamp").textContent = timestampEnabled ? "Timestamp: ON" : "Timestamp: OFF";
+          byId("merge-hint").textContent = !timestampEnabled ? "No audit line will be added." :
+            mergeSource && window.FormStamp.formatAuditTimestamp(mergeSource.session)
+              ? auditText(mergeSource.session)
+              : "For a file without session times, the audit line shows the export time in ET.";
+        }
+        switchButton.addEventListener("click", () => {
+          timestampEnabled = !timestampEnabled;
+          try { sessionStorage.setItem(TIMESTAMP_KEY, String(timestampEnabled)); } catch (e) {}
+          updateTimestamp();
+        });
+        function showPanel(name) {
+          tabs.forEach(tab => {
+            byId("staff-" + tab + "-tab").setAttribute("aria-pressed", String(tab === name));
+            byId("staff-" + tab + "-panel").hidden = tab !== name;
+          });
+          byId("staff-auth").hidden = name === "merge";
+          if (name !== "merge") clearMerge();
+        }
+        tabs.forEach(tab => byId("staff-" + tab + "-tab").addEventListener("click", () => showPanel(tab)));
+
+        function setConnection(result) {
+          data = result;
+          sms.disabled = !data || !data.smsEnabled || data.smsConfigured === false;
+          if (sms.disabled) sms.checked = false;
+          byId("batch-sms-info").textContent = !data ? "Connect to generate signing links." :
+            sms.disabled ? "Server SMS is unavailable. You can still generate and copy links." :
+            data.quietHoursNow ? "Quiet hours are in effect. Texts will be skipped." : "";
+          byId("batch-generate").disabled = !data;
+          byId("staff-disconnect").hidden = !data;
+          renderSessions();
+        }
+        function forgetKey() {
+          clearStaffKey();
+          setConnection(null);
+          clearResults();
+          byId("copy-buffer").value = "";
+          staffStatus("");
+        }
+        key.addEventListener("input", forgetKey);
+        byId("staff-disconnect").addEventListener("click", () => {
+          key.value = "";
+          forgetKey();
+          clearBatch();
+          key.focus();
+        });
+        byId("go-staff").addEventListener("click", () => {
+          if (mode !== "start") return;
+          document.querySelector("main").classList.add("staff-view");
+          dashboard.hidden = false;
+          try { key.value = sessionStorage.getItem(STAFF_KEY) || ""; } catch (e) {}
+          setConnection(null);
+          byId("staff-disconnect").hidden = !key.value;
+          showPanel("sessions");
+          byId("staff-title").focus();
+        });
+        byId("staff-back").addEventListener("click", () => {
+          key.value = "";
+          forgetKey();
+          clearBatch();
+          clearMerge();
+          dashboard.hidden = true;
+          document.querySelector("main").classList.remove("staff-view");
+          byId("go-staff").focus();
+        });
+
+        // A staff action uses one key and one set of files or rows until it
+        // finishes. Never retry a possibly successful SMS or batch on its own.
+        async function run(task, say = staffStatus, failure = "Could not reach the signing service. Refresh to check the current status.") {
+          if (busy) return;
+          busy = true;
+          dashboard.inert = true;
+          dashboard.setAttribute("aria-busy", "true");
+          try {
+            await task();
+          } catch (e) {
+            if (e.status === 401 || e.status === 403) {
+              forgetKey();
+              staffStatus("Staff API key rejected. Check your key and reconnect.", "error");
+            } else {
+              say(e.publicMessage || failure, "error");
+            }
+          } finally {
+            dashboard.inert = false;
+            dashboard.removeAttribute("aria-busy");
+            busy = false;
+          }
+        }
+        async function staffRequest(path, json) {
+          const staffKey = key.value.trim();
+          if (!staffKey) throw { status: 401 };
+          const result = await apiCall("/api/staff/" + path, {
+            method: json ? "POST" : "GET", json, staffKey, timeout: path === "batch-invites" ? 90000 : 30000
+          });
+          if (!result.ok || result.body.ok === false) {
+            const disabled = path.endsWith("/remind") && (result.status === 501 || result.body.smsEnabled === false);
+            throw { status: result.status, publicMessage: disabled ? "SMS is disabled on this server. Copy the active link to send it manually." :
+              result.body.error || "The signing service could not complete that request." };
+          }
+          return result.body;
+        }
+        async function loadSessions() {
+          const result = await staffRequest("sessions");
+          if (!Array.isArray(result.sessions)) throw new Error("Invalid session list");
+          setConnection(result);
+          try { sessionStorage.setItem(STAFF_KEY, key.value.trim()); } catch (e) {}
+        }
+        byId("staff-login").addEventListener("submit", event => {
+          event.preventDefault();
+          run(async () => {
+            staffStatus("Checking signing sessions…");
+            await loadSessions();
+            staffStatus("Connected. " + data.sessions.length + " sessions loaded.", "ok");
+          });
+        });
+        // A background refresh must not block the controls or restore a list
+        // after disconnect, a key change, or a more recent staff action.
+        setInterval(async () => {
+          if (busy || refreshing || !data || document.hidden || byId("staff-sessions-panel").hidden || dashboard.hidden) return;
+          const previous = data;
+          refreshing = true;
+          try {
+            const result = await staffRequest("sessions");
+            if (busy || data !== previous) return;
+            if (!Array.isArray(result.sessions)) throw new Error("Invalid session list");
+            setConnection(result);
+          } catch (e) {
+            if (busy || data !== previous) return;
+            if (e.status === 401 || e.status === 403) forgetKey();
+            staffStatus("Could not refresh the list. Check your connection and staff key.", "error");
+          } finally {
+            refreshing = false;
+          }
+        }, 60000);
+
+        function renderSessions() {
+          const list = byId("staff-sessions");
+          const summary = byId("staff-summary");
+          list.replaceChildren();
+          if (!data) {
+            summary.textContent = "Connect to see signing progress and reminder settings.";
+            return;
+          }
+          const sessions = data.sessions.filter(s => filter === "all" || messages.staffFilter(s) === filter);
+          summary.textContent = sessions.length + " of " + data.sessions.length + " sessions · " +
+            (data.smsEnabled ? (data.quietHoursNow ? "SMS quiet hours" : "SMS enabled") : "SMS disabled") +
+            " · Updated " + new Date().toLocaleTimeString() + " · Refreshes every minute";
+          if (!sessions.length) list.append(element("p", "No sessions in this view.", "hint"));
+          sessions.forEach(session => {
+            const state = messages.staffFilter(session);
+            const row = element("article", "", "staff-row");
+            row.dataset.badge = messages.staffBadge(session);
+            const info = element("div");
+            const heading = element("div", "", "staff-bar");
+            heading.append(element("strong", session.label || session.agencyName || "Signing session"),
+              element("span", row.dataset.badge, "staff-badge"));
+            if (state === "open" && session.clientSignedAt && row.dataset.badge !== "Client Signed") {
+              heading.append(element("span", "Client Signed", "staff-badge client-signed"));
+            }
+            info.append(heading);
+            if (session.agencyName && session.label) info.append(element("small", session.agencyName));
+            info.append(element("small", "Created " + untilWhen(session.createdAt)));
+            const actions = element("div", "", "staff-bar");
+            if (state === "open" && session.activeUrl) {
+              actions.append(action("copy", "Copy active link", () => copyLinks([session.activeUrl], staffStatus)));
+            }
+            if (state !== "expired" && (session.hasClientPdf || session.hasQpPdf || session.hasCompletedPdf)) {
+              actions.append(action("download", "Download signed page", () => getSignedPage(session, false)),
+                action("merge", "Merge into Full PCP PDF", () => getSignedPage(session, true)));
+            }
+            if (state === "open") {
+              const count = (session.remindersSent || {})[session.activeStage] || 0;
+              const next = session.reminderPaused ? "Paused" : !session.hasRecipientForCurrentStage ? "No phone on file" :
+                data.smsEnabled && session.nextReminderAt ? "Next " + untilWhen(session.nextReminderAt) : "";
+              const limit = data.reminderMaxPerSigner;
+              info.append(element("small", "Reminders sent " + count + (limit ? " of " + limit : "") + (next ? " · " + next : "")));
+              actions.append(action("remind", "Send Reminder", () => updateSession(session, "remind")),
+                action("pause", session.reminderPaused ? "Resume Reminders" : "Pause Reminders", () => updateSession(session, "reminders")));
+            }
+            if (state !== "expired") {
+              actions.append(action("revoke", "Revoke / Expire", () => updateSession(session, "revoke")));
+            }
+            row.append(info, actions);
+            list.append(row);
+          });
+        }
+        const filters = byId("staff-filters");
+        filters.addEventListener("click", event => {
+          if (!event.target.dataset.filter) return;
+          filter = event.target.dataset.filter;
+          for (const button of filters.children) button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+          renderSessions();
+        });
+        function updateSession(session, operation) {
+          if (operation === "revoke" && !window.confirm("Revoke this link and delete its saved PDFs? Everyone with the link will lose access. This cannot be undone.")) return;
+          const body = operation === "reminders" ? { paused: !session.reminderPaused } : {};
+          run(async () => {
+            staffStatus("Updating session…");
+            const result = await staffRequest("sessions/" + encodeURIComponent(session.token) + "/" + operation, body);
+            let message = operation === "revoke" ? "Signing link revoked." : body.paused ? "Reminders paused." : "Reminders resumed.";
+            if (operation === "remind") {
+              if (result.smsEnabled === false || !data.smsEnabled) return staffStatus("SMS is disabled on this server.", "error");
+              if (result.sent === false || (!result.sent && !result.ok)) return staffStatus("The server did not confirm a reminder. Refresh to check its status.", "error");
+              message = "Reminder sent.";
+            }
+            staffStatus(message, "ok");
+            await loadSessions();
+          });
+        }
+
+        /* Paste, file import and manual editing all use one column order. */
+        const columns = messages.BATCH_COLUMNS;
+        const labels = columns.map(pair => pair[1]);
+        byId("batch-format").textContent = "Optional header row · " + labels.join(", ");
+        for (const label of labels.concat("Edit")) byId("batch-columns").append(element("th", label));
+        function addRow(row = {}) {
+          const tr = rows.insertRow();
+          columns.forEach(([field, label]) => {
+            const input = element("input");
+            input.setAttribute("aria-label", label);
+            input.autocomplete = "off";
+            input.spellcheck = false;
+            input.name = field;
+            if (field === "includeQp" || field === "includeNp") {
+              input.type = "checkbox";
+              input.checked = !!row[field];
+            } else {
+              input.type = "text";
+              if (/Phone$/.test(field)) input.inputMode = "tel";
+              input.value = (row[field] || "").replace(/[\r\n]+/g, " ");
+            }
+            tr.insertCell().append(input);
+          });
+          tr.insertCell().append(action("remove", "Remove", () => tr.remove()));
+          return tr;
+        }
+        function readRow(tr) {
+          const row = {};
+          for (const input of tr.querySelectorAll("input")) {
+            row[input.name] = input.type === "checkbox" ? input.checked : input.value.trim();
+          }
+          return row;
+        }
+        function clearResults() {
+          byId("batch-results").replaceChildren();
+          byId("batch-output").hidden = true;
+          byId("batch-copy-all").onclick = null;
+          report("batch-copy-status", "");
+        }
+        function clearBatch() {
+          byId("batch-file").value = "";
+          byId("batch-csv").value = "";
+          rows.replaceChildren();
+          addRow();
+          clearResults();
+          sms.checked = false;
+          batchStatus("");
+        }
+        function loadBatch(text) {
+          let imported;
+          try { imported = messages.parseBatchCsv(text); }
+          catch (e) { return batchStatus(e.message, "error"); }
+          if (!imported.length) return batchStatus("Include at least one invitation row.", "error");
+          const empty = Array.from(rows.rows).filter(tr => !Object.values(readRow(tr)).some(Boolean));
+          if (imported.length + rows.rows.length - empty.length > 50) {
+            return batchStatus("Use at most 50 invitations per batch.", "error");
+          }
+          empty.forEach(tr => tr.remove());
+          imported.forEach(addRow);
+          byId("batch-csv").value = "";
+          batchStatus("Loaded " + imported.length + " rows. Review them before generating links.", "ok");
+        }
+        byId("batch-import").addEventListener("click", () => loadBatch(byId("batch-csv").value));
+        byId("batch-file").addEventListener("change", event => {
+          const file = event.target.files[0];
+          if (!file) return;
+          event.target.value = "";
+          run(async () => loadBatch(await file.text()), batchStatus, "Could not read that CSV file.");
+        });
+        byId("batch-add").addEventListener("click", () => {
+          if (rows.rows.length >= 50) return batchStatus("Use at most 50 invitations per batch.", "error");
+          addRow().querySelector("input").focus();
+        });
+        byId("batch-clear").addEventListener("click", clearBatch);
+
+        function showResults(result, items, sendSms) {
+          clearResults();
+          const copyStatus = (message, kind) => report("batch-copy-status", message, kind);
+          const links = [];
+          const submitted = Array.from(rows.rows);
+          result.results.forEach(item => {
+            const tr = byId("batch-results").insertRow();
+            tr.insertCell().textContent = String(item.index + 1);
+            tr.insertCell().textContent = item.label || items[item.index].label || "—";
+            const outcome = tr.insertCell();
+            const linkCell = tr.insertCell();
+            if (!item.ok || !item.clientUrl) {
+              outcome.textContent = item.error || "No link returned. Check Sessions before retrying.";
+              return;
+            }
+            links.push(item.clientUrl);
+            submitted[item.index].remove();
+            outcome.textContent = "Created";
+            if (sendSms) {
+              const notification = item.smsNotification || {};
+              const reason = item.smsReason || notification.reason || result.smsNotification?.reason;
+              const smsState = item.smsSent || notification.sent ? "SMS sent" :
+                !items[item.index].clientPhone ? "No client phone" :
+                reason === "quiet_hours" ? "Quiet hours, SMS skipped" :
+                reason === "uncertain" || reason === "pending" ? "SMS unconfirmed" : "SMS not sent";
+              outcome.textContent += " · " + smsState;
+            }
+            linkCell.append(action("copy", "Copy Link", () => copyLinks([item.clientUrl], copyStatus)));
+          });
+          byId("batch-copy-all").disabled = !links.length;
+          byId("batch-copy-all").onclick = () => copyLinks(links, copyStatus);
+          byId("batch-output").hidden = false;
+          sms.checked = false;
+          const failed = items.length - links.length;
+          batchStatus(links.length + " links created." + (failed ? " Check the " + failed + " remaining rows in the editor." : ""),
+            failed ? "error" : "ok");
+        }
+        byId("batch-generate").addEventListener("click", () => {
+          if (!data) return;
+          if (byId("batch-csv").value.trim()) return batchStatus("Load the pasted rows before generating links.", "error");
+          const items = [];
+          for (const tr of rows.rows) {
+            const row = readRow(tr);
+            if (!Object.values(row).some(Boolean)) return batchStatus("Fill in or remove empty row " + (items.length + 1) + ".", "error");
+            try { items.push(messages.batchInviteItem(row)); }
+            catch (e) { return batchStatus("Row " + (items.length + 1) + ". " + e.message, "error"); }
+          }
+          if (!items.length) return batchStatus("Add a row or load a batch first.", "error");
+          const sendSms = !sms.disabled && sms.checked;
+          run(async () => {
+            batchStatus("Generating links…");
+            const result = await staffRequest("batch-invites", { items, sendSms });
+            if (!Array.isArray(result.results)) throw new Error("Invalid batch response");
+            showResults(result, items, sendSms);
+            await loadSessions();
+          }, batchStatus, "Could not confirm the batch. Refresh Sessions and check for created links before trying again.");
+        });
+
+        /* Keep the selected signature page and its times together. Changing
+           sources or leaving the merge panel clears the previous selection. */
+        const fullFile = byId("merge-full");
+        const signedFile = byId("merge-signed");
+        function selectSource(source) {
+          mergeSource = source;
+          const label = byId("merge-source");
+          label.hidden = !source;
+          label.textContent = source ? (source.session.label || source.session.agencyName || "Session") +
+            " · " + messages.staffBadge(source.session) + " · Choose a file below to replace this page." : "";
+          updateTimestamp();
+        }
+        function clearMerge() {
+          signedFile.value = "";
+          fullFile.value = "";
+          byId("merge-mode").value = "auto";
+          selectSource(null);
+          mergeStatus("");
+        }
+        function getSignedPage(session, merge) {
+          run(async () => {
+            staffStatus("Getting the signed page…");
+            // The signer may have finished since the last dashboard refresh.
+            if (messages.staffFilter(session) === "open") {
+              await loadSessions();
+              session = data.sessions.find(row => row.token === session.token);
+              if (!session || messages.staffFilter(session) === "expired") {
+                return staffStatus("This signing link is no longer available.", "error");
+              }
+            }
+            const answer = await apiCall("/api/sessions/" + encodeURIComponent(session.token) + "/pdf",
+              { bytes: true, staffPdf: true, timeout: 90000 });
+            if (!answer.ok || !isPdf(answer.body)) return staffStatus("Signed page unavailable. Refresh Sessions and try again.", "error");
+            if (merge) {
+              clearMerge();
+              selectSource({ session, bytes: answer.body });
+              showPanel("merge");
+              staffStatus("");
+              mergeStatus("Signed page loaded. Choose the matching full PCP PDF.", "ok");
+            } else {
+              downloadBlob(await signedCopy(answer.body, session), messages.SIGNED_PDF_NAME);
+              staffStatus("Signed page downloaded.", "ok");
+            }
+          }, staffStatus, "Could not load the signed PDF. Refresh Sessions and try again.");
+        }
+        for (const input of [fullFile, signedFile]) {
+          const zone = input.closest("label");
+          input.addEventListener("change", () => {
+            if (input === signedFile) selectSource(null);
+            mergeStatus("");
+          });
+          zone.addEventListener("dragover", event => {
+            event.preventDefault();
+            zone.classList.add("dragging");
+          });
+          zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
+          zone.addEventListener("drop", event => {
+            event.preventDefault();
+            zone.classList.remove("dragging");
+            if (event.dataTransfer.files.length !== 1) return mergeStatus("Drop one PDF in each box.", "error");
+            input.files = event.dataTransfer.files;
+            input.dispatchEvent(new Event("change"));
+          });
+        }
+        byId("merge-clear").addEventListener("click", clearMerge);
+        byId("merge-download").addEventListener("click", () => {
+          const full = fullFile.files[0];
+          const signed = signedFile.files[0];
+          if (!full || !(signed || mergeSource)) return mergeStatus("Choose the full plan and one signed page.", "error");
+          run(async () => {
+            mergeStatus("Preparing the merged PDF…");
+            const signedPageBytes = mergeSource ? mergeSource.bytes : await signed.arrayBuffer();
+            const merged = await window.PcpMerge.mergeSignedPageIntoPcp({
+              fullPcpBytes: await full.arrayBuffer(), signedPageBytes, mode: byId("merge-mode").value,
+              timestampEnabled, timestampText: auditText(mergeSource?.session), PDFLib: window.PDFLib
+            });
+            downloadBlob(new Blob([merged.bytes], { type: "application/pdf" }), "PCP-merged.pdf");
+            const placement = merged.action === "append" ? "Appended as page " + merged.pageCount :
+              "Replaced page " + merged.replacedPageNumber + " of " + merged.pageCount;
+            mergeStatus(placement + ". Merged PCP PDF downloaded.", "ok");
+          }, mergeStatus, "Choose a readable plan and a single upright signature page. Both PDFs must open without a password.");
+        });
+        clearBatch();
+        updateTimestamp();
+      }
+
       /* Names one try at creating, saving or texting. Asking again after an
          answer was lost repeats the name, so the signing service does not do
          the same thing twice. */
@@ -3350,9 +4075,7 @@
       }
       function downloadCompleted() {
         if (qpSession.blob) {
-          downloadBlob(qpSession.blob, completedFilename());
-          sayCompleted("Dual-signed PDF downloaded.", "ok");
-          return;
+          return downloadSessionCopy(qpSession, completedFilename(), sayCompleted);
         }
         if (qpSession.busy) return;
         var button = document.getElementById("qp-download-completed");
@@ -3366,8 +4089,7 @@
             return;
           }
           qpSession.blob = new Blob([answer.body], { type: "application/pdf" });
-          downloadBlob(qpSession.blob, completedFilename());
-          sayCompleted("Completed dual-signed PDF downloaded.", "ok");
+          return downloadSessionCopy(qpSession, completedFilename(), sayCompleted);
         }, function () {
           sayCompleted(SERVICE_DOWN + " Check your connection and try again.", "error");
         }).then(function () {
@@ -3423,6 +4145,7 @@
               revision: revision,
               opId: newOperationId(),
               blob: blob,
+              signedAt: built.record.signedAt,
               agency: cleanLine(built.record.sectionII.agencyName),
               filename: "PCP-Plan-Signatures-dual-signed-" + (built.record.sectionII.signatureDate || todayLocalISO()) + ".pdf"
             };
@@ -3451,11 +4174,11 @@
           });
         }).then(function (answer) {
           if (answer.ok && (answer.body.status === "completed" || answer.body.status === "awaiting_np")) {
-            qpSession.meta = answer.body;
+            qpSession.meta = Object.assign({ qpSignedAt: attempt.signedAt }, answer.body);
             qpSession.blob = attempt.blob;
             qpSession.note = "";
-            downloadBlob(attempt.blob, completedFilename());
             showQpCompleted(true);
+            return downloadSessionCopy(qpSession, completedFilename(), sayCompleted);
           } else if (checked && answer.status !== 409) {
             // The link is already shown as completed. A later 404, 429 or any
             // other refusal of the repeat changes nothing: the page stays closed.
@@ -3873,6 +4596,7 @@
                 revision: revision,
                 opId: newOperationId(),
                 blob: blob,
+                signedAt: built.record.signedAt,
                 pdfBase64: bytesToBase64(new Uint8Array(buffer)),
                 agency: cleanLine(built.record.providerName) || cleanLine(clientSession.meta && clientSession.meta.agencyName),
                 filename: "PCP-Plan-Signatures-" + (built.record.signatureDate || todayLocalISO()) + ".pdf"
@@ -3905,7 +4629,7 @@
           if (!stillHere()) return;
           var status = answer.body.status;
           if (answer.ok && (status === "awaiting_qp" || status === "awaiting_np" || status === "completed")) {
-            clientSession.meta = Object.assign({}, clientSession.meta, answer.body);
+            clientSession.meta = Object.assign({}, clientSession.meta, { clientSignedAt: attempt.signedAt }, answer.body);
             clientSession.blob = attempt.blob;
             showClientSubmitted(true);
           } else if (answer.status === 409) {
@@ -4004,9 +4728,7 @@
       }
       function downloadNpCompleted() {
         if (npSession.blob) {
-          downloadBlob(npSession.blob, npCompletedFilename());
-          sayNpCompleted("Completed PDF downloaded.", "ok");
-          return;
+          return downloadSessionCopy(npSession, npCompletedFilename(), sayNpCompleted);
         }
         if (npSession.busy) return;
         var button = document.getElementById("np-download-completed");
@@ -4019,8 +4741,7 @@
             return;
           }
           npSession.blob = new Blob([answer.body], { type: "application/pdf" });
-          downloadBlob(npSession.blob, npCompletedFilename());
-          sayNpCompleted("Completed PDF downloaded.", "ok");
+          return downloadSessionCopy(npSession, npCompletedFilename(), sayNpCompleted);
         }, function () {
           sayNpCompleted(SERVICE_DOWN + " Check your connection and try again.", "error");
         }).then(function () {
@@ -4059,6 +4780,7 @@
                 revision: revision,
                 opId: newOperationId(),
                 blob: blob,
+                signedAt: built.record.signedAt,
                 pdfBase64: bytesToBase64(new Uint8Array(buffer)),
                 npName: built.record.sectionIII.printText,
                 npLicense: built.record.sectionIII.license,
@@ -4105,10 +4827,10 @@
         }).then(function (answer) {
           if (!stillHere()) return;
           if (answer.ok && answer.body.status === "completed") {
-            npSession.meta = answer.body;
+            npSession.meta = Object.assign({ npSignedAt: attempt.signedAt }, answer.body);
             npSession.blob = attempt.blob;
-            downloadBlob(attempt.blob, npCompletedFilename());
             showNpCompleted(true);
+            return downloadSessionCopy(npSession, npCompletedFilename(), sayNpCompleted);
           } else if (answer.status === 409) {
             npSession.meta = Object.assign({}, npSession.meta, answer.body, { status: "completed" });
             showNpCompleted(false, "This signing link was already completed, so the copy you just signed was not saved over it.");
@@ -4536,10 +5258,11 @@
       document.getElementById("client-submit-session").addEventListener("click", submitClientSession);
       document.getElementById("client-download-copy").addEventListener("click", function () {
         if (!clientSession.blob) return;
-        downloadBlob(clientSession.blob, window.LinkMessages.SIGNED_PDF_NAME);
-        var el = document.getElementById("client-result-status");
-        el.textContent = "A copy was downloaded.";
-        el.className = "status ok";
+        downloadSessionCopy(clientSession, window.LinkMessages.SIGNED_PDF_NAME, function (message, kind) {
+          var el = document.getElementById("client-result-status");
+          el.textContent = message;
+          el.className = "status " + kind;
+        });
       });
       document.getElementById("np-finish-session").addEventListener("click", finishNpSession);
       document.getElementById("np-download-completed").addEventListener("click", downloadNpCompleted);
@@ -4735,14 +5458,36 @@
       document.getElementById("prefill-provider").addEventListener("change", function () {
         document.getElementById("prefill-provider-wrap").hidden = this.value !== "other";
       });
-      var here = window.location.href;
-      var opened = "";
-      try { opened = window.location.hash || ""; } catch (e) { opened = ""; }
-      if (window.LinkMessages.hasClientToken(here)) openClientSession();
-      else if (window.LinkMessages.hasQpParam(here)) openQpSession();
-      else if (window.LinkMessages.hasNpParam(here)) openNpSession();
-      else {
+      // Check the current URL again in case the fragment changed while scripts loaded.
+      function signerHandler(link) {
+        if (window.LinkMessages.hasClientToken(link)) return openClientSession;
+        if (window.LinkMessages.hasQpParam(link)) return openQpSession;
+        if (window.LinkMessages.hasNpParam(link)) return openNpSession;
+        return null;
+      }
+      function prepareSignerView() {
+        timestampEnabled = false;
+        clearStaffKey();
+        document.documentElement.classList.add("qp-link");
+        document.getElementById("go-staff").hidden = true;
+      }
+      // Following a signing link in this same tab can change only the fragment.
+      // Start a clean signer view even when the dashboard is already open.
+      window.addEventListener("hashchange", function () {
+        if (signerHandler(location.href)) {
+          prepareSignerView();
+          location.reload();
+        }
+      });
+      var openSigner = signerHandler(location.href);
+      if (openSigner) {
+        prepareSignerView();
+        openSigner();
+      } else {
+        initStaff();
         // An older link that carried the client's typed details after the #.
+        var opened = "";
+        try { opened = window.location.hash || ""; } catch (e) { opened = ""; }
         if (opened && window.LinkMessages.parseHash) {
           var pre = window.LinkMessages.parseHash(opened);
           if (pre.name) {

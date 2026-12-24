@@ -382,3 +382,98 @@ test("clientInviteBody uses warm 3-step format with optional agency greeting and
   assert.ok(withAgency.endsWith("\n" + link));
   SAMPLE_DETAILS.forEach(function (bit) { assert.strictEqual(withAgency.indexOf(bit), -1, bit); });
 });
+
+test("batch CSV honors quoted cells and preserves IDs for review before building the staff request", function () {
+  var csv = "\uFEFFLabel/Ref,Client Name,DOB,Medicaid ID,Record #,PCP Date,Agency,Client Phone,Include QP,QP Phone,Include NP,NP Phone\r\n"
+    + '"Test ""A""","Sample, Alex",2/29/2000,0001,0002,2026-1-5,"Example,\r\nCare",(555) 555-0100,YES,5555550199,no,+15555550100\r\n'
+    + ",,,,,,,,,,,\r\n";
+  var rows = messages.parseBatchCsv(csv);
+  assert.deepStrictEqual(rows, [{
+    label: 'Test "A"', name: "Sample, Alex", dob: "2/29/2000", medicaidId: "0001",
+    recordNumber: "0002", pcpDate: "2026-1-5", agencyName: "Example,\nCare",
+    clientPhone: "(555) 555-0100", includeQp: true, qpPhone: "5555550199",
+    includeNp: false, npPhone: REPLY
+  }]);
+  assert.deepStrictEqual(messages.batchInviteItem(rows[0]), {
+    label: 'Test "A"', agencyName: "Example, Care", clientPhone: REPLY,
+    includeQp: true, qpPhone: PHONE, includeNp: false, npPhone: "", notifyPhone: "",
+    prefill: {
+      name: "Sample, Alex", dob: "2000-02-29", medicaidId: "0001", recordNumber: "0002",
+      pcpDate: "2026-01-05", agencyName: "Example, Care"
+    }
+  });
+});
+
+test("pasted TSV accepts headerless rows and does not treat a comma in a name as a delimiter", function () {
+  var rows = messages.parseBatchCsv("\nA\tSample, Alex\t\t\t\t\t\t\t0\t\t1\t+15555550199\nB\tAlex Sample");
+  assert.strictEqual(rows.length, 2);
+  assert.strictEqual(rows[0].name, "Sample, Alex");
+  assert.strictEqual(rows[0].includeQp, false);
+  assert.strictEqual(rows[0].includeNp, true);
+  assert.strictEqual(messages.batchInviteItem(rows[0]).npPhone, PHONE);
+  assert.strictEqual(rows[1].includeNp, false);
+  assert.strictEqual(rows[1].includeQp, false);
+  assert.strictEqual(rows[1].clientPhone, "");
+  assert.deepStrictEqual(messages.parseBatchCsv(" \n\t\t\n"), []);
+});
+
+test("batch CSV maps reordered headers and omits unrequested data from the API payload", function () {
+  var row = messages.parseBatchCsv("Name,Client Phone,Ref,Include NP,Include QP\nAlex Sample,+15555550100,Ref-01,true,false")[0];
+  row.extra = "omitted";
+  var item = messages.batchInviteItem(row);
+  assert.strictEqual(item.label, "Ref-01");
+  assert.strictEqual(item.prefill.name, "Alex Sample");
+  assert.strictEqual(item.clientPhone, REPLY);
+  assert.strictEqual(item.includeNp, true);
+  assert.strictEqual(item.includeQp, false);
+  assert.strictEqual("extra" in item, false);
+  assert.strictEqual("extra" in item.prefill, false);
+  assert.strictEqual("clientPhone" in item.prefill, false);
+});
+
+test("batch imports and staff edits reject the client name as a label without echoing it", function () {
+  assert.throws(function () {
+    messages.parseBatchCsv("Client Name,Label/Ref\nAlex Sample,   aLEX SAMPLE  ");
+  }, { message: "Label/Ref in row 2 matches the client name. Use a non-PHI reference or leave it blank." });
+
+  var row = messages.parseBatchCsv(",Alex Sample")[0];
+  assert.strictEqual(messages.batchInviteItem(row).label, "");
+  row.label = "  ALEX Sample  ";
+  assert.throws(function () { messages.batchInviteItem(row); }, {
+    message: "Label/Ref matches the client name. Use a non-PHI reference or leave it blank."
+  });
+});
+
+test("invalid batch cells fail without echoing the input in the error", function () {
+  [
+    ['A,"Alex Sample', /closing quote/],
+    ['A,"Alex Sample"suffix', /quotation/],
+    ["Label,Name,Client Name\nA,Alex Sample,", /headers/],
+    ["Label,Name,Other\nA,Alex Sample,", /headers/],
+    ["Label,Name\nA,Alex Sample,extra", /Too many columns/],
+    ["Label,Name,Include QP\nA,Alex Sample,unknown", /Include QP in row 2/]
+  ].forEach(function (c) {
+    assert.throws(function () { messages.parseBatchCsv(c[0]); }, function (err) {
+      return c[1].test(err.message) && !/Alex|Sample|unknown/.test(err.message);
+    });
+  });
+  assert.throws(function () { messages.batchInviteItem({ dob: "02/29/2001" }); }, /valid DOB/);
+  assert.throws(function () { messages.batchInviteItem({ pcpDate: "2026-13-01" }); }, /valid PCP date/);
+  assert.throws(function () { messages.batchInviteItem({ clientPhone: REPLY + "x" }); }, /client phone/);
+  assert.throws(function () { messages.batchInviteItem({ includeQp: true, qpPhone: "555" }); }, /QP phone/);
+});
+
+test("staff badges and filters use server status, with expired and revoked sessions closed", function () {
+  [
+    [{ status: "awaiting_client" }, "Sent", "open"],
+    [{ badge: "client_signed" }, "Client Signed", "open"],
+    [{ status: "awaiting_qp", clientSignedAt: 1 }, "Waiting on QP", "open"],
+    [{ activeStage: "np", clientSignedAt: 1 }, "Waiting on NP", "open"],
+    [{ status: "completed", clientSignedAt: 1 }, "Completed", "completed"],
+    [{ badge: "Expired", status: "awaiting_qp" }, "Expired", "expired"],
+    [{ status: "expired", revokedAt: 1 }, "Revoked", "expired"]
+  ].forEach(function (c) {
+    assert.strictEqual(messages.staffBadge(c[0]), c[1]);
+    assert.strictEqual(messages.staffFilter(c[0]), c[2]);
+  });
+});

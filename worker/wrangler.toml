@@ -39,9 +39,23 @@ SMS_ENABLED = "false"
 # Provider calls allowed per UTC day across every signing link (1 to 500).
 # Each link is also limited to 5 texts.
 SMS_DAILY_LIMIT = "50"
+# Automatic reminders (sent by the hourly cron below, only when SMS_ENABLED is
+# "true" and a provider is set, never between 9 PM and 8 AM America/New_York):
+# hours between reminders, and how many each signer stage may get.
+REMINDER_INTERVAL_HOURS = "24"
+REMINDER_MAX_PER_SIGNER = "2"
+
+# Hourly check for reminders that have come due.
+[triggers]
+crons = ["0 * * * *"]
 
 # Provider secrets are never written in this file. Set them with:
 #   npx wrangler secret put QUO_API_KEY          (with QUO_FROM_NUMBER)
 #   npx wrangler secret put TWILIO_AUTH_TOKEN    (with TWILIO_ACCOUNT_SID and TWILIO_FROM_NUMBER)
 # Quo texts go to https://api.quo.com/v1/messages. QUO_API_URL (https only)
 # points them somewhere else.
+#
+# The staff dashboard (GET /api/staff/sessions and friends) needs one more
+# secret. Without it every /api/staff/* route answers 501. Staff send it as
+# "Authorization: Bearer <key>" or "X-Staff-Key: <key>". Use a long random value:
+#   npx wrangler secret put STAFF_API_KEY

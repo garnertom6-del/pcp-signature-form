@@ -8,9 +8,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import worker, { SessionState } from "../src/index.js";
+import worker, { SessionState, isQuietHoursET } from "../src/index.js";
 import { createMemoryKV } from "./memory-kv.js";
-import { createTestEnv, readSession, clientPdfBytes, completedPdfBytes, seedSession, dropSession } from "./harness.js";
+import {
+  createTestEnv, readSession, clientPdfBytes, completedPdfBytes, seedSession, dropSession, STAFF_KEY, readStaffIndex, rawStaffIndex
+} from "./harness.js";
 import {
   TEMPLATE, PAGE_WIDTH, PAGE_HEIGHT, clientSigned, dualSigned, npSigned, stamped, altered, paddedTo, fakePdf
 } from "./pdf-fixtures.js";
@@ -510,7 +512,8 @@ test("POST /api/sessions stores the client-signed PDF and returns an unguessable
     clientKey,
     qpKey: null,
     completedKey: null,
-    sms: { reserved: 0, operations: {} }
+    sms: { reserved: 0, operations: {} },
+    revision: 1
   });
   assert.deepEqual(await clientPdfBytes(env, body.token), CLIENT);
   assert.equal(await completedPdfBytes(env, body.token), null);
@@ -2444,7 +2447,7 @@ test("SessionState is a plain class the Workers runtime can construct: construct
   assert.equal(typeof SessionState.prototype.fetch, "function");
   assert.equal(typeof SessionState.prototype.alarm, "function");
   assert.equal(Object.getPrototypeOf(SessionState.prototype), Object.prototype, "no base class, so nothing to import");
-  assert.deepEqual(Object.keys(worker), ["fetch"]);
+  assert.deepEqual(Object.keys(worker), ["fetch", "scheduled"]);
 });
 
 /* ---------------------------------------------------------------- config */
@@ -2473,6 +2476,13 @@ test("wrangler.toml binds KV and the Durable Object, and keeps server texting of
   line('SESSION_TTL_SECONDS = "604800"');
   line('SMS_ENABLED = "false"');
   line('SMS_DAILY_LIMIT = "50"');
+  line('REMINDER_INTERVAL_HOURS = "24"');
+  line('REMINDER_MAX_PER_SIGNER = "2"');
+  line("[triggers]");
+  line('crons = ["0 * * * *"]');
+  assert.ok(rows.indexOf("[triggers]") > rows.indexOf("[vars]"), "[vars] keys must not fall under [triggers]");
+  assert.ok(rows.indexOf("REMINDER_MAX_PER_SIGNER = \"2\"") < rows.indexOf("[triggers]"));
+  assert.ok(/STAFF_API_KEY/.test(toml), "the staff secret is documented");
   assert.ok(!/(API_KEY|AUTH_TOKEN|ACCOUNT_SID)\s*=/.test(toml), "provider secrets never go in wrangler.toml");
   // Keys are sections in order: [vars] must not swallow the tables above it.
   assert.ok(rows.indexOf("[vars]") > rows.indexOf("[[migrations]]"));
@@ -3318,4 +3328,1227 @@ test("M4 a 502 says whether the text may have gone out, and only a plain refusal
     }
     t.mock.restoreAll();
   }
+});
+
+/* =========================================================================
+ * Phase 2: staff auth, staff list, 24-hour reminders, dashboard APIs.
+ * Everything is synthetic: made-up names, +1555555xxxx numbers, test keys.
+ * ========================================================================= */
+
+const HOUR_MS = 60 * 60 * 1000;
+const CLIENT_PHONE = "+15555550110";
+const SYNTHETIC_NAME = "Synthetic Client";
+// T0 is 10:00 AM EST (a normal send time). These are quiet in each zone.
+const T_EST_9PM = Date.UTC(2026, 11, 22, 2, 0, 0);
+const T_EDT_9PM = Date.UTC(2026, 6, 15, 1, 0, 0);
+
+function staffEnv(overrides = {}) {
+  return makeEnv({ STAFF_API_KEY: STAFF_KEY, ...overrides });
+}
+
+function staff(env, method, path, { json, key = STAFF_KEY, headers = {}, origin = PAGES_ORIGIN } = {}) {
+  const auth = key === null ? {} : { Authorization: "Bearer " + key };
+  return call(env, method, "/api/staff" + path, { json, origin, headers: { ...auth, ...headers } });
+}
+
+async function staffSessions(env) {
+  const res = await staff(env, "GET", "/sessions");
+  assert.equal(res.status, 200);
+  return res.json();
+}
+
+/** An invitation for a synthetic client with a client phone. */
+async function trackedInvite(env, fields = {}) {
+  return createInvite(env, {
+    prefill: { name: SYNTHETIC_NAME }, agencyName: "Sample Agency", clientPhone: CLIENT_PHONE, label: "ref-001", includeQp: true, ...fields
+  });
+}
+
+function quoBodies(calls) {
+  return calls.filter((c) => c.url === QUO_URL).map((c) => JSON.parse(c.init.body));
+}
+
+const CLIENT_REMINDER = "Friendly reminder: please sign your signature page — it only takes a minute.\n1. Tap the link below to open your form\n2. Draw your signature or tap Adopt Signature\n3. Tap Submit when done\n";
+const QP_REMINDER = "Friendly reminder: a PCP signature page is ready for your Section II signature.\n";
+const NP_REMINDER = "Friendly reminder: a PCP signature page is ready for your Section III (Service Order) signature.\n";
+
+/* ------------------------------------------------------------ quiet hours */
+
+test("isQuietHoursET: 9 PM to 8 AM Eastern, in both EST and EDT", () => {
+  const at = (iso) => isQuietHoursET(Date.parse(iso));
+  // EST (winter, UTC-5)
+  assert.equal(at("2026-12-21T15:00:00Z"), false, "10:00 AM EST");
+  assert.equal(at("2026-12-21T12:59:00Z"), true, "7:59 AM EST");
+  assert.equal(at("2026-12-21T13:00:00Z"), false, "8:00 AM EST");
+  assert.equal(at("2026-12-22T01:59:00Z"), false, "8:59 PM EST");
+  assert.equal(at("2026-12-22T02:00:00Z"), true, "9:00 PM EST");
+  assert.equal(at("2026-12-21T05:00:00Z"), true, "midnight EST (some runtimes say hour 24)");
+  assert.equal(at("2026-12-21T17:00:00Z"), false, "noon EST");
+  // EDT (summer, UTC-4)
+  assert.equal(at("2026-07-15T00:59:00Z"), false, "8:59 PM EDT");
+  assert.equal(at("2026-07-15T01:00:00Z"), true, "9:00 PM EDT");
+  assert.equal(at("2026-07-15T11:59:00Z"), true, "7:59 AM EDT");
+  assert.equal(at("2026-07-15T12:00:00Z"), false, "8:00 AM EDT");
+  assert.equal(at("2026-07-15T04:00:00Z"), true, "midnight EDT");
+  // The same UTC clock time differs between seasons: 01:30Z is quiet in July and in December.
+  assert.equal(at("2026-12-21T01:30:00Z"), false, "8:30 PM EST");
+  assert.equal(at("2026-07-15T01:30:00Z"), true, "9:30 PM EDT");
+  assert.equal(typeof isQuietHoursET(), "boolean", "defaults to now");
+});
+
+/* ------------------------------------------------------------------ CORS */
+
+test("a preflight allows the staff key headers", async () => {
+  const res = await call(makeEnv(), "OPTIONS", "/api/staff/sessions", { headers: { "Access-Control-Request-Method": "GET" } });
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("Access-Control-Allow-Headers"), "Content-Type, Authorization, X-Staff-Key");
+});
+
+/* ------------------------------------------------------------- staff auth */
+
+test("without STAFF_API_KEY every staff route answers 501, even with a key header", async () => {
+  const env = makeEnv();
+  const routes = [
+    ["GET", "/sessions"], ["POST", "/batch-invites"], ["POST", "/sessions/" + "A".repeat(32) + "/remind"],
+    ["POST", "/sessions/" + "A".repeat(32) + "/reminders"], ["POST", "/sessions/" + "A".repeat(32) + "/revoke"], ["GET", "/nothing"]
+  ];
+  for (const [method, path] of routes) {
+    const res = await staff(env, method, path, { json: method === "POST" ? {} : undefined });
+    assert.equal(res.status, 501, method + path);
+    assert.deepEqual(await res.json(), { ok: false, error: "Staff dashboard is not configured.", code: "staff_not_configured" });
+    assertApiHeaders(res, "staff 501");
+  }
+  assert.deepEqual(env.SESSION_STATE.names(), []);
+});
+
+test("a missing or wrong staff key is 401 and nothing is read or changed", async () => {
+  const env = staffEnv();
+  const wrong = [
+    { key: null }, { key: "" }, { key: "wrong-key" }, { key: STAFF_KEY + "x" }, { key: STAFF_KEY.slice(0, -1) },
+    { key: null, headers: { "X-Staff-Key": "wrong-key" } }, { key: null, headers: { "X-Staff-Key": "" } },
+    { key: null, headers: { Authorization: "Basic " + STAFF_KEY } }, { key: null, headers: { Authorization: STAFF_KEY } }
+  ];
+  for (const options of wrong) {
+    for (const [method, path] of [["GET", "/sessions"], ["POST", "/batch-invites"], ["POST", "/sessions/" + "A".repeat(32) + "/revoke"]]) {
+      const res = await staff(env, method, path, { ...options, json: method === "POST" ? { items: [{}] } : undefined });
+      assert.equal(res.status, 401, JSON.stringify(options) + method + path);
+      assert.deepEqual(await res.json(), { ok: false, error: "Unauthorized.", code: "unauthorized" });
+    }
+  }
+  assert.deepEqual(env.SESSION_STATE.names(), [], "nothing was created");
+});
+
+test("the staff key works as a Bearer token or as X-Staff-Key, and needs no Origin", async () => {
+  const env = staffEnv();
+  for (const options of [
+    { key: STAFF_KEY },
+    { key: null, headers: { "X-Staff-Key": STAFF_KEY } },
+    { key: null, headers: { Authorization: "bearer " + STAFF_KEY } },
+    { key: STAFF_KEY, origin: null },
+    { key: null, headers: { "X-Staff-Key": STAFF_KEY }, origin: null }
+  ]) {
+    const res = await staff(env, "GET", "/sessions", options);
+    assert.equal(res.status, 200, JSON.stringify(options));
+  }
+  const bad = await staff(env, "GET", "/sessions", { origin: "https://evil.example" });
+  assert.equal(bad.status, 403, "a browser page from another origin is still refused");
+  assert.equal(bad.headers.get("Access-Control-Allow-Origin"), null);
+});
+
+test("unknown staff routes and wrong methods are refused after the key is checked", async () => {
+  const env = staffEnv();
+  assert.equal((await staff(env, "GET", "/nothing")).status, 404);
+  assert.equal((await staff(env, "POST", "/sessions", { json: {} })).status, 405);
+  assert.equal((await staff(env, "GET", "/batch-invites")).status, 405);
+  assert.equal((await staff(env, "GET", "/sessions/" + "A".repeat(32) + "/revoke")).status, 405);
+  assert.equal((await staff(env, "POST", "/sessions/short/revoke", { json: {} })).status, 404);
+});
+
+/* ------------------------------------------------------ invites and index */
+
+test("clientPhone and label are optional, validated, stored privately and never returned", async () => {
+  const env = makeEnv();
+  const made = await trackedInvite(env);
+  assert.equal(JSON.stringify(made).includes(CLIENT_PHONE), false, "the create answer holds no number");
+  const state = await readSession(env, made.token);
+  assert.deepEqual(state.recipients, { client: CLIENT_PHONE });
+  assert.equal(state.label, "ref-001");
+  assert.equal(state.reminderPaused, false);
+  assert.deepEqual(state.remindersSent, { client: 0, qp: 0, np: 0 });
+  assert.equal(state.lastReminderAt, null);
+  assert.equal(state.stageEnteredAt, state.createdAt);
+  assert.equal(Date.parse(state.nextReminderAt), Date.parse(state.createdAt) + 24 * HOUR_MS);
+
+  const publicRes = await call(env, "GET", "/api/sessions/" + made.token);
+  const text = await publicRes.text();
+  assert.equal(text.includes(CLIENT_PHONE), false, "the public read never shows the number");
+  assert.equal(text.includes("ref-001"), false, "nor the label");
+  assert.deepEqual(Object.keys(JSON.parse(text)).filter((key) => !META_KEYS.concat(["ok", "prefill"]).includes(key)), []);
+
+  // Formats are normalized; blank is the same as absent; bad numbers are refused.
+  const formatted = await createInvite(env, { clientPhone: "(555) 555-0111" });
+  assert.deepEqual((await readSession(env, formatted.token)).recipients, { client: "+15555550111" });
+  const blank = await createInvite(env, { clientPhone: "  ", label: "" });
+  const blankState = await readSession(env, blank.token);
+  assert.equal(blankState.recipients, undefined);
+  assert.equal(blankState.label, undefined);
+  for (const clientPhone of ["12345", "not a number", 5555550100, {}]) {
+    const res = await invite(env, { clientPhone });
+    assert.equal(res.status, 400, String(clientPhone));
+  }
+  assert.equal((await invite(env, { label: 5 })).status, 400);
+  const long = await createInvite(env, { label: "L".repeat(80) });
+  assert.equal((await readSession(env, long.token)).label, "L".repeat(40));
+});
+
+test("the client number is dropped from the link once the client has signed", async () => {
+  const env = makeEnv();
+  const made = await trackedInvite(env);
+  assert.equal((await submitClient(env, made.token)).status, 200);
+  assert.equal((await readSession(env, made.token)).recipients, undefined);
+});
+
+test("with no staff key and no recipient numbers nothing is registered in the staff list", async () => {
+  const env = makeEnv();
+  const made = await createInvite(env, { prefill: { name: SYNTHETIC_NAME } });
+  assert.deepEqual(env.SESSION_STATE.names(), ["session:" + made.token]);
+  assert.equal((await readSession(env, made.token)).staffToken, undefined);
+  assert.equal((await readSession(env, made.token)).remindersSent, undefined);
+});
+
+test("a staff key, or any recipient number, registers the link in the staff list", async () => {
+  for (const [label, overrides, fields] of [
+    ["staff key", { STAFF_API_KEY: STAFF_KEY }, {}],
+    ["client phone", {}, { clientPhone: CLIENT_PHONE }],
+    ["qp phone", {}, { qpPhone: QP_PHONE }],
+    ["np phone", {}, { npPhone: NP_PHONE }],
+    ["notify phone", {}, { notifyPhone: NOTIFY_PHONE }]
+  ]) {
+    const env = makeEnv(overrides);
+    const made = await createInvite(env, fields);
+    const entries = await readStaffIndex(env);
+    assert.deepEqual(entries.map((entry) => entry.token), [made.token], label);
+    assert.ok(env.SESSION_STATE.names().includes("staff:index"), label);
+  }
+  // An uploaded Section I registers too.
+  const env = staffEnv();
+  const made = await createSession(env);
+  const [entry] = await readStaffIndex(env);
+  assert.equal(entry.token, made.token);
+  assert.equal(entry.status, "awaiting_qp");
+  assert.equal(entry.hasClientPdf, true);
+  assert.ok(entry.clientSignedAt);
+});
+
+test("the staff list holds only non-private operational fields", async () => {
+  const env = staffEnv();
+  const made = await trackedInvite(env, { prefill: { name: SYNTHETIC_NAME, dob: "1990-01-01", medicaidId: "MID000000", recordNumber: "REC123" }, qpPhone: QP_PHONE, notifyPhone: NOTIFY_PHONE, notifyEmail: NOTIFY_EMAIL });
+  const [entry] = await readStaffIndex(env);
+  assert.deepEqual(Object.keys(entry).sort(), [
+    "agencyName", "clientSignedAt", "completedAt", "createdAt", "expiresAt", "hasClientPdf", "hasCompletedPdf", "hasQpPdf",
+    "hasRecipientForCurrentStage", "includeNp", "includeQp", "label", "lastReminderAt", "nextReminderAt", "npSignedAt",
+    "qpSignedAt", "remindersSent", "reminderPaused", "revision", "revokedAt", "status", "token"
+  ].sort());
+  assert.equal(entry.token, made.token);
+  assert.equal(entry.label, "ref-001");
+  assert.equal(entry.agencyName, "Sample Agency");
+  assert.equal(entry.hasRecipientForCurrentStage, true);
+  const raw = rawStaffIndex(env);
+  for (const secret of [CLIENT_PHONE, QP_PHONE, NOTIFY_PHONE, NOTIFY_EMAIL, SYNTHETIC_NAME, "1990-01-01", "MID000000", "REC123"]) {
+    assert.equal(raw.includes(secret), false, "the staff list must not hold " + secret);
+  }
+  // Even a careless caller cannot put extra fields in: the store applies the whitelist again.
+  const stub = env.SESSION_STATE.get(env.SESSION_STATE.idFromName("staff:index"));
+  await stub.fetch("https://session-state/index-upsert", {
+    method: "POST",
+    body: JSON.stringify({ entry: { ...entry, phone: CLIENT_PHONE, prefill: { name: SYNTHETIC_NAME } } })
+  });
+  assert.equal(rawStaffIndex(env).includes(CLIENT_PHONE), false);
+  assert.equal(rawStaffIndex(env).includes(SYNTHETIC_NAME), false);
+});
+
+test("hasRecipientForCurrentStage follows the stage the link is waiting on", async () => {
+  const env = staffEnv();
+  const made = await trackedInvite(env, { includeQp: true, includeNp: true, qpPhone: QP_PHONE });
+  assert.equal((await readStaffIndex(env))[0].hasRecipientForCurrentStage, true, "client phone");
+  assert.equal((await submitClient(env, made.token)).status, 200);
+  assert.equal((await readStaffIndex(env))[0].hasRecipientForCurrentStage, true, "qp phone");
+  assert.equal((await complete(env, made.token)).status, 200);
+  const [entry] = await readStaffIndex(env);
+  assert.equal(entry.status, "awaiting_np");
+  assert.equal(entry.hasRecipientForCurrentStage, false, "no np phone");
+  assert.ok(entry.qpSignedAt);
+});
+
+test("a stage change resets the reminder clock, completion stops it, and counters are kept per stage", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const made = await createInvite(env, { includeQp: true, includeNp: true });
+  let state = await readSession(env, made.token);
+  assert.equal(state.stageEnteredAt, new Date(T0).toISOString());
+  t.mock.timers.setTime(T0 + 5 * HOUR_MS);
+  assert.equal((await submitClient(env, made.token)).status, 200);
+  state = await readSession(env, made.token);
+  assert.equal(state.stageEnteredAt, new Date(T0 + 5 * HOUR_MS).toISOString());
+  assert.equal(state.nextReminderAt, new Date(T0 + 29 * HOUR_MS).toISOString());
+  assert.equal(state.clientSignedAt, new Date(T0 + 5 * HOUR_MS).toISOString());
+  t.mock.timers.setTime(T0 + 6 * HOUR_MS);
+  assert.equal((await complete(env, made.token)).status, 200);
+  state = await readSession(env, made.token);
+  assert.equal(state.status, "awaiting_np");
+  assert.equal(state.nextReminderAt, new Date(T0 + 30 * HOUR_MS).toISOString());
+  t.mock.timers.setTime(T0 + 7 * HOUR_MS);
+  assert.equal((await completeNp(env, made.token, await npSigned(DUAL))).status, 200);
+  state = await readSession(env, made.token);
+  assert.equal(state.status, "completed");
+  assert.equal(state.nextReminderAt, null);
+  const [entry] = await readStaffIndex(env);
+  assert.equal(entry.status, "completed");
+  assert.equal(entry.nextReminderAt, null);
+  assert.ok(entry.completedAt && entry.clientSignedAt && entry.qpSignedAt && entry.npSignedAt);
+  assert.equal(entry.hasCompletedPdf, true);
+});
+
+test("the staff list is capped at 200 entries and prunes the oldest expired or revoked first", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const stub = env.SESSION_STATE.get(env.SESSION_STATE.idFromName("staff:index"));
+  const upsert = (entry) => stub.fetch("https://session-state/index-upsert", { method: "POST", body: JSON.stringify({ entry }) });
+  const entryAt = (n, extra = {}) => ({
+    token: "T" + String(n).padStart(31, "0"), status: "awaiting_client",
+    createdAt: new Date(T0 + n * 1000).toISOString(), expiresAt: new Date(T0 + 7 * DAY_MS).toISOString(), ...extra
+  });
+  await upsert(entryAt(0));                                   // oldest, but still open
+  await upsert(entryAt(1, { status: "revoked" }));            // oldest inactive
+  for (let n = 2; n <= 199; n++) await upsert(entryAt(n));
+  assert.equal((await readStaffIndex(env)).length, 200);
+  await upsert(entryAt(200));
+  let tokens = (await readStaffIndex(env)).map((entry) => entry.token);
+  assert.equal(tokens.length, 200);
+  assert.ok(!tokens.includes(entryAt(1).token), "the oldest revoked entry went first");
+  assert.ok(tokens.includes(entryAt(0).token), "an older open entry stays");
+  await upsert(entryAt(201));
+  tokens = (await readStaffIndex(env)).map((entry) => entry.token);
+  assert.equal(tokens.length, 201, "open links are never evicted, so the list may pass the cap");
+  assert.ok(tokens.includes(entryAt(0).token), "the oldest open entry stays");
+  assert.ok(tokens.includes(entryAt(201).token), "the entry just written is never the one pruned");
+  // An update of an existing entry replaces it rather than adding one.
+  await upsert(entryAt(201, { status: "completed" }));
+  assert.equal((await readStaffIndex(env)).length, 201);
+  // Once a completed entry exists, it is the one pruned for room.
+  await upsert(entryAt(202));
+  tokens = (await readStaffIndex(env)).map((entry) => entry.token);
+  assert.ok(!tokens.includes(entryAt(201).token), "the completed entry is pruned before any open one");
+  assert.ok(tokens.includes(entryAt(0).token));
+});
+
+test("when a link expires, its alarm marks it expired in the staff list", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const open = await createInvite(env);
+  const done = await createInvite(env, { includeQp: true });
+  await submitClient(env, done.token);
+  t.mock.timers.setTime(T0 + 7 * DAY_MS + 1000);
+  await env.SESSION_STATE.runAlarms();
+  const entries = Object.fromEntries((await readStaffIndex(env)).map((entry) => [entry.token, entry]));
+  assert.equal(entries[open.token].status, "expired");
+  assert.equal(entries[done.token].status, "expired", "an unfinished link that ran out is expired");
+  assert.equal(await readSession(env, open.token), null);
+  const list = await staffSessions(env);
+  assert.deepEqual(list.sessions.map((row) => row.badge), ["Expired", "Expired"]);
+  assert.ok(list.sessions.every((row) => row.activeUrl === null && row.clientUrl === null));
+  // The list itself goes once every link in it is long gone.
+  t.mock.timers.setTime(T0 + 9 * DAY_MS);
+  await env.SESSION_STATE.runAlarms();
+  assert.deepEqual(env.SESSION_STATE.names(), []);
+});
+
+test("a completed link that expires stays Completed in the staff list", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const made = await createInvite(env, { includeQp: false });
+  assert.equal((await submitClient(env, made.token)).status, 200);
+  t.mock.timers.setTime(T0 + 7 * DAY_MS + 1000);
+  await env.SESSION_STATE.runAlarms();
+  assert.equal((await staffSessions(env)).sessions[0].badge, "Completed");
+});
+
+/* ------------------------------------------------------------- staff list */
+
+test("GET /api/staff/sessions gives badges, stages and links, newest first", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv({ SMS_ENABLED: "true", ...QUO_KEYS, REMINDER_INTERVAL_HOURS: "12", REMINDER_MAX_PER_SIGNER: "3" });
+  const a = await createInvite(env, { includeQp: true, includeNp: true, label: "a" });
+  t.mock.timers.setTime(T0 + 1000);
+  const b = await createInvite(env, { includeQp: true, includeNp: true, label: "b" });
+  await submitClient(env, b.token);
+  t.mock.timers.setTime(T0 + 2000);
+  const c = await createInvite(env, { includeQp: true, includeNp: true, label: "c" });
+  await submitClient(env, c.token);
+  await complete(env, c.token);
+  t.mock.timers.setTime(T0 + 3000);
+  const d = await createInvite(env, { includeQp: false, label: "d" });
+  await submitClient(env, d.token);
+  t.mock.timers.setTime(T0 + 4000);
+  const e = await createInvite(env, { label: "e" });
+  assert.equal((await staff(env, "POST", "/sessions/" + e.token + "/revoke", { json: {} })).status, 200);
+
+  const body = await staffSessions(env);
+  assert.equal(body.smsEnabled, true);
+  assert.equal(body.smsConfigured, true);
+  assert.equal(body.quietHoursNow, false);
+  assert.equal(body.reminderIntervalHours, 12);
+  assert.equal(body.reminderMaxPerSigner, 3);
+  assert.deepEqual(body.sessions.map((row) => row.label), ["e", "d", "c", "b", "a"], "newest first");
+  assert.deepEqual(body.sessions.map((row) => row.badge), ["Revoked", "Completed", "Waiting on NP", "Waiting on QP", "Sent"]);
+  const [revoked, completed, waitingNp, waitingQp, sent] = body.sessions;
+  assert.equal(sent.activeStage, "client");
+  assert.equal(sent.activeUrl, APP_URL + "#client=" + a.token);
+  assert.equal(sent.clientUrl, APP_URL + "#client=" + a.token);
+  assert.equal(sent.qpUrl, APP_URL + "#qp=" + a.token);
+  assert.equal(sent.npUrl, APP_URL + "#np=" + a.token);
+  assert.equal(waitingQp.activeStage, "qp");
+  assert.equal(waitingQp.activeUrl, APP_URL + "#qp=" + b.token);
+  assert.equal(waitingNp.activeStage, "np");
+  assert.equal(waitingNp.activeUrl, APP_URL + "#np=" + c.token);
+  assert.equal(completed.activeStage, null);
+  assert.equal(completed.activeUrl, null);
+  assert.equal(completed.qpUrl, null, "no QP section on this link");
+  for (const row of [revoked, completed]) assert.equal(row.clientUrl, null);
+  assert.equal(revoked.status, "revoked");
+  assert.ok(revoked.revokedAt);
+  assert.ok(!JSON.stringify(body).includes(SYNTHETIC_NAME));
+});
+
+test("the staff list is empty before any link, and reports quiet hours and SMS off", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T_EST_9PM });
+  const env = staffEnv();
+  assert.deepEqual(await staffSessions(env), {
+    ok: true, smsEnabled: false, smsConfigured: false, quietHoursNow: true,
+    reminderIntervalHours: 24, reminderMaxPerSigner: 2, sessions: []
+  });
+});
+
+/* --------------------------------------------------------- manual remind */
+
+const remind = (env, token, json = {}) => staff(env, "POST", "/sessions/" + token + "/remind", { json });
+
+test("a manual reminder is refused with 501 sms_disabled while server texting is off", async (t) => {
+  const calls = stubFetch(t);
+  const env = staffEnv({ ...QUO_KEYS });
+  const made = await trackedInvite(env);
+  const res = await remind(env, made.token);
+  assert.equal(res.status, 501);
+  assert.equal((await res.json()).code, "sms_disabled");
+  assert.equal(calls.length, 0);
+  // Enabled but with no provider keys is its own answer.
+  const env2 = staffEnv({ SMS_ENABLED: "true" });
+  const made2 = await trackedInvite(env2);
+  const res2 = await remind(env2, made2.token);
+  assert.equal(res2.status, 501);
+  assert.equal((await res2.json()).code, "sms_not_configured");
+});
+
+test("a manual reminder texts the waiting stage with the zero-PHI message and counts it", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env, { includeNp: true, qpPhone: QP_PHONE, npPhone: NP_PHONE });
+  let res = await remind(env, made.token);
+  assert.equal(res.status, 200);
+  let body = await res.json();
+  assert.equal(body.stage, "client");
+  assert.deepEqual(body.remindersSent, { client: 1, qp: 0, np: 0 });
+  assert.equal(body.lastReminderAt, new Date(T0).toISOString());
+  assert.equal(body.nextReminderAt, new Date(T0 + 24 * HOUR_MS).toISOString());
+  assert.deepEqual(quoBodies(calls)[0], {
+    content: CLIENT_REMINDER + APP_URL + "#client=" + made.token, from: QUO_KEYS.QUO_FROM_NUMBER, to: [CLIENT_PHONE]
+  });
+  assert.equal(calls[0].init.headers.Authorization, QUO_KEYS.QUO_API_KEY);
+  for (const text of quoBodies(calls).map((b) => b.content)) assert.equal(text.includes(SYNTHETIC_NAME), false);
+
+  assert.equal((await submitClient(env, made.token)).status, 200);
+  calls.length = 0;
+  res = await remind(env, made.token);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).stage, "qp");
+  assert.deepEqual(quoBodies(calls)[0], {
+    content: QP_REMINDER + APP_URL + "#qp=" + made.token, from: QUO_KEYS.QUO_FROM_NUMBER, to: [QP_PHONE]
+  });
+  assert.equal((await complete(env, made.token)).status, 200);
+  calls.length = 0;
+  res = await remind(env, made.token);
+  body = await res.json();
+  assert.equal(body.stage, "np");
+  assert.equal(quoBodies(calls)[0].content, NP_REMINDER + APP_URL + "#np=" + made.token);
+  assert.deepEqual(quoBodies(calls)[0].to, [NP_PHONE]);
+  assert.deepEqual(body.remindersSent, { client: 1, qp: 1, np: 1 }, "each signer stage counts on its own");
+  const [entry] = await readStaffIndex(env);
+  assert.deepEqual(entry.remindersSent, { client: 1, qp: 1, np: 1 });
+  assert.equal(entry.lastReminderAt, new Date(T0).toISOString());
+});
+
+test("a manual reminder works through Twilio and may name another number with `to`", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t, () => new Response("{}", { status: 201 }));
+  const env = staffEnv(TWILIO_ENV);
+  const made = await trackedInvite(env);
+  const res = await remind(env, made.token, { to: "(555) 555-0199" });
+  assert.equal(res.status, 200);
+  assert.equal(new URLSearchParams(calls[0].init.body).get("To"), "+15555550199");
+  assert.ok(new URLSearchParams(calls[0].init.body).get("Body").startsWith(CLIENT_REMINDER));
+  assert.equal((await staff(env, "POST", "/sessions/" + made.token + "/remind", { json: { to: "nope" } })).status, 400);
+});
+
+test("a manual reminder stops at two per signer (409 reminder_limit)", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  assert.equal((await remind(env, made.token)).status, 200);
+  assert.equal((await remind(env, made.token)).status, 200);
+  const res = await remind(env, made.token);
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).code, "reminder_limit");
+  assert.equal(quoBodies(calls).length, 2);
+  const [entry] = await readStaffIndex(env);
+  assert.deepEqual(entry.remindersSent, { client: 2, qp: 0, np: 0 });
+  assert.equal(entry.nextReminderAt, null, "no third reminder is scheduled");
+});
+
+test("REMINDER_MAX_PER_SIGNER and REMINDER_INTERVAL_HOURS change the cap and the spacing", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  stubFetch(t);
+  const env = staffEnv({ ...QUO_ENV, REMINDER_MAX_PER_SIGNER: "3", REMINDER_INTERVAL_HOURS: "6" });
+  const made = await trackedInvite(env);
+  assert.equal(Date.parse((await readSession(env, made.token)).nextReminderAt), T0 + 6 * HOUR_MS);
+  for (let n = 0; n < 3; n++) assert.equal((await remind(env, made.token)).status, 200);
+  assert.equal((await remind(env, made.token)).status, 409);
+});
+
+test("a manual reminder is refused for paused, completed, revoked, expired, unknown and recipient-less links", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const code = async (token) => { const res = await remind(env, token); return [res.status, (await res.json()).code]; };
+
+  const paused = await trackedInvite(env);
+  await staff(env, "POST", "/sessions/" + paused.token + "/reminders", { json: { paused: true } });
+  assert.deepEqual(await code(paused.token), [409, "reminders_paused"]);
+
+  const finished = await trackedInvite(env, { includeQp: false });
+  await submitClient(env, finished.token);
+  assert.deepEqual(await code(finished.token), [409, "completed"]);
+
+  const revoked = await trackedInvite(env);
+  await staff(env, "POST", "/sessions/" + revoked.token + "/revoke", { json: {} });
+  assert.deepEqual(await code(revoked.token), [409, "revoked"]);
+
+  const noPhone = await createInvite(env, {});
+  assert.deepEqual(await code(noPhone.token), [409, "no_recipient"]);
+  assert.equal((await remind(env, noPhone.token, { to: NOTIFY_PHONE })).status, 200, "a number typed by staff is enough");
+
+  const lapsing = await trackedInvite(env);
+  t.mock.timers.setTime(T0 + 7 * DAY_MS + 1000);
+  assert.deepEqual(await code(lapsing.token), [409, "expired"]);
+
+  assert.deepEqual(await code("Q".repeat(32)), [404, "not_found"]);
+  assert.equal((await staff(env, "POST", "/sessions/short/remind", { json: {} })).status, 404);
+  assert.equal(quoBodies(calls).length, 1, "only the typed-number reminder was sent");
+});
+
+test("a manual reminder in quiet hours needs overrideQuietHours: true", async (t) => {
+  for (const [label, at] of [["EST", T_EST_9PM], ["EDT", T_EDT_9PM]]) {
+    t.mock.timers.enable({ apis: ["Date"], now: at });
+    const calls = stubFetch(t);
+    const env = staffEnv(QUO_ENV);
+    const made = await trackedInvite(env);
+    for (const bad of [{}, { overrideQuietHours: false }, { overrideQuietHours: "true" }, { overrideQuietHours: 1 }]) {
+      const res = await remind(env, made.token, bad);
+      assert.equal(res.status, 409, label);
+      assert.equal((await res.json()).code, "quiet_hours", label);
+    }
+    assert.equal(calls.length, 0, label);
+    const res = await remind(env, made.token, { overrideQuietHours: true });
+    assert.equal(res.status, 200, label);
+    assert.equal(quoBodies(calls).length, 1, label);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+test("a reminder the provider refuses is not counted, and the try can be repeated", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  t.mock.method(console, "error", () => {});
+  let status = 400;
+  stubFetch(t, () => new Response("{}", { status }));
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const res = await remind(env, made.token);
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).code, "sms_failed");
+  let state = await readSession(env, made.token);
+  assert.deepEqual(state.remindersSent, { client: 0, qp: 0, np: 0 });
+  assert.equal(state.sms.reserved, 0, "the slot was given back");
+  status = 202;
+  assert.equal((await remind(env, made.token)).status, 200);
+  state = await readSession(env, made.token);
+  assert.deepEqual(state.remindersSent, { client: 1, qp: 0, np: 0 });
+});
+
+test("a reminder whose delivery is uncertain still counts, so it is never sent twice", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  t.mock.method(console, "error", () => {});
+  stubFetch(t, () => new Response("{}", { status: 503 }));
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const res = await remind(env, made.token);
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).code, "sms_uncertain");
+  assert.deepEqual((await readSession(env, made.token)).remindersSent, { client: 1, qp: 0, np: 0 });
+});
+
+test("a reminder number is counted once however many times it is recorded or reserved", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const stub = env.SESSION_STATE.get(env.SESSION_STATE.idFromName("session:" + made.token));
+  const act = async (action, payload) => (await stub.fetch("https://session-state/" + action, { method: "POST", body: JSON.stringify(payload) })).json();
+  const record = { stage: "client", n: 1, result: "sent", intervalMs: 24 * HOUR_MS, maxPerSigner: 2 };
+  await act("remind-record", record);
+  await act("remind-record", record);
+  assert.deepEqual((await readSession(env, made.token)).remindersSent, { client: 1, qp: 0, np: 0 });
+  // A record for a stage the link has left changes nothing.
+  assert.equal((await act("remind-record", { ...record, stage: "qp", n: 1 })).outcome, "moved");
+  // Two callers reserving the same reminder: the second is told it is pending, so one text goes out.
+  const reserve = { status: "awaiting_client", operationId: "remind:client:2", max: 5 };
+  assert.equal((await act("sms-reserve", reserve)).outcome, "reserved");
+  assert.equal((await act("sms-reserve", reserve)).outcome, "pending");
+});
+
+test("reminders share the per-link and daily text allowances", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  stubFetch(t);
+  const env = staffEnv({ ...QUO_ENV, SMS_DAILY_LIMIT: "1", REMINDER_MAX_PER_SIGNER: "10" });
+  const a = await trackedInvite(env);
+  assert.equal((await remind(env, a.token)).status, 200);
+  const daily = await remind(env, a.token);
+  assert.equal(daily.status, 429, "the daily limit of 1 is used up");
+  assert.deepEqual((await readSession(env, a.token)).remindersSent, { client: 1, qp: 0, np: 0 });
+
+  const env2 = staffEnv({ ...QUO_ENV, REMINDER_MAX_PER_SIGNER: "10" });
+  const b = await trackedInvite(env2);
+  for (let n = 0; n < 5; n++) assert.equal((await remind(env2, b.token)).status, 200);
+  assert.equal((await remind(env2, b.token)).status, 429, "five texts per link");
+});
+
+/* ------------------------------------------------------- pause and resume */
+
+test("pausing stops automatic reminders and resuming restarts the clock", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const pause = (paused) => staff(env, "POST", "/sessions/" + made.token + "/reminders", { json: { paused } });
+  let res = await pause(true);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).reminderPaused, true);
+  assert.equal((await readStaffIndex(env))[0].reminderPaused, true);
+  assert.equal((await staffSessions(env)).sessions[0].reminderPaused, true);
+  t.mock.timers.setTime(T0 + 30 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  assert.equal(calls.length, 0, "paused: nothing is sent when due");
+
+  res = await pause(false);
+  const body = await res.json();
+  assert.equal(body.reminderPaused, false);
+  assert.equal(body.nextReminderAt, new Date(T0 + 54 * HOUR_MS).toISOString(), "a full interval after resuming, not a burst");
+  assert.equal((await readStaffIndex(env))[0].reminderPaused, false);
+  t.mock.timers.setTime(T0 + 54 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 1 });
+});
+
+test("resuming keeps a reminder time that is still ahead", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const made = await trackedInvite(env);
+  const url = "/sessions/" + made.token + "/reminders";
+  await staff(env, "POST", url, { json: { paused: true } });
+  t.mock.timers.setTime(T0 + HOUR_MS);
+  const body = await (await staff(env, "POST", url, { json: { paused: false } })).json();
+  assert.equal(body.nextReminderAt, new Date(T0 + 24 * HOUR_MS).toISOString());
+});
+
+test("pause needs a boolean and an open link", async () => {
+  const env = staffEnv();
+  const made = await trackedInvite(env, { includeQp: false });
+  const url = "/sessions/" + made.token + "/reminders";
+  for (const paused of [undefined, "true", 1, null]) {
+    assert.equal((await staff(env, "POST", url, { json: paused === undefined ? {} : { paused } })).status, 400, String(paused));
+  }
+  assert.equal((await staff(env, "POST", "/sessions/" + "Z".repeat(32) + "/reminders", { json: { paused: true } })).status, 404);
+  await submitClient(env, made.token);
+  const closed = await staff(env, "POST", url, { json: { paused: true } });
+  assert.equal(closed.status, 409);
+  assert.equal((await closed.json()).code, "closed");
+});
+
+/* ------------------------------------------------------------------ revoke */
+
+test("revoking ends the link: PDFs deleted, reads refused, reminders stopped, list says Revoked", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env, { includeNp: true, qpPhone: QP_PHONE });
+  await submitClient(env, made.token);
+  await complete(env, made.token);
+  assert.ok(env.SESSIONS.keys().length >= 2, "client and QP copies are staged");
+  const res = await staff(env, "POST", "/sessions/" + made.token + "/revoke", { json: {} });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, "revoked");
+  assert.equal(body.revokedAt, new Date(T0).toISOString());
+  assert.deepEqual(env.SESSIONS.keys(), [], "every staged PDF is gone from KV");
+
+  for (const [method, path, json] of [
+    ["GET", "/api/sessions/" + made.token], ["GET", "/api/sessions/" + made.token + "/pdf?stage=client"],
+    ["POST", "/api/sessions/" + made.token + "/complete-np", { pdfBase64: toBase64(await npSigned(DUAL)) }],
+    ["POST", "/api/sessions/" + made.token + "/sms", { to: NP_PHONE }]
+  ]) {
+    const answer = await call(env, method, path, { json });
+    assert.equal(answer.status, 410, method + path);
+    assert.equal((await answer.json()).status, "revoked");
+  }
+  const state = await readSession(env, made.token);
+  assert.equal(state.status, "revoked");
+  assert.equal(state.nextReminderAt, null);
+  for (const gone of ["prefill", "recipients", "qpPhone", "npPhone", "notifyPhone"]) assert.equal(state[gone], undefined, gone);
+  const [entry] = await readStaffIndex(env);
+  assert.equal(entry.status, "revoked");
+  assert.equal(entry.revokedAt, new Date(T0).toISOString());
+  assert.equal(entry.hasClientPdf, false);
+  assert.equal(entry.nextReminderAt, null);
+  assert.equal((await staffSessions(env)).sessions[0].badge, "Revoked");
+
+  // No reminder of any kind goes out, now or later.
+  calls.length = 0;   // the earlier handoff text to the QP is not a reminder
+  t.mock.timers.setTime(T0 + 3 * DAY_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  assert.equal(calls.length, 0);
+  // Revoking twice is fine, and a late upload cannot revive it.
+  assert.equal((await staff(env, "POST", "/sessions/" + made.token + "/revoke", { json: {} })).status, 200);
+  assert.equal((await completeNp(env, made.token, await npSigned(DUAL))).status, 410);
+});
+
+test("a revoked link's state is deleted at its expiry like any other", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const made = await createInvite(env);
+  await staff(env, "POST", "/sessions/" + made.token + "/revoke", { json: {} });
+  t.mock.timers.setTime(T0 + 7 * DAY_MS + 1000);
+  await env.SESSION_STATE.runAlarms();
+  assert.equal(await readSession(env, made.token), null);
+  assert.equal((await staffSessions(env)).sessions[0].badge, "Revoked", "the list still says why it is gone");
+});
+
+test("revoking a link that does not exist is 404", async () => {
+  const env = staffEnv();
+  assert.equal((await staff(env, "POST", "/sessions/" + "Y".repeat(32) + "/revoke", { json: {} })).status, 404);
+});
+
+test("revoking a completed link deletes the finished PDF", async () => {
+  const env = staffEnv();
+  const made = await createSession(env);
+  assert.equal((await complete(env, made.token)).status, 200);
+  assert.ok((await completedPdfBytes(env, made.token)));
+  assert.equal((await staff(env, "POST", "/sessions/" + made.token + "/revoke", { json: {} })).status, 200);
+  assert.deepEqual(env.SESSIONS.keys(), []);
+  assert.equal((await pdfOf(env, made.token, "completed")).status, 410);
+});
+
+/* ------------------------------------------------- scheduled auto-reminders */
+
+test("scheduled does nothing while server texting is off or has no provider", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 + 3 * DAY_MS });
+  const calls = stubFetch(t);
+  for (const overrides of [{}, { ...QUO_KEYS }, { SMS_ENABLED: "true" }, { SMS_ENABLED: "TRUE", ...QUO_KEYS }]) {
+    const env = staffEnv(overrides);
+    await trackedInvite(env);
+    assert.deepEqual(await worker.scheduled({ cron: "0 * * * *" }, env, ctx), { ok: true, skipped: "sms_disabled", sent: 0 });
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("scheduled does nothing in quiet hours (EST and EDT), then sends when they end", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  await trackedInvite(env);
+  t.mock.timers.setTime(T_EST_9PM);   // due long ago, but 9 PM EST
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, skipped: "quiet_hours", sent: 0 });
+  t.mock.timers.setTime(Date.UTC(2026, 11, 23, 12, 59, 0)); // 7:59 AM EST
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, skipped: "quiet_hours", sent: 0 });
+  assert.equal(calls.length, 0);
+  t.mock.timers.setTime(Date.UTC(2026, 11, 23, 13, 0, 0)); // 8:00 AM EST
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 1 });
+  assert.equal(calls.length, 1);
+
+  // Summer: the same rule, an hour earlier on the UTC clock.
+  const summer = staffEnv(QUO_ENV);
+  t.mock.timers.setTime(Date.UTC(2026, 6, 10, 15, 0, 0));
+  await trackedInvite(summer);
+  t.mock.timers.setTime(T_EDT_9PM);
+  assert.deepEqual(await worker.scheduled({}, summer, ctx), { ok: true, skipped: "quiet_hours", sent: 0 });
+  t.mock.timers.setTime(Date.UTC(2026, 6, 15, 12, 0, 0)); // 8:00 AM EDT
+  assert.deepEqual(await worker.scheduled({}, summer, ctx), { ok: true, sent: 1 });
+});
+
+test("scheduled sends one reminder per due link after 24 hours, never early, at most twice per stage", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const run = () => worker.scheduled({ cron: "0 * * * *" }, env, ctx);
+
+  t.mock.timers.setTime(T0 + 24 * HOUR_MS - 1);
+  assert.deepEqual(await run(), { ok: true, sent: 0 }, "not due yet");
+  t.mock.timers.setTime(T0 + 24 * HOUR_MS);
+  assert.deepEqual(await run(), { ok: true, sent: 1 });
+  assert.deepEqual(quoBodies(calls)[0], {
+    content: CLIENT_REMINDER + APP_URL + "#client=" + made.token, from: QUO_KEYS.QUO_FROM_NUMBER, to: [CLIENT_PHONE]
+  });
+  assert.deepEqual(await run(), { ok: true, sent: 0 }, "the same hour again sends nothing");
+  let entry = (await readStaffIndex(env))[0];
+  assert.deepEqual(entry.remindersSent, { client: 1, qp: 0, np: 0 });
+  assert.equal(entry.lastReminderAt, new Date(T0 + 24 * HOUR_MS).toISOString());
+  assert.equal(entry.nextReminderAt, new Date(T0 + 48 * HOUR_MS).toISOString());
+
+  t.mock.timers.setTime(T0 + 48 * HOUR_MS);
+  assert.deepEqual(await run(), { ok: true, sent: 1 });
+  entry = (await readStaffIndex(env))[0];
+  assert.deepEqual(entry.remindersSent, { client: 2, qp: 0, np: 0 });
+  assert.equal(entry.nextReminderAt, null, "the cap is reached: nothing more is scheduled");
+  t.mock.timers.setTime(T0 + 6 * DAY_MS);
+  assert.deepEqual(await run(), { ok: true, sent: 0 });
+  assert.equal(quoBodies(calls).length, 2);
+});
+
+test("scheduled reminds the stage the link is waiting on, with each stage's own count", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env, { includeNp: true, qpPhone: QP_PHONE, npPhone: NP_PHONE });
+  const run = () => worker.scheduled({}, env, ctx);
+  t.mock.timers.setTime(T0 + 24 * HOUR_MS);
+  await run();
+  await submitClient(env, made.token);   // the QP clock starts now
+  t.mock.timers.setTime(T0 + 47 * HOUR_MS);
+  assert.deepEqual(await run(), { ok: true, sent: 0 }, "the new stage waits a full interval");
+  t.mock.timers.setTime(T0 + 48 * HOUR_MS);
+  assert.deepEqual(await run(), { ok: true, sent: 1 });
+  assert.deepEqual(quoBodies(calls).pop(), {
+    content: QP_REMINDER + APP_URL + "#qp=" + made.token, from: QUO_KEYS.QUO_FROM_NUMBER, to: [QP_PHONE]
+  });
+  await complete(env, made.token);
+  t.mock.timers.setTime(T0 + 72 * HOUR_MS);
+  assert.deepEqual(await run(), { ok: true, sent: 1 });
+  assert.deepEqual(quoBodies(calls).pop(), {
+    content: NP_REMINDER + APP_URL + "#np=" + made.token, from: QUO_KEYS.QUO_FROM_NUMBER, to: [NP_PHONE]
+  });
+  assert.deepEqual((await readStaffIndex(env))[0].remindersSent, { client: 1, qp: 1, np: 1 });
+});
+
+test("scheduled skips paused, completed, revoked, expired and recipient-less links", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const paused = await trackedInvite(env);
+  await staff(env, "POST", "/sessions/" + paused.token + "/reminders", { json: { paused: true } });
+  const done = await trackedInvite(env, { includeQp: false });
+  await submitClient(env, done.token);
+  const revoked = await trackedInvite(env);
+  await staff(env, "POST", "/sessions/" + revoked.token + "/revoke", { json: {} });
+  await createInvite(env, {});   // no phone at all
+  const live = await trackedInvite(env);
+  t.mock.timers.setTime(T0 + 25 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 1 });
+  assert.deepEqual(quoBodies(calls).map((b) => b.content), [CLIENT_REMINDER + APP_URL + "#client=" + live.token]);
+
+  const lapsing = staffEnv(QUO_ENV);
+  await trackedInvite(lapsing);
+  t.mock.timers.setTime(T0 + 25 * HOUR_MS + 7 * DAY_MS);
+  assert.deepEqual(await worker.scheduled({}, lapsing, ctx), { ok: true, sent: 0 }, "an expired link gets nothing");
+});
+
+test("scheduled sends nothing past the daily limit and stops asking", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv({ ...QUO_ENV, SMS_DAILY_LIMIT: "2" });
+  for (let n = 0; n < 4; n++) await trackedInvite(env);
+  t.mock.timers.setTime(T0 + 24 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 2 });
+  assert.equal(quoBodies(calls).length, 2);
+  const left = (await readStaffIndex(env)).filter((entry) => entry.remindersSent.client === 0);
+  assert.equal(left.length, 2, "the other two stay due for the next run");
+});
+
+test("scheduled counts the per-link text cap and leaves a link at its cap alone", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  stubFetch(t);
+  const env = staffEnv({ ...QUO_ENV, REMINDER_MAX_PER_SIGNER: "10", REMINDER_INTERVAL_HOURS: "1" });
+  const made = await trackedInvite(env);
+  let total = 0;
+  for (let hour = 1; hour <= 8; hour++) {
+    t.mock.timers.setTime(T0 + hour * HOUR_MS);
+    total += (await worker.scheduled({}, env, ctx)).sent;
+  }
+  assert.equal(total, 5, "five texts per link, reminders included");
+  assert.deepEqual((await readSession(env, made.token)).remindersSent, { client: 5, qp: 0, np: 0 });
+});
+
+test("a refused automatic reminder is not counted and is tried again one interval later", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  t.mock.method(console, "error", () => {});
+  let status = 400;
+  stubFetch(t, () => new Response("{}", { status }));
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  t.mock.timers.setTime(T0 + 24 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  let state = await readSession(env, made.token);
+  assert.deepEqual(state.remindersSent, { client: 0, qp: 0, np: 0 });
+  assert.equal(state.nextReminderAt, new Date(T0 + 48 * HOUR_MS).toISOString());
+  status = 202;
+  t.mock.timers.setTime(T0 + 48 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 1 });
+});
+
+test("scheduled survives a provider that throws and never leaks the numbers into logs", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const logged = [];
+  t.mock.method(console, "error", (...args) => logged.push(args.join(" ")));
+  t.mock.method(globalThis, "fetch", async () => { throw new Error("network down " + CLIENT_PHONE); });
+  const env = staffEnv(QUO_ENV);
+  await trackedInvite(env);
+  t.mock.timers.setTime(T0 + 24 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  assert.equal(logged.join("\n").includes(CLIENT_PHONE), false);
+  assert.equal(logged.join("\n").includes(SYNTHETIC_NAME), false);
+});
+
+test("scheduled without a staff list has nothing to do", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = makeEnv(QUO_ENV);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  assert.equal(calls.length, 0);
+});
+
+/* ------------------------------------------------------------ batch invites */
+
+const batch = (env, json, options) => staff(env, "POST", "/batch-invites", { json, ...options });
+
+test("batch-invites creates every link and reports sms_disabled when texting is off", async (t) => {
+  const calls = stubFetch(t);
+  const env = staffEnv();
+  const res = await batch(env, {
+    sendSms: true,
+    items: [
+      { prefill: { name: "Synthetic Client A" }, clientPhone: CLIENT_PHONE, label: "one" },
+      { prefill: { name: "Synthetic Client B" }, label: "two" },
+      { agencyName: "Sample Agency", includeQp: false }
+    ]
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.smsNotification, { configured: false, sent: false, reason: "sms_disabled" });
+  assert.equal(body.created, 3);
+  assert.equal(body.failed, 0);
+  for (const row of body.results) {
+    assert.equal(row.ok, true);
+    assert.match(row.token, TOKEN_SHAPE);
+    assert.equal(row.clientUrl, APP_URL + "#client=" + row.token);
+    assert.equal(row.status, "awaiting_client");
+    assert.equal((await meta(env, row.token)).status, "awaiting_client");
+  }
+  assert.deepEqual(body.results.map((row) => row.label), ["one", "two", ""]);
+  assert.equal(calls.length, 0);
+  assert.equal((await readStaffIndex(env)).length, 3);
+  assert.equal(JSON.stringify(body).includes(CLIENT_PHONE), false);
+  assert.equal(rawStaffIndex(env).includes("Synthetic Client"), false);
+  // Without sendSms the answer is the same.
+  const quiet = await (await batch(env, { items: [{}] })).json();
+  assert.equal(quiet.smsNotification.reason, "sms_disabled");
+  assert.equal(quiet.created, 1);
+});
+
+test("batch-invites texts the clients who have a number when sendSms is true", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const body = await (await batch(env, {
+    sendSms: true,
+    items: [{ clientPhone: CLIENT_PHONE }, {}, { clientPhone: "(555) 555-0111" }]
+  })).json();
+  assert.deepEqual(body.smsNotification, { configured: true, sent: true, provider: "quo", count: 2 });
+  assert.deepEqual(body.results.map((row) => row.smsSent), [true, undefined, true]);
+  const texts = quoBodies(calls);
+  assert.equal(texts.length, 2);
+  assert.deepEqual(texts.map((b) => b.to[0]), [CLIENT_PHONE, "+15555550111"]);
+  assert.equal(texts[0].content, "Hi! Please sign your signature page — it only takes a minute:\n1. Tap the link below to open your form\n2. Draw your signature or tap Adopt Signature\n3. Tap Submit when done\n" + body.results[0].clientUrl);
+});
+
+test("batch-invites without sendSms creates links but sends nothing", async (t) => {
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const body = await (await batch(env, { items: [{ clientPhone: CLIENT_PHONE }] })).json();
+  assert.deepEqual(body.smsNotification, { configured: true, sent: false, provider: "quo", reason: "not_requested" });
+  assert.equal(body.created, 1);
+  assert.equal(calls.length, 0);
+  const falsy = await (await batch(env, { sendSms: false, items: [{ clientPhone: CLIENT_PHONE }] })).json();
+  assert.equal(falsy.smsNotification.reason, "not_requested");
+  assert.equal(calls.length, 0);
+});
+
+test("batch-invites in quiet hours creates links, sends nothing and says quiet_hours", async (t) => {
+  for (const at of [T_EST_9PM, T_EDT_9PM]) {
+    t.mock.timers.enable({ apis: ["Date"], now: at });
+    const calls = stubFetch(t);
+    const env = staffEnv(QUO_ENV);
+    const body = await (await batch(env, { sendSms: true, items: [{ clientPhone: CLIENT_PHONE }] })).json();
+    assert.equal(body.created, 1);
+    assert.equal(body.smsNotification.sent, false);
+    assert.equal(body.smsNotification.smsReason, "quiet_hours");
+    assert.equal(body.smsNotification.reason, "quiet_hours");
+    assert.equal(calls.length, 0);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+test("batch-invites reports a bad item and still creates the good ones", async () => {
+  const env = staffEnv();
+  const body = await (await batch(env, {
+    items: [{ clientPhone: "12" }, { label: "ok" }, "text", null, [], { includeQp: "yes" }, { prefill: [] }, { operationId: "short" }]
+  })).json();
+  assert.equal(body.created, 1);
+  assert.equal(body.failed, 7);
+  assert.deepEqual(body.results.map((row) => row.ok), [false, true, false, false, false, false, false, false]);
+  assert.equal(body.results[0].status, 400);
+  assert.match(body.results[0].error, /clientPhone/);
+  assert.equal((await readStaffIndex(env)).length, 1);
+});
+
+test("batch-invites takes at most 50 items and needs a list", async () => {
+  const env = staffEnv();
+  const fifty = await batch(env, { items: Array.from({ length: 50 }, (_, n) => ({ label: "n" + n })) });
+  assert.equal(fifty.status, 200);
+  assert.equal((await fifty.json()).created, 50);
+  const tooMany = await batch(env, { items: Array.from({ length: 51 }, () => ({})) });
+  assert.equal(tooMany.status, 400);
+  assert.match((await tooMany.json()).error, /at most 50/);
+  for (const bad of [{}, { items: [] }, { items: "x" }, { items: {} }, { items: [{}], sendSms: "yes" }]) {
+    assert.equal((await batch(env, bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await staff(env, "POST", "/batch-invites", { json: undefined })).status, 400);
+  assert.equal((await readStaffIndex(env)).length, 50, "refused batches created nothing");
+});
+
+test("batch-invites shares the daily text limit across its links", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv({ ...QUO_ENV, SMS_DAILY_LIMIT: "2" });
+  const body = await (await batch(env, {
+    sendSms: true, items: [1, 2, 3, 4].map((n) => ({ clientPhone: "+1555555012" + n }))
+  })).json();
+  assert.equal(body.created, 4, "every link is made, texted or not");
+  assert.equal(quoBodies(calls).length, 2);
+  assert.deepEqual(body.results.map((row) => row.smsSent), [true, true, false, undefined]);
+  assert.equal(body.smsNotification.count, 2);
+  assert.equal(body.smsNotification.reason, "daily_limit");
+});
+
+test("a batch link behaves like any other: the client can sign it and the list follows", async () => {
+  const env = staffEnv();
+  const { results: [row] } = await (await batch(env, { items: [{ prefill: { name: SYNTHETIC_NAME }, includeQp: true }] })).json();
+  assert.equal((await submitClient(env, row.token)).status, 200);
+  const [listed] = (await staffSessions(env)).sessions;
+  assert.equal(listed.badge, "Waiting on QP");
+  assert.ok(listed.clientSignedAt);
+});
+
+/* ------------------------------------------- dual-review fixes (Track A) */
+
+async function act(env, name, action, payload = {}) {
+  const stub = env.SESSION_STATE.get(env.SESSION_STATE.idFromName(name));
+  return (await stub.fetch("https://session-state/" + action, { method: "POST", body: JSON.stringify(payload) })).json();
+}
+
+test("fix 1: reminder eligibility and reservation are one atomic step in the session state", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const name = "session:" + made.token;
+  const base = { status: "awaiting_client", max: 5 };
+  const rem = (over = {}) => ({ stage: "client", number: 1, automatic: true, maxPerSigner: 2, ...over });
+  assert.equal((await act(env, name, "sms-reserve", { ...base, operationId: "remind:client:1", reminder: rem() })).outcome, "not_due");
+  assert.equal((await act(env, name, "sms-reserve", { ...base, operationId: "remind:client:1", reminder: rem({ stage: "qp" }) })).outcome, "changed");
+  assert.equal((await act(env, name, "sms-reserve", { ...base, operationId: "remind:client:2", reminder: rem({ number: 2, automatic: false }) })).outcome, "stale_reminder");
+  assert.equal((await act(env, name, "sms-reserve", { ...base, operationId: "remind:client:1", reminder: rem({ maxPerSigner: 0 }) })).outcome, "reminder_limit");
+  await staff(env, "POST", "/sessions/" + made.token + "/reminders", { json: { paused: true } });
+  t.mock.timers.setTime(T0 + 30 * HOUR_MS);
+  assert.equal((await act(env, name, "sms-reserve", { ...base, operationId: "remind:client:1", reminder: rem() })).outcome, "paused");
+  await staff(env, "POST", "/sessions/" + made.token + "/reminders", { json: { paused: false } });
+  t.mock.timers.setTime(T0 + 55 * HOUR_MS);
+  assert.equal((await act(env, name, "sms-reserve", { ...base, operationId: "remind:client:1", reminder: rem() })).outcome, "reserved");
+  assert.equal((await readSession(env, made.token)).sms.reserved, 1);
+});
+
+test("fix 1: a link paused after the cron read the list is not texted", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  t.mock.timers.setTime(T0 + 25 * HOUR_MS);
+  // The index still says "due" but the session itself is paused.
+  const state = (await act(env, "session:" + made.token, "read")).state;
+  await act(env, "session:" + made.token, "set-paused", { paused: true, intervalMs: 24 * HOUR_MS, maxPerSigner: 2 });
+  const stale = await act(env, "staff:index", "index-upsert", { entry: { ...(await readStaffIndex(env))[0], reminderPaused: false, revision: 999 } });
+  assert.equal(stale.ok, true);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  assert.equal(calls.length, 0);
+  assert.ok(state);
+});
+
+test("fix 2: the staff list ignores a stale snapshot with a lower revision", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const made = await trackedInvite(env);
+  const revision = (await readSession(env, made.token)).revision;
+  assert.ok(revision >= 1);
+  const [entry] = await readStaffIndex(env);
+  assert.equal(entry.revision, revision);
+  await staff(env, "POST", "/sessions/" + made.token + "/reminders", { json: { paused: true } });
+  const after = (await readSession(env, made.token)).revision;
+  assert.ok(after > revision, "every mutation bumps the revision");
+  await act(env, "staff:index", "index-upsert", { entry: { ...entry, reminderPaused: false } });
+  const [kept] = await readStaffIndex(env);
+  assert.equal(kept.reminderPaused, true, "the older snapshot was ignored");
+  assert.equal(kept.revision, after);
+});
+
+test("fix 3: open sessions are never evicted from the staff list, completed ones go first", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const entryAt = (n, extra = {}) => ({
+    token: "T" + String(n).padStart(31, "0"), status: "awaiting_np",
+    createdAt: new Date(T0 + n * 1000).toISOString(), expiresAt: new Date(T0 + 7 * DAY_MS).toISOString(), ...extra
+  });
+  for (const [n, status] of ["awaiting_client", "awaiting_qp", "awaiting_np"].entries()) {
+    await act(env, "staff:index", "index-upsert", { entry: entryAt(n + 10, { status }) });
+  }
+  await act(env, "staff:index", "index-upsert", { entry: entryAt(500, { status: "completed" }) });
+  for (let n = 1; n <= 205; n++) await act(env, "staff:index", "index-upsert", { entry: entryAt(1000 + n) });
+  const entries = await readStaffIndex(env);
+  assert.ok(!entries.some((entry) => entry.status === "completed"), "the completed entry was pruned");
+  assert.equal(entries.filter((entry) => entry.status !== "completed").length, entries.length);
+  assert.equal(entries.length, 208, "all open entries stay even past the cap");
+  assert.ok(entries.some((entry) => entry.token === entryAt(10).token));
+});
+
+test("fix 4: batch-invites rechecks quiet hours before every text", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 23, 1, 59, 59) }); // 8:59:59 PM EST
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const realFetch = globalThis.fetch;
+  // The first text takes the clock past 9 PM Eastern.
+  globalThis.fetch = async (...args) => {
+    const response = await realFetch(...args);
+    t.mock.timers.setTime(Date.UTC(2026, 11, 23, 2, 0, 1));
+    return response;
+  };
+  t.after(() => { globalThis.fetch = realFetch; });
+  const res = await staff(env, "POST", "/batch-invites", {
+    json: { sendSms: true, items: [1, 2, 3].map((n) => ({ prefill: { name: SYNTHETIC_NAME }, clientPhone: "+1555555011" + n })) }
+  });
+  const body = await res.json();
+  assert.equal(body.created, 3);
+  assert.equal(body.results[0].smsSent, true);
+  assert.equal(body.results[1].smsSent, false);
+  assert.equal(body.results[1].smsReason, "quiet_hours");
+  assert.equal(body.results[2].smsReason, "quiet_hours");
+  assert.equal(body.smsNotification.reason, "quiet_hours");
+  assert.equal(quoBodies(calls).length, 1);
+});
+
+test("fix 5: a stale reminder failure cannot overwrite a counted or capped reminder", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const name = "session:" + made.token;
+  const rec = (n, result) => act(env, name, "remind-record", { stage: "client", n, result, intervalMs: 24 * HOUR_MS, maxPerSigner: 2 });
+  await rec(1, "sent");
+  await rec(2, "sent");
+  const capped = await readSession(env, made.token);
+  assert.equal(capped.nextReminderAt, null);
+  t.mock.timers.setTime(T0 + 5 * HOUR_MS);
+  assert.equal((await rec(2, "failed")).outcome, "stale");
+  assert.equal((await rec(1, "failed")).outcome, "stale");
+  assert.equal((await rec(5, "sent")).outcome, "stale");
+  const after = await readSession(env, made.token);
+  assert.equal(after.nextReminderAt, null, "the capped state stands");
+  assert.deepEqual(after.remindersSent, { client: 2, qp: 0, np: 0 });
+  assert.equal(after.revision, capped.revision, "nothing was written");
+});
+
+test("fix 6: expired links show no PDFs, recipient or next reminder in the list and the index", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv(QUO_ENV);
+  await trackedInvite(env, { includeQp: true });
+  t.mock.timers.setTime(T0 + 7 * DAY_MS + 1000);
+  const cleared = { hasClientPdf: false, hasQpPdf: false, hasCompletedPdf: false, hasRecipientForCurrentStage: false, nextReminderAt: null };
+  // Before the alarm has run, the list already clears it.
+  let [row] = (await staffSessions(env)).sessions;
+  assert.equal(row.badge, "Expired");
+  for (const [key, value] of Object.entries(cleared)) assert.equal(row[key], value, "list " + key);
+  await env.SESSION_STATE.runAlarms();
+  const [entry] = await readStaffIndex(env);
+  assert.equal(entry.status, "expired");
+  for (const [key, value] of Object.entries(cleared)) assert.equal(entry[key], value, "index " + key);
+  [row] = (await staffSessions(env)).sessions;
+  for (const [key, value] of Object.entries(cleared)) assert.equal(row[key], value, "list after alarm " + key);
+});
+
+test("fix 7: a link at its lifetime text cap stops being scheduled", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const calls = stubFetch(t);
+  const env = staffEnv(QUO_ENV);
+  const made = await trackedInvite(env);
+  const name = "session:" + made.token;
+  // Use up the link's allowance with other texts.
+  for (let n = 0; n < 5; n++) await act(env, name, "sms-reserve", { status: "awaiting_client", operationId: "other:" + n, max: 5 });
+  t.mock.timers.setTime(T0 + 25 * HOUR_MS);
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  assert.equal((await readSession(env, made.token)).nextReminderAt, null);
+  assert.equal((await readStaffIndex(env))[0].nextReminderAt, null, "the list no longer offers it to the cron");
+  t.mock.timers.setTime(T0 + 26 * HOUR_MS);
+  const before = (await readSession(env, made.token)).revision;
+  assert.deepEqual(await worker.scheduled({}, env, ctx), { ok: true, sent: 0 });
+  assert.equal((await readSession(env, made.token)).revision, before, "not retried");
+  assert.equal(calls.length, 0);
+});
+
+test("fix 8: resuming a link that is not paused does not push the reminder time", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = staffEnv();
+  const made = await trackedInvite(env);
+  const url = "/sessions/" + made.token + "/reminders";
+  t.mock.timers.setTime(T0 + 30 * HOUR_MS);   // the first reminder is overdue
+  const body = await (await staff(env, "POST", url, { json: { paused: false } })).json();
+  assert.equal(body.nextReminderAt, new Date(T0 + 24 * HOUR_MS).toISOString(), "unchanged by a redundant resume");
+  await staff(env, "POST", url, { json: { paused: true } });
+  const resumed = await (await staff(env, "POST", url, { json: { paused: false } })).json();
+  assert.equal(resumed.nextReminderAt, new Date(T0 + 54 * HOUR_MS).toISOString(), "a real resume still waits a full interval");
 });

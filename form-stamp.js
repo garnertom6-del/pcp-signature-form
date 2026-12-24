@@ -19,6 +19,38 @@
     record: { after: 524, before: 588 }
   };
 
+  var TIMESTAMP_FOOTER = {
+    left: 36, right: 560, top: 728, bottom: 764,
+    x: 42, baselineTop: 746, maxW: 512, size: 6.5
+  };
+
+  /* Only fixed labels and dates can reach the audit line. All three stages
+     together fit in 412 pt at the footer's Helvetica size, even with PM. */
+  function formatAuditTimestamp(opts) {
+    opts = opts || {};
+    var formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hour12: true
+    });
+    var entries = [];
+    function add(label, value) {
+      if (!(value instanceof Date) && typeof value !== "number" && typeof value !== "string") return;
+      var date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return;
+      var p = {};
+      formatter.formatToParts(date).forEach(function (part) { p[part.type] = part.value; });
+      if (!/^\d{4}$/.test(p.year)) return;
+      entries.push(label + " " + p.year + "-" + p.month + "-" + p.day +
+        " " + p.hour + ":" + p.minute + " " + p.dayPeriod + " ET");
+    }
+    add("Client signed", opts.clientSignedAt);
+    add("QP signed", opts.qpSignedAt);
+    add("NP signed", opts.npSignedAt);
+    // A file uploaded outside a signing session has no verified signing time.
+    if (!entries.length) add("Exported", opts.exportedAt);
+    return entries.length ? "Electronic Signature Audit: " + entries.join(" | ") : "";
+  }
+
   /* Section II (person responsible for the PCP), top-origin points.
      Vertical offsets mirror Section I, which sits exactly 90 points higher.
      The date uses the darker, larger client-date drawing, placed so its
@@ -102,6 +134,8 @@
   return {
     HEADER_FIELDS: HEADER_FIELDS,
     HEADER_GAPS: HEADER_GAPS,
+    TIMESTAMP_FOOTER: TIMESTAMP_FOOTER,
+    formatAuditTimestamp: formatAuditTimestamp,
     SECTION_II_FIELDS: SECTION_II_FIELDS,
     SECTION_II_LINES: SECTION_II_LINES,
     SECTION_III_FIELDS: SECTION_III_FIELDS,

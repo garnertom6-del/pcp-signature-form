@@ -101,3 +101,22 @@ export async function dropSession(env, token) {
   await storage.deleteAll();
   await storage.deleteAlarm();
 }
+
+/** A synthetic staff key for tests. Never a real secret. */
+export const STAFF_KEY = "test-staff-key-not-a-secret-0001";
+
+/** The summaries the staff list holds, as stored (an array of entries), or [] when there is no list. */
+export async function readStaffIndex(env) {
+  const stub = env.SESSION_STATE.get(env.SESSION_STATE.idFromName("staff:index"));
+  const response = await stub.fetch("https://session-state/index-list", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}"
+  });
+  return (await response.json()).entries;
+}
+
+/** Everything the staff list's Durable Object stores, as one JSON string (for "nothing private in here" checks). */
+export function rawStaffIndex(env) {
+  return JSON.stringify(env.SESSION_STATE.storage("staff:index").peek("state") ?? null);
+}

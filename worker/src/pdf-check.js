@@ -480,6 +480,8 @@ const NP_ROW = rowAt(453.7);
 const SHEET = { left: 0, right: PAGE_WIDTH, top: 0, bottom: PAGE_HEIGHT };
 // Includes the header, the consent checks, both rows and the LRP relationship.
 const CLIENT_AREA = { ...SHEET, bottom: 225 };
+// Optional electronic-signature audit timestamp line (text only), far below Section III.
+export const TIMESTAMP_FOOTER_AREA = { left: 36, right: 560, top: 728, bottom: 764 };
 const ON_THE_SHEET = 0.5;
 const MIN_MARK = 0.01;
 const SAME_PLACE = 0.01;
@@ -516,7 +518,9 @@ function requireRow(marks, stage) {
   }
 
   if (!(np ? hasField(68, 218) : hasField(66, 228))) fail("the page holds no " + label + " signature");
-  if (area && marks.some((mark) => !within(mark, area))) fail("an added mark lies outside " + label);
+  // Typed text (never pictures or vectors) may also sit in the timestamp footer.
+  const allowed = (mark) => within(mark, area) || (mark.kind === "text" && within(mark, TIMESTAMP_FOOTER_AREA));
+  if (area && marks.some((mark) => !allowed(mark))) fail("an added mark lies outside " + label);
   if (!(np ? hasField(218, 342, true) : hasField(258, 420, true))) fail("the page holds no " + label + " printed name or agency");
   if (np && !hasField(380, 430, true)) fail("the page holds no " + label + " license");
   if (!hasField(450, 505)) fail("the page holds no " + label + " date");

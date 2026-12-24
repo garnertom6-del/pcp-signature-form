@@ -2,6 +2,36 @@ var assert = require("node:assert");
 var test = require("node:test");
 var stamp = require("./form-stamp.js");
 
+test("audit text uses Eastern time in winter and summer, ordered by signing stage", function () {
+  assert.strictEqual(stamp.formatAuditTimestamp({
+    qpSignedAt: new Date("2026-12-24T14:30:00Z"),
+    clientSignedAt: "2026-12-24T14:15:00Z",
+    exportedAt: new Date("2026-12-30T00:00:00Z"),
+    label: "Synthetic reference"
+  }), "Electronic Signature Audit: Client signed 2026-12-24 09:15 AM ET | QP signed 2026-12-24 09:30 AM ET");
+  assert.strictEqual(stamp.formatAuditTimestamp({ npSignedAt: Date.parse("2026-07-01T03:45:00Z") }),
+    "Electronic Signature Audit: NP signed 2026-06-30 11:45 PM ET");
+});
+
+test("audit text never substitutes a current signing time or copies untrusted fields", function () {
+  assert.strictEqual(stamp.formatAuditTimestamp(), "");
+  assert.strictEqual(stamp.formatAuditTimestamp({ clientSignedAt: null, qpSignedAt: "", npSignedAt: "invalid", name: "Alex Sample" }), "");
+  assert.strictEqual(stamp.formatAuditTimestamp({ exportedAt: "2026-12-24T05:00:00Z" }),
+    "Electronic Signature Audit: Exported 2026-12-24 12:00 AM ET");
+});
+
+test("all three stages fit on one line in the reserved footer", async function () {
+  var f = stamp.TIMESTAMP_FOOTER;
+  assert.deepStrictEqual(f, { left: 36, right: 560, top: 728, bottom: 764, x: 42, baselineTop: 746, maxW: 512, size: 6.5 });
+  var PDFLib = require("./pdf-lib.min.js");
+  var doc = await PDFLib.PDFDocument.create();
+  var font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  var when = "2026-12-24T21:15:00Z";
+  var line = stamp.formatAuditTimestamp({ clientSignedAt: when, qpSignedAt: when, npSignedAt: when });
+  assert.strictEqual(line, "Electronic Signature Audit: Client signed 2026-12-24 04:15 PM ET | QP signed 2026-12-24 04:15 PM ET | NP signed 2026-12-24 04:15 PM ET");
+  assert.ok(font.widthOfTextAtSize(line, f.size) <= f.maxW);
+});
+
 var FILLED = {
   name: "Alex Sample",
   dob: "1990-04-02",

@@ -13,6 +13,9 @@
  *   POST /api/sessions/:token/client-submit -> submit Section I on an invitation
  *   POST /api/sessions/:token/complete   -> submit Section II (up to 10 MiB)
  *   POST /api/sessions/:token/complete-np -> submit Section III A (up to 10 MiB)
+ *   GET  /api/staff/sessions             -> staff dashboard list (STAFF_API_KEY)
+ *   POST /api/staff/sessions/:token/remind|reminders|revoke, POST /api/staff/batch-invites
+ *   scheduled()                          -> hourly cron: 24-hour auto-reminders (max 2 per signer, never 9 PM-8 AM ET)
  *   POST /api/sessions/:token/sms        -> text the current link (optional provider, off by default). A 502
  *                                           says which it was: outcome "not_sent" (the provider refused)
  *                                           or "uncertain" (the text may have gone out)
@@ -52,6 +55,12 @@
  *   QUO_API_KEY + QUO_FROM_NUMBER                                  (secrets, optional)
  *   TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM_NUMBER    (secrets, optional)
  *   QUO_API_URL           optional https override of the Quo messages endpoint
+ *   STAFF_API_KEY         secret. Unset: every /api/staff/* answers 501. Sent as Authorization: Bearer or X-Staff-Key.
+ *   REMINDER_INTERVAL_HOURS   hours between reminders, default 24
+ *   REMINDER_MAX_PER_SIGNER   reminders per signer stage, default 2
+ *
+ * The "staff:index" Durable Object keeps ONLY operational metadata per link
+ * (status, times, counters, booleans). It never holds prefill, names or phone numbers.
  */
 
 import { inspectPlanPage, sameClientPage } from "./pdf-check.js";
@@ -104,6 +113,20 @@ const DEFAULT_CLIENT_FILENAME = "PCP-Plan-Signatures-client-signed";
 const DEFAULT_COMPLETED_FILENAME = "PCP-Plan-Signatures-dual-signed";
 const DEFAULT_NP_FILENAME = "PCP-Plan-Signatures-completed";
 
+const STAFF_INDEX = "staff:index";
+const MAX_INDEX_ENTRIES = 200;
+const INDEX_GRACE_MS = 24 * 60 * 60 * 1000;
+const MAX_LABEL_CHARS = 40;
+const MAX_BATCH_ITEMS = 50;
+const MAX_BATCH_BODY_BYTES = 256 * 1024;
+const DEFAULT_REMINDER_HOURS = 24;
+const DEFAULT_REMINDER_MAX = 2;
+const STAGES = ["client", "qp", "np"];
+const REMINDER_LEAD = {
+  client: "Friendly reminder: please sign your signature page — it only takes a minute.\n1. Tap the link below to open your form\n2. Draw your signature or tap Adopt Signature\n3. Tap Submit when done\n",
+  qp: "Friendly reminder: a PCP signature page is ready for your Section II signature.\n",
+  np: "Friendly reminder: a PCP signature page is ready for your Section III (Service Order) signature.\n"
+};
 const MAX_SMS_PER_SESSION = 5;
 const DEFAULT_SMS_DAILY_LIMIT = 50;
 const MAX_SMS_DAILY_LIMIT = 500;
@@ -135,6 +158,7 @@ const NOT_THIS_PLAN = "Section III must be added to the signed page behind this 
 const EXPIRING = "This signing link expires in less than a minute, so the signed page was not saved to it. Keep the copy on this device.";
 const PDF_UNAVAILABLE = "The PDF is not available right now. Try again in a moment.";
 const BAD_OPERATION_ID = "operationId must be 16 to 64 letters, digits, hyphens or underscores.";
+const REVOKED = "This signing link was revoked.";
 const OPERATION_CONFLICT = "This request was already used for a different submission. Create the signing link again.";
 
 class HttpError extends Error {
@@ -173,7 +197,7 @@ function preflight() {
     status: 204,
     headers: {
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Staff-Key",
       "Access-Control-Max-Age": "86400"
     }
   });
@@ -463,6 +487,16 @@ function sessionOptions(fields, invite) {
     if (!phone) throw new HttpError(400, key + " must be a valid phone number.");
     options[key] = phone;
   }
+  if (invite && !(fields.clientPhone == null || (typeof fields.clientPhone === "string" && !fields.clientPhone.trim()))) {
+    const phone = normalizePhone(fields.clientPhone);
+    if (!phone) throw new HttpError(400, "clientPhone must be a valid phone number.");
+    options.recipients = { client: phone };
+  }
+  if (fields.label != null && fields.label !== "") {
+    if (typeof fields.label !== "string") throw new HttpError(400, "label must be text.");
+    const label = cleanLine(fields.label, MAX_LABEL_CHARS);
+    if (label) options.label = label;
+  }
   const email = fields.notifyEmail ?? "";
   if (typeof email !== "string" || email.length > 254 || (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
     throw new HttpError(400, "notifyEmail must be a valid email address.");
@@ -486,7 +520,7 @@ function sameSubmission(session, { stage, operationId, digest }) {
 }
 
 /** Apply one accepted PDF to a session. A client-only finish shares the client key. */
-function withSubmission(session, { stage, candidateKey, filename, agencyName, operationId, digest }) {
+function withSubmission(session, { stage, candidateKey, filename, agencyName, operationId, digest, reminderIntervalMs }) {
   const status = statusAfter(session, stage);
   const next = { ...session, status, agencyName: agencyName || session.agencyName };
   delete next.cancelled;
@@ -511,9 +545,110 @@ function withSubmission(session, { stage, candidateKey, filename, agencyName, op
     next.completedFilename = filename;
     next.hasCompletedPdf = true;
   }
+  if (stage === "client") delete next.recipients;
+  if (session.staffToken) {
+    const now = Date.now();
+    next[stage + "SignedAt"] = new Date(now).toISOString();
+    next.stageEnteredAt = new Date(now).toISOString();
+    next.nextReminderAt = status === "completed" ? null : new Date(now + (reminderIntervalMs || DEFAULT_REMINDER_HOURS * 3600000)).toISOString();
+  }
   if (status !== "awaiting_qp") delete next.qpPhone;
   if (status === "completed") delete next.npPhone;
   return next;
+}
+
+/* ------------------------------------------------- staff index and reminders */
+
+const iso = (ms) => new Date(ms).toISOString();
+
+function activeStageOf(status) {
+  return { awaiting_client: "client", awaiting_qp: "qp", awaiting_np: "np" }[status] || null;
+}
+
+function recipientFor(session, stage) {
+  if (stage === "client") return session.recipients?.client;
+  if (stage === "qp") return session.qpPhone;
+  if (stage === "np") return session.npPhone;
+}
+
+function countsOf(sent) {
+  return { client: Number(sent?.client) || 0, qp: Number(sent?.qp) || 0, np: Number(sent?.np) || 0 };
+}
+
+/** The non-PHI summary a staff list may hold. A whitelist: no prefill, names or phone numbers. */
+function indexEntry(session) {
+  const stage = activeStageOf(session.status);
+  return {
+    token: session.staffToken,
+    revision: Number(session.revision) || 0,
+    status: session.status,
+    agencyName: session.agencyName || "",
+    label: session.label || "",
+    createdAt: session.createdAt,
+    expiresAt: session.expiresAt,
+    clientSignedAt: session.clientSignedAt || null,
+    qpSignedAt: session.qpSignedAt || null,
+    npSignedAt: session.npSignedAt || null,
+    completedAt: session.completedAt || null,
+    revokedAt: session.revokedAt || null,
+    includeQp: session.includeQp ?? true,
+    includeNp: session.includeNp ?? false,
+    hasClientPdf: Boolean(session.hasClientPdf),
+    hasQpPdf: Boolean(session.hasQpPdf),
+    hasCompletedPdf: Boolean(session.hasCompletedPdf),
+    reminderPaused: Boolean(session.reminderPaused),
+    remindersSent: countsOf(session.remindersSent),
+    lastReminderAt: session.lastReminderAt || null,
+    nextReminderAt: session.nextReminderAt || null,
+    hasRecipientForCurrentStage: Boolean(stage && recipientFor(session, stage))
+  };
+}
+
+/** Re-apply the whitelist to an entry on its way into the list. */
+function cleanEntry(entry) {
+  const pick = (key, fallback = null) => (typeof entry[key] === "string" ? entry[key] : fallback);
+  return {
+    token: pick("token", ""),
+    revision: Number.isFinite(entry.revision) && entry.revision > 0 ? entry.revision : 0,
+    status: pick("status", ""),
+    agencyName: pick("agencyName", "").slice(0, MAX_AGENCY_CHARS),
+    label: pick("label", "").slice(0, MAX_LABEL_CHARS),
+    createdAt: pick("createdAt", ""),
+    expiresAt: pick("expiresAt", ""),
+    clientSignedAt: pick("clientSignedAt"),
+    qpSignedAt: pick("qpSignedAt"),
+    npSignedAt: pick("npSignedAt"),
+    completedAt: pick("completedAt"),
+    revokedAt: pick("revokedAt"),
+    includeQp: entry.includeQp !== false,
+    includeNp: entry.includeNp === true,
+    hasClientPdf: entry.hasClientPdf === true,
+    hasQpPdf: entry.hasQpPdf === true,
+    hasCompletedPdf: entry.hasCompletedPdf === true,
+    reminderPaused: entry.reminderPaused === true,
+    remindersSent: countsOf(entry.remindersSent),
+    lastReminderAt: pick("lastReminderAt"),
+    nextReminderAt: pick("nextReminderAt"),
+    hasRecipientForCurrentStage: entry.hasRecipientForCurrentStage === true
+  };
+}
+
+function inactiveEntry(entry, now) {
+  return entry.status === "revoked" || entry.status === "expired" || Date.parse(entry.expiresAt) <= now;
+}
+
+/** An open link is waiting on a signer and has not expired: cron reminders depend on it staying listed. */
+function openEntry(entry, now) {
+  return Boolean(activeStageOf(entry.status)) && Date.parse(entry.expiresAt) > now;
+}
+
+/** An expired link's PDFs are gone and nothing more is sent for it. */
+function clearExpiredMeta(entry) {
+  return {
+    ...entry,
+    hasClientPdf: false, hasQpPdf: false, hasCompletedPdf: false,
+    hasRecipientForCurrentStage: false, nextReminderAt: null
+  };
 }
 
 /** Every KV key a stored state names, whatever kind of state it is. */
@@ -574,6 +709,8 @@ export class SessionState {
    */
   async commit(next) {
     const previous = this.state;
+    // Every change to a link bumps its revision, so the staff list can tell a newer summary from a late older one.
+    if (next && next.kind === "session") next.revision = (previous && previous.kind === "session" ? Number(previous.revision) || 0 : 0) + 1;
     this.state = next;
     const storage = this.ctx.storage;
     try {
@@ -619,6 +756,11 @@ export class SessionState {
     else if (action === "sms-settle") result = await this.settleSms(input);
     else if (action === "claim" || action === "retire") result = await this.decideClaim(action, input);
     else if (action === "count") result = await this.count(input);
+    else if (action === "index-upsert") result = await this.indexUpsert(input);
+    else if (action === "index-list") result = this.indexList();
+    else if (action === "remind-record") result = await this.remindRecord(input);
+    else if (action === "set-paused") result = await this.setPaused(input);
+    else if (action === "revoke") result = await this.revoke();
     else return new Response("unknown action", { status: 404 });
     return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
   }
@@ -723,6 +865,18 @@ export class SessionState {
     if (!state || state.kind !== "session") return { outcome: "gone" };
     if (state.status === "completed" && !input.automatic) return { outcome: "completed" };
     if (input.status && input.status !== state.status) return { outcome: "changed" };
+    const reminder = input.reminder;
+    if (reminder) {
+      // Eligibility and the reservation are one step: nothing can change between them.
+      const stage = activeStageOf(state.status);
+      if (!stage || stage !== reminder.stage) return { outcome: "changed" };
+      if (state.reminderPaused) return { outcome: "paused" };
+      const sentCount = countsOf(state.remindersSent)[stage];
+      if (sentCount >= reminder.maxPerSigner) return { outcome: "reminder_limit" };
+      if (reminder.number !== sentCount + 1) return { outcome: "stale_reminder" };
+      if (reminder.automatic &&
+          !(state.nextReminderAt && Date.now() >= Date.parse(state.nextReminderAt))) return { outcome: "not_due" };
+    }
     const sms = state.sms;
     const earlier = input.operationId ? sms.operations[input.operationId] : undefined;
     if (earlier) {
@@ -730,7 +884,11 @@ export class SessionState {
       if (earlier.status && earlier.status !== state.status) return { outcome: "changed" };
       return { outcome: earlier.sent || earlier === "sent" ? "repeated" : "pending" };
     }
-    if (sms.reserved >= input.max) return { outcome: "limit" };
+    if (sms.reserved >= input.max) {
+      // The link's lifetime text allowance is spent: no reminder can ever go out, so stop scheduling them.
+      if (state.nextReminderAt) await this.commit({ ...state, nextReminderAt: null });
+      return { outcome: "limit" };
+    }
     const operations = { ...sms.operations };
     if (input.operationId) operations[input.operationId] = { status: state.status, sent: false };
     await this.commit({ ...state, sms: { reserved: sms.reserved + 1, operations } });
@@ -809,6 +967,106 @@ export class SessionState {
     return { granted: true };
   }
 
+  /** Keep one link's summary in the staff list: capped, pruned, and gone once every link in it is. */
+  async indexUpsert({ entry }) {
+    const now = Date.now();
+    const state = this.live();
+    const current = state && state.kind === "staff-index" ? state.entries : {};
+    const clean = cleanEntry(entry);
+    // A late, older summary never overwrites a newer one.
+    if (current[clean.token] && clean.revision < (current[clean.token].revision || 0)) return { ok: true, stale: true };
+    const entries = { ...current, [clean.token]: clean };
+    for (const [token, other] of Object.entries(entries)) {
+      if (Date.parse(other.expiresAt) + INDEX_GRACE_MS <= now) delete entries[token];
+    }
+    const byAge = (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    // Only expired, revoked or completed entries are ever pruned for room; open links stay so cron reminders are never dropped.
+    const rank = (other) => (other.status === "completed" && !inactiveEntry(other, now) ? 1 : 0);
+    while (Object.keys(entries).length > MAX_INDEX_ENTRIES) {
+      const all = Object.values(entries)
+        .filter((other) => other.token !== clean.token && !openEntry(other, now))
+        .sort((a, b) => rank(a) - rank(b) || byAge(a, b));
+      if (!all.length) break;
+      delete entries[all[0].token];
+    }
+    const latest = Math.max(now, ...Object.values(entries).map((other) => Date.parse(other.expiresAt)));
+    await this.commit({ kind: "staff-index", entries, expiresAt: iso(latest + INDEX_GRACE_MS) });
+    return { ok: true };
+  }
+
+  indexList() {
+    const state = this.live();
+    return { entries: state && state.kind === "staff-index" ? Object.values(state.entries) : [] };
+  }
+
+  /**
+   * A reminder's text went out (or may have). Idempotent per reminder number
+   * n, so a retry or a second caller cannot count it twice. A refused text
+   * counts nothing and only moves the next try a full interval out.
+   */
+  async remindRecord({ stage, n, result, intervalMs, maxPerSigner }) {
+    const state = this.live();
+    if (!state || state.kind !== "session") return { outcome: "gone" };
+    if (state.status !== "awaiting_" + stage) return { outcome: "moved", state };
+    const now = Date.now();
+    const sent = countsOf(state.remindersSent);
+    let next;
+    if (result === "failed") {
+      // A late failure for a reminder that is already counted (or not the next one) must not reschedule anything.
+      if (n !== sent[stage] + 1) return { outcome: "stale", state };
+      next = { ...state, remindersSent: sent, nextReminderAt: iso(now + intervalMs) };
+    } else if (sent[stage] < n) {
+      if (n !== sent[stage] + 1) return { outcome: "stale", state };
+      sent[stage] = n;
+      next = {
+        ...state,
+        remindersSent: sent,
+        lastReminderAt: iso(now),
+        nextReminderAt: n < maxPerSigner ? iso(now + intervalMs) : null
+      };
+    } else {
+      return { outcome: "recorded", state };
+    }
+    await this.commit(next);
+    return { outcome: "recorded", state: next };
+  }
+
+  async setPaused({ paused, intervalMs, maxPerSigner }) {
+    const state = this.live();
+    if (!state || state.kind !== "session") return { outcome: "gone" };
+    if (!activeStageOf(state.status)) return { outcome: "closed", state };
+    const now = Date.now();
+    const next = { ...state, reminderPaused: Boolean(paused) };
+    const stage = activeStageOf(state.status);
+    if (state.reminderPaused === true && !paused && countsOf(state.remindersSent)[stage] < maxPerSigner) {
+      const due = state.nextReminderAt ? Date.parse(state.nextReminderAt) : 0;
+      if (due <= now) next.nextReminderAt = iso(now + intervalMs);
+    }
+    await this.commit(next);
+    return { outcome: "ok", state: next };
+  }
+
+  /** End the link now. The staged PDFs are named back so the caller can delete them. */
+  async revoke() {
+    const state = this.live();
+    if (!state || state.kind !== "session") return { outcome: "gone" };
+    if (state.status === "revoked") return { outcome: "revoked", state, keys: [] };
+    const keys = [...stagedKeysOf(state)];
+    const next = {
+      ...state,
+      status: "revoked",
+      revokedAt: iso(Date.now()),
+      nextReminderAt: null,
+      clientKey: null, qpKey: null, completedKey: null,
+      hasClientPdf: false, hasQpPdf: false, hasCompletedPdf: false,
+      // The alarm deletes anything the caller could not.
+      cancelled: keys
+    };
+    for (const key of ["prefill", "recipients", "qpPhone", "npPhone", "notifyPhone", "qpAgency"]) delete next[key];
+    await this.commit(next);
+    return { outcome: "revoked", state: next, keys };
+  }
+
   /**
    * Set for expiresAt: delete the PDFs this state names and everything stored
    * here. Safe to run again, and it never returns leaving a stored state
@@ -824,6 +1082,15 @@ export class SessionState {
         return;
       }
       if (state) {
+        if (state.kind === "session" && state.staffToken) {
+          let entry = indexEntry(state);
+          if (entry.status !== "completed" && entry.status !== "revoked") entry = clearExpiredMeta({ ...entry, status: "expired" });
+          try {
+            await askState(this.env, STAFF_INDEX, "index-upsert", { entry });
+          } catch {
+            // The list is a convenience. Its own entries expire too.
+          }
+        }
         for (const key of stagedKeysOf(state)) {
           try {
             await this.env.SESSIONS.delete(key);
@@ -968,6 +1235,7 @@ async function loadSession(env, token) {
   if (!TOKEN_PATTERN.test(token)) throw new HttpError(404, NOT_FOUND);
   const session = await readSession(env, token);
   if (!session) throw new HttpError(404, NOT_FOUND);
+  if (session.status === "revoked") throw new HttpError(410, REVOKED, { status: "revoked" });
   return session;
 }
 
@@ -1014,14 +1282,23 @@ async function createSession(request, env, invite = false) {
   const { fields, pdf } = invite
     ? { fields: await readJsonObject(request, MAX_SMALL_BODY_BYTES, "The request is too large.") }
     : await readUpload(request, CLIENT_UPLOAD);
+  const { token, session } = await createFrom(env, fields, pdf, invite);
+  await syncStaffIndex(env, session);
+  return createdAnswer(env, token, session);
+}
+
+/** Make (or find again) one link from already-read fields. Returns { token, session }. */
+async function createFrom(env, fields, pdf, invite) {
   const operationId = operationIdOf(fields);
   if (pdf) await inspectOr422(pdf, { template: true, stage: "client" }, NOT_OUR_PAGE);
   const { options, email } = sessionOptions(fields, invite);
   const filename = pdf ? cleanFilename(fields.filename, DEFAULT_CLIENT_FILENAME) : null;
   const digest = operationId ? await submissionDigest(pdf, options, email, filename) : null;
   const { token, createdAt, expiresAt, earlier } = await claimCreation(env, operationId, digest);
-  if (earlier) return createdAnswer(env, token, earlier);
+  if (earlier) return { token, session: earlier };
 
+  // Staff tracking is on when a staff key is set or a recipient number was given.
+  const tracked = Boolean(env.STAFF_API_KEY || options.notifyPhone || options.qpPhone || options.npPhone || options.recipients);
   let session = {
     ...options,
     status: "awaiting_client",
@@ -1038,8 +1315,20 @@ async function createSession(request, env, invite = false) {
     qpKey: null,
     completedKey: null
   };
+  const reminderIntervalMs = reminderInterval(env);
+  if (tracked) {
+    Object.assign(session, {
+      staffToken: token,
+      reminderPaused: false,
+      remindersSent: { client: 0, qp: 0, np: 0 },
+      lastReminderAt: null,
+      clientSignedAt: null, qpSignedAt: null, npSignedAt: null,
+      stageEnteredAt: createdAt,
+      nextReminderAt: iso(Date.parse(createdAt) + reminderIntervalMs)
+    });
+  }
   if (pdf) {
-    session = withSubmission(session, { stage: "client", candidateKey: pdfKey("client", token), filename });
+    session = withSubmission(session, { stage: "client", candidateKey: pdfKey("client", token), filename, reminderIntervalMs });
     await env.SESSIONS.put(session.clientKey, pdf, { expiration: kvExpiration(session) });
   }
 
@@ -1050,7 +1339,7 @@ async function createSession(request, env, invite = false) {
     // An invitation has no staged file to settle. A retry uses the same claim.
     if (invite) {
       const found = await readSession(env, token);
-      if (found) return createdAnswer(env, token, found);
+      if (found) return { token, session: found };
       throw err;
     }
     // Leave an ambiguous copy to its KV expiration if the authority cannot
@@ -1058,15 +1347,15 @@ async function createSession(request, env, invite = false) {
     const settled = await askState(env, sessionName(token), "cancel", {
       key: session.clientKey, expiresAt
     });
-    if (settled.outcome === "elected") return createdAnswer(env, token, settled.state);
+    if (settled.outcome === "elected") return { token, session: settled.state };
     if (settled.outcome === "busy") throw err;
     await discard(env, session.clientKey);
-    if (settled.outcome === "lost") return createdAnswer(env, token, settled.state);
+    if (settled.outcome === "lost") return { token, session: settled.state };
     throw err;
   }
   if (pdf && made.state?.clientKey !== session.clientKey) await discard(env, session.clientKey);
   if (!made.state) throw new HttpError(409, "This signing link was retired. Retry the same request.");
-  return createdAnswer(env, token, made.state);
+  return { token, session: made.state };
 }
 
 async function getSession(env, token) {
@@ -1125,6 +1414,7 @@ async function validateSubmission(env, session, stage, pdf) {
 }
 
 async function submissionAnswer(env, token, session, stage) {
+  await syncStaffIndex(env, session);
   const link = sessionLink(env, token, session);
   const smsNotification = await notifyAfterSubmission(env, token, session, stage, link);
   return json(200, { ok: true, ...publicMeta(session), ...link, smsNotification });
@@ -1157,7 +1447,9 @@ async function completeSession(request, env, token, stage) {
   await env.SESSIONS.put(candidateKey, pdf, { expiration: kvExpiration(before) });
   let result;
   try {
-    result = await askState(env, sessionName(token), "complete", { ...ballot, candidateKey });
+    result = await askState(env, sessionName(token), "complete", {
+      ...ballot, candidateKey, reminderIntervalMs: reminderInterval(env)
+    });
   } catch (err) {
     // Do not discard a candidate until the authority rules out a late win.
     // An ambiguous copy still has the link's absolute KV expiration.
@@ -1283,9 +1575,9 @@ async function notifyAfterSubmission(env, token, session, stage, link) {
 }
 
 /** Manual and automatic texts share the session and daily allowances. */
-async function deliverSms(env, token, { provider, to, status, link, operationId, automatic = false }) {
+async function deliverSms(env, token, { provider, to, status, link, operationId, automatic = false, text, reminder }) {
   const slot = await askState(env, sessionName(token), "sms-reserve", {
-    status, automatic, operationId, max: MAX_SMS_PER_SESSION
+    status, automatic, operationId, max: MAX_SMS_PER_SESSION, reminder
   });
   if (slot.outcome === "gone") throw new HttpError(404, NOT_FOUND);
   if (slot.outcome === "completed") throw smsCompleted();
@@ -1323,7 +1615,7 @@ async function deliverSms(env, token, { provider, to, status, link, operationId,
   let outcome = "uncertain";
   try {
     const [url] = Object.values(link);
-    const smsText = status === "awaiting_client" ? SMS_LEAD[status] + "\n" + url : SMS_LEAD[status] + ": " + url;
+    const smsText = text ?? (status === "awaiting_client" ? SMS_LEAD[status] + "\n" + url : SMS_LEAD[status] + ": " + url);
     const response = await provider.send(env, to, smsText);
     if (response.ok) {
       outcome = "sent";
@@ -1342,17 +1634,353 @@ async function deliverSms(env, token, { provider, to, status, link, operationId,
   return outcome;
 }
 
+/* ----------------------------------------------------------------- staff */
+
+/** 9:00 PM to 8:00 AM America/New_York (EST and EDT) is quiet: no automatic texts. */
+export function isQuietHoursET(dateMs = Date.now()) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false })
+    .formatToParts(new Date(dateMs));
+  const hour = Number.parseInt(parts.find((part) => part.type === "hour").value, 10) % 24;
+  return hour >= 21 || hour < 8;
+}
+
+function reminderInterval(env) {
+  const hours = Number.parseFloat(env.REMINDER_INTERVAL_HOURS);
+  return clamp(Number.isFinite(hours) ? hours : DEFAULT_REMINDER_HOURS, 0.05, 24 * 14) * 3600000;
+}
+
+function reminderMax(env) {
+  const max = Number.parseInt(env.REMINDER_MAX_PER_SIGNER, 10);
+  return clamp(Number.isFinite(max) ? max : DEFAULT_REMINDER_MAX, 1, 10);
+}
+
+/** Copy a link's summary into the staff list. Best effort: the signing flow never waits on it. */
+async function syncStaffIndex(env, session) {
+  if (!session || !session.staffToken) return;
+  try {
+    await askState(env, STAFF_INDEX, "index-upsert", { entry: indexEntry(session) });
+  } catch {
+    console.error(SERVICE + ": the staff list could not be updated");
+  }
+}
+
+/** Constant-time check of the staff key. Both sides are hashed first so lengths never show. */
+async function staffKeyMatches(given, expected) {
+  const digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+async function requireStaff(request, env) {
+  if (!env.STAFF_API_KEY) {
+    throw new HttpError(501, "Staff dashboard is not configured.", { code: "staff_not_configured" });
+  }
+  const bearer = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
+  const given = bearer ? bearer[1].trim() : request.headers.get("X-Staff-Key") || "";
+  if (!given || !(await staffKeyMatches(given, String(env.STAFF_API_KEY)))) {
+    throw new HttpError(401, "Unauthorized.", { code: "unauthorized" });
+  }
+}
+
+async function readOptionalJson(request) {
+  const text = await readText(request, MAX_SMALL_BODY_BYTES, "The request is too large.");
+  return text.trim() ? parseJsonObject(text) : {};
+}
+
+function staffBadge(entry, now) {
+  if (entry.status === "revoked") return "Revoked";
+  if (entry.status === "completed") return "Completed";
+  if (entry.status === "expired" || Date.parse(entry.expiresAt) <= now) return "Expired";
+  if (entry.status === "awaiting_np") return "Waiting on NP";
+  if (entry.status === "awaiting_qp") return "Waiting on QP";
+  return "Sent";
+}
+
+function staffRow(env, rawEntry, now) {
+  const badge = staffBadge(rawEntry, now);
+  const entry = badge === "Expired" ? clearExpiredMeta(rawEntry) : rawEntry;
+  const open = Boolean(activeStageOf(entry.status)) && badge !== "Expired";
+  const clientUrl = open ? clientUrlFor(env, entry.token) : null;
+  const qpUrl = open && entry.includeQp ? qpUrlFor(env, entry.token) : null;
+  const npUrl = open && entry.includeNp ? npUrlFor(env, entry.token) : null;
+  const activeStage = open ? activeStageOf(entry.status) : null;
+  return {
+    ...entry,
+    badge,
+    activeStage,
+    activeUrl: { client: clientUrl, qp: qpUrl, np: npUrl }[activeStage] || null,
+    clientUrl, qpUrl, npUrl
+  };
+}
+
+async function staffList(env) {
+  const now = Date.now();
+  const { entries } = await askState(env, STAFF_INDEX, "index-list");
+  const sessions = entries
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .map((entry) => staffRow(env, entry, now));
+  return json(200, {
+    ok: true,
+    smsEnabled: env.SMS_ENABLED === "true",
+    smsConfigured: Boolean(smsProvider(env)),
+    quietHoursNow: isQuietHoursET(now),
+    reminderIntervalHours: reminderInterval(env) / 3600000,
+    reminderMaxPerSigner: reminderMax(env),
+    sessions
+  });
+}
+
+/** Staff actions need a token that is a link and, unless `settled`, a live one. */
+function staffToken(token) {
+  if (!TOKEN_PATTERN.test(token)) throw new HttpError(404, NOT_FOUND);
+  return token;
+}
+
+/**
+ * One reminder for the stage a link is waiting on. Automatic and manual
+ * sends share every rule; `automatic` adds "is it due". Returns
+ * { ok: true, state, stage, outcome } or { ok: false, status, code, error }.
+ * The text goes through deliverSms, so the per-link and daily allowances hold,
+ * and the reminder's own operation ID makes two racing callers send it once.
+ */
+async function sendReminder(env, token, { automatic = false, to, overrideQuietHours = false } = {}) {
+  const refuse = (status, code, error) => ({ ok: false, status, code, error });
+  const session = await readSession(env, token);
+  if (!session) {
+    const { entries } = await askState(env, STAFF_INDEX, "index-list");
+    if (!entries.some((entry) => entry.token === token)) return refuse(404, "not_found", NOT_FOUND);
+  }
+  const provider = smsProvider(env);
+  if (!provider) {
+    const disabled = env.SMS_ENABLED !== "true";
+    return refuse(501, disabled ? "sms_disabled" : "sms_not_configured", SMS_NOT_CONFIGURED);
+  }
+  if (!session) return refuse(409, "expired", "This signing link has expired.");
+  if (session.status === "completed") return refuse(409, "completed", "This signing link was already completed.");
+  if (session.status === "revoked") return refuse(409, "revoked", REVOKED);
+  const stage = activeStageOf(session.status);
+  const max = reminderMax(env);
+  const sent = countsOf(session.remindersSent)[stage];
+  if (session.reminderPaused) return refuse(409, "reminders_paused", "Reminders are paused for this link.");
+  if (sent >= max) return refuse(409, "reminder_limit", "The reminder limit for this signer was reached.");
+  const now = Date.now();
+  if (automatic && !(session.nextReminderAt && now >= Date.parse(session.nextReminderAt))) {
+    return refuse(409, "not_due", "No reminder is due yet.");
+  }
+  if (isQuietHoursET(now) && !(overrideQuietHours === true && !automatic)) {
+    return refuse(409, "quiet_hours", "Quiet hours: no texts from 9 PM to 8 AM Eastern.");
+  }
+  const phone = to === undefined ? recipientFor(session, stage) : normalizePhone(to);
+  if (to !== undefined && !phone) return refuse(400, "invalid_phone", "Enter a valid mobile number, such as +1 555 555 0100.");
+  if (!phone) return refuse(409, "no_recipient", "No phone number is stored for this signer.");
+
+  const link = sessionLink(env, token, session);
+  const [url] = Object.values(link);
+  const number = sent + 1;
+  let outcome;
+  try {
+    outcome = await deliverSms(env, token, {
+      provider, to: phone, status: session.status, link, operationId: "remind:" + stage + ":" + number,
+      text: REMINDER_LEAD[stage] + url,
+      reminder: { stage, number, automatic, maxPerSigner: max }
+    });
+  } catch (err) {
+    // A spent per-link allowance clears the link's next reminder: show that in the staff list too.
+    if (err instanceof HttpError && err.status === 429) {
+      const latest = await readSession(env, token);
+      if (latest) await syncStaffIndex(env, latest);
+    }
+    throw err;
+  }
+  const refusals = {
+    paused: [409, "reminders_paused", "Reminders are paused for this link."],
+    reminder_limit: [409, "reminder_limit", "The reminder limit for this signer was reached."],
+    stale_reminder: [409, "reminder_stale", "That reminder was already handled."],
+    not_due: [409, "not_due", "No reminder is due yet."]
+  };
+  if (refusals[outcome]) return refuse(...refusals[outcome]);
+  if (outcome === "pending") return refuse(409, "reminder_pending", SMS_ALREADY_SUBMITTED);
+  const recorded = await askState(env, sessionName(token), "remind-record", {
+    stage, n: number, result: outcome === "not_sent" ? "failed" : "sent",
+    intervalMs: reminderInterval(env), maxPerSigner: max
+  });
+  const state = recorded.state || session;
+  await syncStaffIndex(env, state);
+  if (outcome === "not_sent") return refuse(502, "sms_failed", SMS_FAILED);
+  if (outcome === "uncertain") return refuse(502, "sms_uncertain", SMS_UNCONFIRMED);
+  return { ok: true, state, stage, provider: provider.name };
+}
+
+function reminderAnswer(result) {
+  const { state } = result;
+  return json(200, {
+    ok: true,
+    sent: true,
+    stage: result.stage,
+    provider: result.provider,
+    remindersSent: countsOf(state.remindersSent),
+    lastReminderAt: state.lastReminderAt || null,
+    nextReminderAt: state.nextReminderAt || null
+  });
+}
+
+async function staffRemind(request, env, token) {
+  const input = await readOptionalJson(request);
+  const result = await sendReminder(env, staffToken(token), { to: input.to, overrideQuietHours: input.overrideQuietHours });
+  if (!result.ok) throw new HttpError(result.status, result.error, { code: result.code });
+  return reminderAnswer(result);
+}
+
+async function staffPause(request, env, token) {
+  const input = await readJsonObject(request, MAX_SMALL_BODY_BYTES, "The request is too large.");
+  if (typeof input.paused !== "boolean") throw new HttpError(400, "paused must be true or false.");
+  const result = await askState(env, sessionName(staffToken(token)), "set-paused", {
+    paused: input.paused, intervalMs: reminderInterval(env), maxPerSigner: reminderMax(env)
+  });
+  if (result.outcome === "gone") throw new HttpError(404, NOT_FOUND);
+  if (result.outcome === "closed") throw new HttpError(409, "This signing link is no longer open.", { code: "closed" });
+  await syncStaffIndex(env, result.state);
+  return json(200, { ok: true, reminderPaused: result.state.reminderPaused, nextReminderAt: result.state.nextReminderAt || null });
+}
+
+async function staffRevoke(env, token) {
+  const result = await askState(env, sessionName(staffToken(token)), "revoke");
+  if (result.outcome === "gone") throw new HttpError(404, NOT_FOUND);
+  for (const key of result.keys) await discard(env, key);
+  await syncStaffIndex(env, result.state);
+  return json(200, { ok: true, status: "revoked", revokedAt: result.state.revokedAt });
+}
+
+async function staffBatch(request, env) {
+  const input = await readJsonObject(request, MAX_BATCH_BODY_BYTES, "The request is too large.");
+  if (!Array.isArray(input.items) || input.items.length === 0) throw new HttpError(400, "items must be a non-empty list.");
+  if (input.items.length > MAX_BATCH_ITEMS) throw new HttpError(400, "A batch holds at most " + MAX_BATCH_ITEMS + " items.");
+  if (input.sendSms !== undefined && typeof input.sendSms !== "boolean") throw new HttpError(400, "sendSms must be true or false.");
+
+  const provider = smsProvider(env);
+  let smsNotification;
+  if (!provider) {
+    smsNotification = { configured: false, sent: false, reason: env.SMS_ENABLED === "true" ? "sms_not_configured" : "sms_disabled" };
+  } else if (input.sendSms !== true) {
+    smsNotification = { configured: true, sent: false, provider: provider.name, reason: "not_requested" };
+  } else if (isQuietHoursET()) {
+    smsNotification = { configured: true, sent: false, provider: provider.name, reason: "quiet_hours", smsReason: "quiet_hours" };
+  } else {
+    smsNotification = { configured: true, sent: false, provider: provider.name, count: 0 };
+  }
+  const texting = smsNotification.count === 0;
+
+  const results = [];
+  let dailyLimitHit = false;
+  let quietHit = false;
+  for (let index = 0; index < input.items.length; index++) {
+    const item = input.items[index];
+    try {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw new HttpError(400, "Each item must be an object.");
+      const { token, session } = await createFrom(env, item, null, true);
+      await syncStaffIndex(env, session);
+      const row = { index, ok: true, token, status: session.status, label: session.label || "", clientUrl: clientUrlFor(env, token) };
+      const to = session.recipients?.client;
+      if (texting && to && !dailyLimitHit && session.status === "awaiting_client" && isQuietHoursET(Date.now())) {
+        // Quiet hours began while the batch was running: create the link, send nothing.
+        quietHit = true;
+        row.smsSent = false;
+        row.smsReason = "quiet_hours";
+      } else if (texting && to && !dailyLimitHit && session.status === "awaiting_client") {
+        try {
+          const outcome = await deliverSms(env, token, {
+            provider, to, status: session.status, link: { clientUrl: row.clientUrl }, operationId: "batch:client"
+          });
+          row.smsSent = outcome === "sent" || outcome === "repeated";
+          if (row.smsSent) smsNotification.count++;
+          else row.smsReason = outcome;
+        } catch (err) {
+          if (!(err instanceof HttpError)) throw err;
+          row.smsSent = false;
+          row.smsReason = err.status === 429 ? "limit" : "failed";
+          if (err.status === 429 && err.message.startsWith(SMS_DAILY_LIMIT)) dailyLimitHit = true;
+        }
+      }
+      results.push(row);
+    } catch (err) {
+      if (!(err instanceof HttpError)) throw err;
+      results.push({ index, ok: false, status: err.status, error: err.message });
+    }
+  }
+  if (texting) {
+    smsNotification.sent = smsNotification.count > 0;
+    if (dailyLimitHit) smsNotification.reason = "daily_limit";
+    else if (quietHit) { smsNotification.reason = "quiet_hours"; smsNotification.smsReason = "quiet_hours"; }
+  }
+  return json(200, {
+    ok: true,
+    created: results.filter((row) => row.ok).length,
+    failed: results.filter((row) => !row.ok).length,
+    smsNotification,
+    results
+  });
+}
+
+async function routeStaff(request, env, method, path) {
+  await requireStaff(request, env);
+  if (path === "/api/staff/sessions") return method === "GET" ? staffList(env) : methodNotAllowed("GET");
+  if (path === "/api/staff/batch-invites") return method === "POST" ? staffBatch(request, env) : methodNotAllowed("POST");
+  const match = /^\/api\/staff\/sessions\/([^/]+)\/(remind|reminders|revoke)$/.exec(path);
+  if (!match) throw new HttpError(404, "Not found.");
+  if (method !== "POST") return methodNotAllowed("POST");
+  if (match[2] === "remind") return staffRemind(request, env, match[1]);
+  if (match[2] === "reminders") return staffPause(request, env, match[1]);
+  return staffRevoke(env, match[1]);
+}
+
+/** The hourly cron: send the reminders that are due. Never throws. */
+async function runReminders(env) {
+  if (!smsProvider(env)) return { ok: true, skipped: "sms_disabled", sent: 0 };
+  const now = Date.now();
+  if (isQuietHoursET(now)) return { ok: true, skipped: "quiet_hours", sent: 0 };
+  let sent = 0;
+  let entries;
+  try {
+    ({ entries } = await askState(env, STAFF_INDEX, "index-list"));
+  } catch {
+    console.error(SERVICE + ": the staff list could not be read");
+    return { ok: false, skipped: "index_unavailable", sent: 0 };
+  }
+  const max = reminderMax(env);
+  const due = entries
+    .filter((entry) => {
+      const stage = activeStageOf(entry.status);
+      return stage && !entry.reminderPaused && Date.parse(entry.expiresAt) > now && entry.hasRecipientForCurrentStage &&
+        entry.nextReminderAt && now >= Date.parse(entry.nextReminderAt) && entry.remindersSent[stage] < max;
+    })
+    .sort((a, b) => Date.parse(a.nextReminderAt) - Date.parse(b.nextReminderAt));
+  for (const entry of due) {
+    try {
+      const result = await sendReminder(env, entry.token, { automatic: true });
+      if (result.ok) sent++;
+    } catch (err) {
+      // The daily allowance is shared by every link: stop rather than ask again for each one.
+      if (err instanceof HttpError && err.status === 429 && err.message.startsWith(SMS_DAILY_LIMIT)) break;
+      console.error(SERVICE + ": a reminder could not be sent");
+    }
+  }
+  return { ok: true, sent };
+}
+
 /* ---------------------------------------------------------------- router */
 
 async function route(request, env, origin, allowed) {
   const method = request.method === "HEAD" ? "GET" : request.method;
   if (origin && !allowed) throw new HttpError(403, "This origin is not allowed to use the signing service.");
   if (method === "OPTIONS") return preflight();
-  // Anything that changes state must come from an allowed page.
-  if (method !== "GET" && !allowed) throw new HttpError(403, "This request must come from the signing page.");
-
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
+  // Staff calls carry their own key (checked in routeStaff), so a tool without an Origin may use them.
+  if (path === "/api/staff" || path.startsWith("/api/staff/")) return routeStaff(request, env, method, path);
+  // Anything that changes state must come from an allowed page.
+  if (method !== "GET" && !allowed) throw new HttpError(403, "This request must come from the signing page.");
 
   if (path === "/api/health") {
     return method === "GET" ? json(200, { ok: true, service: SERVICE }) : methodNotAllowed("GET");
@@ -1389,5 +2017,10 @@ export default {
       }
     }
     return finish(response, allowed);
+  },
+
+  /** Cron Trigger: 24-hour reminders. */
+  async scheduled(event, env, ctx) {
+    return runReminders(env);
   }
 };

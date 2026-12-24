@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import worker from "../src/index.js";
-import { inspectPlanPage, sameClientPage, PdfCheckError, TEMPLATE_STREAMS } from "../src/pdf-check.js";
+import { inspectPlanPage, sameClientPage, PdfCheckError, TEMPLATE_STREAMS, TIMESTAMP_FOOTER_AREA } from "../src/pdf-check.js";
 import { createTestEnv, completedPdfBytes } from "./harness.js";
 import { CLIENT_CHECKS, NP_CHECKS,
   TEMPLATE, PAGE_WIDTH, PAGE_HEIGHT, clientSigned, dualSigned, npSigned, alteredDual, altered, otherPage, fakePdf,
@@ -623,4 +623,75 @@ test("the pinned template streams are the ones in assets/plan-signatures-blank.p
   const image = describe(page.node.Resources().lookup(PDFName.of("XObject")).get(PDFName.of("X1")));
   assert.deepEqual(TEMPLATE_STREAMS, [{ role: "content", ...content }, { role: "image", ...image }],
     "the blank page changed: update TEMPLATE_STREAMS in worker/src/pdf-check.js");
+});
+
+/* ------------------------------------- optional audit timestamp footer */
+
+const FOOTER_TEXT = { text: "Electronically signed 2026-12-21 10:00 AM ET", x: 40, bottom: 750 };
+const OUTSIDE_TEXT = { text: "Stray typed text", x: 40, bottom: 700 };
+const QP_FIELDS = ["qpSig", "qpAgency", "qpDate"];
+const NP_FIELDS = [...NP_CHECKS, "npSig", "npPrint", "npLicense", "npDate"];
+const CLIENT_FIELDS = [...CLIENT_CHECKS, "personSig", "personPrint", "personDate"];
+const FOOTER_PICTURE = { x: 40, bottom: 750, width: 60, height: 12 };
+
+const acceptsClient = (bytes) => inspectPlanPage(bytes, { template: true, stage: "client" });
+const acceptsStage = async (previous, bytes, stage) =>
+  sameClientPage(await inspectPlanPage(previous), await inspectPlanPage(bytes), { stage });
+
+test("TIMESTAMP_FOOTER_AREA sits well below Section III, inside the page", () => {
+  assert.deepEqual(TIMESTAMP_FOOTER_AREA, { left: 36, right: 560, top: 728, bottom: 764 });
+  assert.ok(TIMESTAMP_FOOTER_AREA.bottom <= PAGE_HEIGHT);
+  assert.ok(TIMESTAMP_FOOTER_AREA.right <= PAGE_WIDTH);
+});
+
+test("typed text inside the timestamp footer passes the client, QP and NP stage checks", async () => {
+  const header = { header: "Alex Sample", seed: "footer-client" };
+  await acceptsClient(await stamped(TEMPLATE, [...CLIENT_FIELDS, FOOTER_TEXT], header));
+  await acceptsStage(CLIENT, await stamped(CLIENT, [...QP_FIELDS, FOOTER_TEXT], { seed: "footer-qp" }), "qp");
+  await acceptsStage(DUAL, await stamped(DUAL, [...NP_FIELDS, FOOTER_TEXT], { seed: "footer-np" }), "np");
+  await acceptsStage(CLIENT, await stamped(CLIENT, [...NP_FIELDS, FOOTER_TEXT], { seed: "footer-np-direct" }), "np");
+});
+
+test("a footer timestamp stamped sequentially on client, then QP, then NP keeps sameClientPage passing at every step", async () => {
+  const client = await stamped(TEMPLATE, [...CLIENT_FIELDS, FOOTER_TEXT], { header: "Alex Sample", seed: "seq-client" });
+  await acceptsClient(client);
+  const qp = await stamped(client, [...QP_FIELDS, { ...FOOTER_TEXT, text: "Electronically signed 2026-12-21 11:00 AM ET" }], { seed: "seq-qp" });
+  await acceptsStage(client, qp, "qp");
+  const np = await stamped(qp, [...NP_FIELDS, { ...FOOTER_TEXT, text: "Electronically signed 2026-12-21 12:00 PM ET" }], { seed: "seq-np" });
+  await acceptsStage(qp, np, "np");
+});
+
+test("the same stages still pass without a footer (the footer is optional)", async () => {
+  await acceptsClient(CLIENT);
+  await acceptsStage(CLIENT, DUAL, "qp");
+  await acceptsStage(DUAL, await npSigned(DUAL), "np");
+});
+
+test("typed text outside the footer and outside the stage area still fails", async () => {
+  const header = { header: "Alex Sample", seed: "stray-client" };
+  await assert.rejects(acceptsClient(await stamped(TEMPLATE, [...CLIENT_FIELDS, OUTSIDE_TEXT], header)), PdfCheckError);
+  await assert.rejects(
+    acceptsStage(CLIENT, await stamped(CLIENT, [...QP_FIELDS, OUTSIDE_TEXT], { seed: "stray-qp" }), "qp"), PdfCheckError);
+  await assert.rejects(
+    acceptsStage(DUAL, await stamped(DUAL, [...NP_FIELDS, OUTSIDE_TEXT], { seed: "stray-np" }), "np"), PdfCheckError);
+  // Just above the footer's top edge and straddling its bottom edge are outside it too.
+  const above = { ...FOOTER_TEXT, bottom: 726 };
+  const below = { ...FOOTER_TEXT, bottom: PAGE_HEIGHT - 1 };
+  const left = { ...FOOTER_TEXT, x: 10 };
+  for (const stray of [above, below, left]) {
+    await assert.rejects(
+      acceptsStage(CLIENT, await stamped(CLIENT, [...QP_FIELDS, stray], { seed: "edge" }), "qp"), PdfCheckError, JSON.stringify(stray));
+  }
+});
+
+test("a picture or a vector drawing inside the timestamp footer is still refused", async () => {
+  const vector = { check: { x: 60, top: 740 } };
+  for (const mark of [FOOTER_PICTURE, vector]) {
+    const label = mark.check ? "vector" : "picture";
+    await assert.rejects(acceptsClient(await stamped(TEMPLATE, [...CLIENT_FIELDS, mark], { header: "Alex Sample", seed: label })), PdfCheckError, "client " + label);
+    await assert.rejects(
+      acceptsStage(CLIENT, await stamped(CLIENT, [...QP_FIELDS, mark], { seed: label }), "qp"), PdfCheckError, "qp " + label);
+    await assert.rejects(
+      acceptsStage(DUAL, await stamped(DUAL, [...NP_FIELDS, mark], { seed: label }), "np"), PdfCheckError, "np " + label);
+  }
 });
