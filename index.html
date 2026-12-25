@@ -1927,6 +1927,22 @@
         }
       });
       lrpName.addEventListener("input", function () { updateAdopt(lrpAdoptScript, lrpName.value, "Type the printed name above to preview the signature.", clientStyle()); });
+      /* Office mode only: the Print Name ("Your name") and the header "Full name" are typed once.
+         Typing in one fills the other only while the other is empty; a name already typed is never overwritten.
+         Client signing links (#client=) get both from the signing service's prefill instead. */
+      function officeNameSync(from, to) {
+        if (clientSession.active || mode !== "client") return;
+        if (to.value.trim() || !from.value.trim()) return;
+        to.value = from.value;
+        formRevision++;
+        if (to === signNameInput) {
+          updateAdopt(adoptScript, personName(), "Type your name above to preview your signature.", clientStyle());
+          if (document.getElementById("style-grid").childElementCount) refreshStyleGallery();
+        }
+        refreshClientPreviews();
+      }
+      signNameInput.addEventListener("input", function () { officeNameSync(signNameInput, nameInput); });
+      nameInput.addEventListener("input", function () { officeNameSync(nameInput, signNameInput); });
       qpName.addEventListener("input", function () { updateAdopt(qpAdoptScript, qpName.value, "Type the name above to preview the signature.", qpStyle()); });
 
       function whenFontReady() {
@@ -4587,6 +4603,8 @@
         dobInput.value = isoFromAny(p.dob);
         medicaidInput.value = cleanLine(p.medicaidId);
         recordInput.value = cleanLine(p.recordNumber);
+        // The client confirms one name: Print Name follows the prefilled header name if it is still empty.
+        if (!signNameInput.value.trim() && nameInput.value.trim()) signNameInput.value = nameInput.value;
         dateInput.value = isoFromAny(p.pcpDate) || todayLocalISO();
         syncProvider(cleanLine(p.agencyName));
         chkAgree.checked = p.agreeWithPcp !== false;
@@ -4649,6 +4667,21 @@
         document.getElementById("client-download-copy").hidden = !clientSession.blob;
         document.getElementById("client-result-status").textContent = "";
         showSessionBanner(note || "Signed and submitted.", note ? "error" : "", false, false);
+        // Tom's rule: the client is never asked to send the Section II (or III) link.
+        // On a client signing link the next signer is texted automatically, so show only a thank-you.
+        if (clientSession.active) {
+          hideNextHandoff();
+          if (!note) {
+            document.getElementById("client-result-title").textContent = "Thank you!";
+            document.getElementById("client-result-text").textContent = justNow
+              ? "Thank you, your signed page was sent. You're done."
+              : "Thank you, your signed page was already sent. You're done.";
+            document.getElementById("client-download-copy").hidden = true;
+            showSessionBanner("", "", false, false);
+          }
+          document.getElementById("client-result-title").focus();
+          return;
+        }
         if (justNow && meta.status === "awaiting_qp" && meta.qpUrl) showNextHandoff("qp", meta.qpUrl);
         else if (justNow && meta.status === "awaiting_np" && meta.npUrl) showNextHandoff("np", meta.npUrl);
         document.getElementById("client-result-title").focus();
