@@ -505,6 +505,22 @@ function sessionOptions(fields, invite) {
     const label = cleanLine(fields.label, MAX_LABEL_CHARS);
     if (label) options.label = label;
   }
+  // CEO-433 TEST chain: file each submitted PDF for the client's Drive folder, text the QP after
+  // Section I, and notify CEO. Only stored when the invite asks for it.
+  if (invite && fields.driveChain != null) {
+    const dc = fields.driveChain;
+    if (typeof dc !== "object" || Array.isArray(dc)) throw new HttpError(400, "driveChain must be an object.");
+    const provider = cleanLine(dc.provider);
+    const client = cleanLine(dc.client);
+    if (!provider || !client) throw new HttpError(400, "driveChain needs provider and client.");
+    const chain = { provider, client };
+    if (!(dc.noticePhone == null || (typeof dc.noticePhone === "string" && !dc.noticePhone.trim()))) {
+      const phone = normalizePhone(dc.noticePhone);
+      if (!phone) throw new HttpError(400, "driveChain.noticePhone must be a valid phone number.");
+      chain.noticePhone = phone;
+    }
+    options.driveChain = chain;
+  }
   const email = fields.notifyEmail ?? "";
   if (typeof email !== "string" || email.length > 254 || (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
     throw new HttpError(400, "notifyEmail must be a valid email address.");
@@ -1434,11 +1450,93 @@ async function validateSubmission(env, session, stage, pdf) {
   }
 }
 
+/* ------------------------------------------------ CEO-433 TEST chain */
+// After each accepted Submit on a link created with driveChain:
+//  (a) queue the dated signed PDF in the filing outbox (KV "filing:<token>:<stage>"), which is
+//      copied into the client's Drive folder "SF Client Files (TEST)/<provider>/<client>/";
+//  (b) after Section I, text the QP their Section II link from the 743 line (via the router relay);
+//  (c) text a short notice to the CEO notice phone.
+// Texts go only through the relay, which refuses every number except Tom's own phone (TEST).
+// Nothing here can undo a signature: every failure is recorded and the submission still succeeds.
+
+function chainDayET(ms = Date.now()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+
+async function relayText(env, to, content) {
+  if (!env.SMS_RELAY || !env.RELAY_SECRET) return { sent: false, reason: "relay_not_configured" };
+  try {
+    const res = await env.SMS_RELAY.fetch("https://sms-relay/internal/sms", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env.RELAY_SECRET, "Content-Type": "application/json" },
+      body: JSON.stringify({ to, content })
+    });
+    return { sent: res.ok, status: res.status };
+  } catch {
+    return { sent: false, reason: "relay_unreachable" };
+  }
+}
+
+async function runDriveChain(env, token, session, stage) {
+  const chain = session.driveChain;
+  if (!chain || (stage !== "client" && stage !== "qp")) return null;
+  const out = { filed: false };
+  const expiration = kvExpiration(session);
+  const filingKey = "filing:" + token + ":" + stage;
+  try {
+    const existing = await env.SESSIONS.get(filingKey, "json");
+    if (existing) {
+      out.filed = true;
+      out.repeated = true;
+    } else {
+      const pdfStage = stage === "client" ? "client" : session.status === "completed" ? "completed" : "qp";
+      const pdfKey = session[pdfStage + "Key"];
+      if (!pdfKey) throw new Error("no pdf key");
+      const signedDate = session.planSignatureDate || chainDayET();
+      const who = (chain.client || "client").replace(/[^A-Za-z0-9]+/g, "_");
+      const filename = "PCP_Signature_" + (stage === "client" ? "SectionI_client_signed_" : "FINAL_client_and_QP_signed_") + who + "_" + signedDate + ".pdf";
+      await addFilingIndex(env, filingKey, expiration);
+      await env.SESSIONS.put(filingKey, JSON.stringify({
+        token, stage, pdfStage, pdfKey, provider: chain.provider, client: chain.client,
+        signedDate, filename, submittedAt: new Date().toISOString(), filed: false
+      }), { expiration });
+      out.filed = true;
+    }
+  } catch {
+    out.filed = false;
+    console.error(SERVICE + ": chain filing record could not be written");
+  }
+
+  const sentKey = "chainsent:" + token + ":" + stage;
+  let already = null;
+  try { already = await env.SESSIONS.get(sentKey, "json"); } catch {}
+  if (already) return { ...out, ...already, repeated: true };
+  const sent = {};
+  const folder = "SF Client Files (TEST)/" + chain.provider + "/" + chain.client + "/";
+  if (stage === "client" && session.status === "awaiting_qp" && session.qpPhone) {
+    const r = await relayText(env, session.qpPhone,
+      "TEST: Test Client signed Section I of the PCP signature page. QP: sign Section II here: " + qpUrlFor(env, token));
+    sent.qpLinkSent = r.sent;
+  }
+  if (chain.noticePhone) {
+    const what = stage === "client"
+      ? "Section I (client) signed and submitted" + (session.status === "awaiting_qp" ? "; QP Section II link " + (sent.qpLinkSent ? "texted" : "NOT texted") : "")
+      : "Section II (QP) signed; page fully signed";
+    const r = await relayText(env, chain.noticePhone,
+      "TEST notice for CEO: " + what + " for Test Client (Welliance Care (TEST)). PDF " + (out.filed ? "queued for Drive folder " : "NOT queued for ") + folder);
+    sent.noticeSent = r.sent;
+  }
+  try { await env.SESSIONS.put(sentKey, JSON.stringify(sent), { expiration }); } catch {}
+  return { ...out, ...sent };
+}
+
 async function submissionAnswer(env, token, session, stage) {
   await syncStaffIndex(env, session);
   const link = sessionLink(env, token, session);
   const smsNotification = await notifyAfterSubmission(env, token, session, stage, link);
-  return json(200, { ok: true, ...publicMeta(session), ...link, smsNotification });
+  let chainResult = null;
+  try { chainResult = await runDriveChain(env, token, session, stage); } catch { console.error(SERVICE + ": chain step failed"); }
+  return json(200, { ok: true, ...publicMeta(session), ...link, smsNotification, ...(chainResult ? { chain: chainResult } : {}) });
 }
 
 async function completeSession(request, env, token, stage) {
@@ -1991,6 +2089,45 @@ async function runReminders(env) {
   return { ok: true, sent };
 }
 
+const FILING_INDEX = "filing-index";
+async function addFilingIndex(env, key, expiration) {
+  const ids = (await env.SESSIONS.get(FILING_INDEX, "json")) || [];
+  if (!ids.includes(key)) ids.push(key);
+  await env.SESSIONS.put(FILING_INDEX, JSON.stringify(ids.slice(-500)), { expiration });
+}
+
+async function routeFilings(request, env, method, path, url) {
+  const given = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!env.FILING_KEY) throw new HttpError(501, "Filing outbox is not configured.");
+  if (!given || !(await staffKeyMatches(given, env.FILING_KEY))) throw new HttpError(401, "Not authorized.");
+  if (path === "/api/filings") {
+    if (method !== "GET") return methodNotAllowed("GET");
+    const ids = (await env.SESSIONS.get(FILING_INDEX, "json")) || [];
+    const items = [];
+    for (const name of ids) {
+      const v = await env.SESSIONS.get(name, "json");
+      if (v) items.push({ id: name, ...v, token: undefined, pdfKey: undefined });
+    }
+    return json(200, { ok: true, items });
+  }
+  const m = /^\/api\/filings\/([^/]+)\/(client|qp)\/(pdf|filed)$/.exec(path);
+  if (!m) throw new HttpError(404, "Not found.");
+  const key = "filing:" + m[1] + ":" + m[2];
+  const rec = await env.SESSIONS.get(key, "json");
+  if (!rec) throw new HttpError(404, "Not found.");
+  if (m[3] === "pdf") {
+    if (method !== "GET") return methodNotAllowed("GET");
+    const body = await env.SESSIONS.get(rec.pdfKey, "stream");
+    if (!body) throw new HttpError(503, PDF_UNAVAILABLE);
+    return new Response(body, { status: 200, headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="' + rec.filename + '"' } });
+  }
+  if (method !== "POST") return methodNotAllowed("POST");
+  const note = await readJsonObject(request, MAX_SMALL_BODY_BYTES, "The request is too large.").catch(() => ({}));
+  const next = { ...rec, filed: true, filedAt: new Date().toISOString(), driveFileId: cleanLine(note?.driveFileId, 80) || null };
+  await env.SESSIONS.put(key, JSON.stringify(next), { expiration: Math.ceil(Date.now() / 1000) + 7 * 86400 });
+  return json(200, { ok: true });
+}
+
 /* ---------------------------------------------------------------- router */
 
 async function route(request, env, origin, allowed) {
@@ -1999,6 +2136,8 @@ async function route(request, env, origin, allowed) {
   if (method === "OPTIONS") return preflight();
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
+  // CEO-433 filing outbox: own key, so a tool without an Origin may use it.
+  if (path === "/api/filings" || path.startsWith("/api/filings/")) return routeFilings(request, env, method, path, url);
   // Staff calls carry their own key (checked in routeStaff), so a tool without an Origin may use them.
   if (path === "/api/staff" || path.startsWith("/api/staff/")) return routeStaff(request, env, method, path);
   // Anything that changes state must come from an allowed page.

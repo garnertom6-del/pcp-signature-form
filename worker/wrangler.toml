@@ -59,3 +59,10 @@ crons = ["0 * * * *"]
 # secret. Without it every /api/staff/* route answers 501. Staff send it as
 # "Authorization: Bearer <key>" or "X-Staff-Key: <key>". Use a long random value:
 #   npx wrangler secret put STAFF_API_KEY
+
+# CEO-433 TEST chain: texts go out from the 743 line through the keyword router's
+# secret-protected /internal/sms relay (service binding). RELAY_SECRET must match on both
+# Workers; FILING_KEY protects the filing outbox (/api/filings) that is copied to Drive.
+[[services]]
+binding = "SMS_RELAY"
+service = "sms-keyword-router-743"

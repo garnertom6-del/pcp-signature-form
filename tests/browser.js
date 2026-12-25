@@ -2690,7 +2690,9 @@ async function oneTapClient(browser, started, api) {
   assert.match(await textOf(client, "#status"), /Check the box to agree/);
   assert.equal(posts(api, "/client-submit").length, 0);
   await clientSubmits(client);
-  assert.equal(await textOf(client, "#client-result-title"), "Signed and Submitted!");
+  assert.equal(await textOf(client, "#client-result-title"), "Thank you!");
+  assert.equal(await textOf(client, "#client-result-text"), "Thank you, your signed page was sent. You're done.");
+  assert.equal(await visible(client, "#client-download-copy"), false, "client link: no download step");
   assert.equal(await visible(client, "#sign-form"), false, "a submitted page cannot be signed again");
   assert.equal(await visible(client, "#next-handoff"), false, "client-only: no QP or NP link");
   var sent = posts(api, "/api/sessions/" + token + "/client-submit");
@@ -2709,8 +2711,6 @@ async function oneTapClient(browser, started, api) {
   assert.ok(addedInk(img, SECTION_I_SIG_BOX) > 100, "the client signed Section I");
   assert.equal(inkIn(img, SECTION_II_BOXES.sig), 0, "Section II is blank");
   assert.equal(addedInk(img, SECTION_III_BOXES.sig), 0, "Section III is blank");
-  var copy = await downloadAs(client, "#client-download-copy", "onetap-client-copy.pdf");
-  assertHeader(copy.file);
   // Submitting again from the same link finds it done.
   var again = await freshPage(browser);
   await again.goto(link, { waitUntil: "networkidle" });
@@ -2770,17 +2770,14 @@ async function fullChain(browser, started, api, withNp) {
   await client.locator("#client-submit-session").waitFor();
   await clientSubmits(client);
   assert.equal((await api.session(token)).status, "awaiting_qp");
-  // The QP link and a text for it are on the confirmation.
-  assert.equal(await visible(client, "#next-handoff"), true);
-  var qpLink = await textOf(client, "#next-handoff-link");
-  assert.equal(qpLink, started.origin + "/index.html#qp=" + tokenIn(qpLink));
+  // Tom's rule: the client is never asked to send the Section II link; it goes to the QP automatically.
+  assert.equal(await visible(client, "#next-handoff"), false, "client link: no manual Send the Section II link panel");
+  assert.equal(await textOf(client, "#client-result-text"), "Thank you, your signed page was sent. You're done.");
+  var qpLink = started.origin + "/index.html#qp=" + token;
   assertNoClientDetails(qpLink, "QP link");
-  var qpBody = await client.evaluate(function (l) { return window.LinkMessages.qpInviteBody(l); }, qpLink);
-  assert.equal(await client.getAttribute("#next-handoff-sms", "href"), "sms:?body=" + encodeURIComponent(qpBody));
   var clientPdf = await storedStage(api, started, token, "client", label + "-client.pdf");
   assertHeader(clientPdf);
-  var clientCopy = await downloadFrom(client, "#client-download-copy");
-  assert.ok(fs.readFileSync(clientCopy).equals(fs.readFileSync(clientPdf)), "no staff timestamp on the client copy");
+  assert.equal(await visible(client, "#client-download-copy"), false, "client link: no download step");
 
   // The QP opens the link and signs Section II. The header is the client's.
   var qp = withNp ? await signerFromStaff(context, qpLink) : await openSession(browser, qpLink);
@@ -3331,7 +3328,8 @@ async function staffDashboard(browser, started, api) {
     assert.equal(await visible(client, "#go-staff"), false);
     assert.equal(await visible(client, "#staff-dashboard"), false);
     await clientSubmits(client);
-    var qpLink = await textOf(client, "#next-handoff-link");
+    assert.equal(await visible(client, "#next-handoff"), false, "client link: no manual Send the Section II link panel");
+    var qpLink = started.origin + "/index.html#qp=" + tokenIn(links[0], "client");
     await client.context().close();
     await page.bringToFront();
     await page.click("#staff-sessions-tab");
@@ -3476,7 +3474,7 @@ async function planDateAndRememberedStaff(browser, started, api) {
     assert.equal(await client.inputValue("#sign-date"), "2026-12-22");
     await clientSubmits(client);
     assert.equal((await api.session(token)).planSignatureDate, "2026-12-22");
-    var qpLink = await textOf(client, "#next-handoff-link");
+    var qpLink = started.origin + "/index.html#qp=" + token;
     var qp = await device.newPage();
     await qp.goto(qpLink, { waitUntil: "networkidle" });
     await waitForText(qp, "#qp-session-banner", /Loaded client-signed PDF/);
