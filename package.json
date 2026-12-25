@@ -2,7 +2,7 @@
   "name": "pcp-signature-form",
   "private": true,
   "scripts": {
-    "test": "node --test worker/test/worker.test.js worker/test/pdf-check.test.js link-messages.test.js form-stamp.test.js pcp-merge.test.js && node tests/browser.js"
+    "test": "node --test worker/test/worker.test.js worker/test/pdf-check.test.js link-messages.test.js form-stamp.test.js pcp-merge.test.js tests/pcp-page-stamp.test.js && node tests/browser.js"
   },
   "devDependencies": {
     "playwright": "1.49.1"

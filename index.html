@@ -671,12 +671,13 @@
           <label for="merge-mode"><strong>Placement</strong></label>
           <select id="merge-mode" aria-describedby="merge-mode-help">
             <option value="auto">Automatic (default)</option>
+            <option value="stamp_page">Stamp the plan's own Plan Signatures page</option>
             <option value="replace_last">Replace last page</option>
             <option value="append">Append to end</option>
           </select>
           <strong id="merge-timestamp">Timestamp: OFF</strong>
         </div>
-        <p class="hint" id="merge-mode-help">Automatic replaces the last page of a multi-page plan. For a one-page plan, it keeps the original page and adds the signed page after it.</p>
+        <p class="hint" id="merge-mode-help">Automatic finds the plan's own Plan Signatures page (for example in a PCP built by Claude) and stamps the signatures, print names, dates and check marks onto it, leaving every other page as it is. If the plan has no such page, it replaces the last page of a multi-page plan; for a one-page plan, it keeps the original page and adds the signed page after it.</p>
         <p class="hint" id="merge-hint"></p>
         <div class="staff-bar">
           <button type="button" class="btn btn-primary" id="merge-download">Download merged PCP PDF</button>
@@ -1187,6 +1188,7 @@
   <script src="link-messages.js"></script>
   <script src="form-stamp.js"></script>
   <script src="pcp-merge.js"></script>
+  <script src="pcp-page-stamp.js"></script>
   <script>
     (function () {
       "use strict";
@@ -3676,8 +3678,34 @@
           run(async () => {
             mergeStatus("Preparing the merged PDF…");
             const signedPageBytes = mergeSource ? mergeSource.bytes : await signed.arrayBuffer();
+            const fullBytes = await full.arrayBuffer();
+            const mode = byId("merge-mode").value;
+            let stamped = null;
+            if (mode === "auto" || mode === "stamp_page") {
+              const blank = await fetch("assets/plan-signatures-blank.pdf").then(r => r.arrayBuffer());
+              try {
+              stamped = await window.PcpPageStamp.stampSignaturesOntoPcpPage({
+                fullPcpBytes: fullBytes, signedPageBytes, blankBytes: blank, PDFLib: window.PDFLib,
+                timestampText: timestampEnabled ? auditText(mergeSource?.session) : ""
+              });
+              } catch (stampError) {
+                // Automatic falls back to the older merge if the plan cannot be read for stamping.
+                if (mode === "stamp_page") throw stampError;
+                stamped = null;
+              }
+              if (!stamped && mode === "stamp_page") {
+                return mergeStatus("This plan has no Plan Signatures page with signature lines to stamp. Choose Automatic instead.", "error");
+              }
+            }
+            if (stamped) {
+              downloadBlob(new Blob([stamped.bytes], { type: "application/pdf" }), "PCP-signed.pdf");
+              mergeStatus("Stamped the signatures onto the plan's own Plan Signatures page (page " + stamped.pageNumber +
+                " of " + stamped.pageCount + ")." + (stamped.completedOn ? " PCP Completed on: " + stamped.completedOn + ". Check that every stamped date matches it." : "") +
+                " Signed PCP PDF downloaded.", "ok");
+              return;
+            }
             const merged = await window.PcpMerge.mergeSignedPageIntoPcp({
-              fullPcpBytes: await full.arrayBuffer(), signedPageBytes, mode: byId("merge-mode").value,
+              fullPcpBytes: fullBytes, signedPageBytes, mode,
               timestampEnabled, timestampText: auditText(mergeSource?.session), PDFLib: window.PDFLib
             });
             downloadBlob(new Blob([merged.bytes], { type: "application/pdf" }), "PCP-merged.pdf");
