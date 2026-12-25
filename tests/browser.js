@@ -498,7 +498,7 @@ async function clientHandsOff(browser, started, api) {
   assert.equal(created.length, 1);
   assert.equal(created[0].status, 201);
   assert.equal(created[0].origin, started.origin);
-  assert.deepEqual(Object.keys(created[0].json).sort(), ["agencyName", "filename", "operationId", "pdfBase64"]);
+  assert.deepEqual(Object.keys(created[0].json).sort(), ["agencyName", "filename", "operationId", "pdfBase64", "signatureDate"]);
   assert.match(created[0].json.operationId, /^[A-Za-z0-9_-]{16,64}$/);
   assert.equal(created[0].json.agencyName, "Welliance Care");
   assert.match(created[0].json.filename, /^PCP-Plan-Signatures-\d{4}-\d{2}-\d{2}\.pdf$/);
@@ -728,10 +728,8 @@ async function qpFinishes(browser, started, api, handoff) {
   assert.equal(await visible(page, "#qp-signature-pad"), true);
   assert.equal(await page.isChecked("#qp-method-drawn"), true);
   assert.equal(await page.locator("#qp-method-adopted").count(), 1);
-  assert.equal(await page.inputValue("#qp-date"), await page.evaluate(function () {
-    var d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }));
+  // Mapping fix 2026-12-24: the QP date starts on the date the client signed.
+  assert.equal(await page.inputValue("#qp-date"), "2026-12-22");
   assert.equal(await page.isEditable("#qp-date"), true);
   assert.equal(await page.isChecked("#qp-time-on"), false);
   assert.equal(await visible(page, "#qp-time-wrap"), false);
@@ -2163,6 +2161,16 @@ async function imageCount(pdfPath) {
   }).length;
 }
 
+/* Every object of a PDF, decompressed, with the save time left out. */
+async function pdfObjects(pdfPath) {
+  var pdf = await PDFLib.PDFDocument.load(fs.readFileSync(pdfPath));
+  return pdf.context.enumerateIndirectObjects().map(function (entry) {
+    var text = String(entry[0]) + " " + String(entry[1]);
+    var raw = entry[1] && entry[1].contents ? Buffer.from(entry[1].contents).toString("latin1") : "";
+    return (text + " " + raw).replace(/\/ModDate \([^)]*\)/g, "");
+  }).sort();
+}
+
 /* The manual file route, inherited: a file opened after the client's part of
    the page was used takes nothing from that case. Not its header lines, and
    not its signature hidden inside the file. */
@@ -2212,7 +2220,9 @@ async function crossCaseManual(browser, started, api, handoff, otherPdf) {
   // The file holds the pictures Section II needs and no others: the same as
   // a page that never saw case A, down to its size.
   assert.equal(await imageCount(out.file), await imageCount(clean.file), "no picture from case A is hidden in the file");
-  assert.equal(fs.statSync(out.file).size, fs.statSync(clean.file).size, "the file is the size it is on a page that never saw case A");
+  // Byte size moves by a byte when the two files are saved in different
+  // seconds (the compressed ModDate), so compare every object instead.
+  assert.deepEqual(await pdfObjects(out.file), await pdfObjects(clean.file), "the file holds what it holds on a page that never saw case A");
   // The proof file for this page says nothing about case A either.
   var proof = fs.readFileSync((await downloadAs(page, "#btn-json", "qp-e2e-crosscase-proof.json")).file, "utf8");
   ["Alex", "Pat Guardian", "Parent", "M900000000", "REC1001", "1990-04-02"].forEach(function (bit) {
@@ -2687,7 +2697,9 @@ async function oneTapClient(browser, started, api) {
   assert.equal(sent.length, 1);
   assert.equal(sent[0].status, 200);
   assert.equal(sent[0].answer.status, "completed");
-  assert.deepEqual(Object.keys(sent[0].json).sort(), ["agencyName", "filename", "operationId", "pdfBase64"]);
+  // signatureDate (mapping fix 2026-12-24) is the date beside the client's signature.
+  assert.deepEqual(Object.keys(sent[0].json).sort(), ["agencyName", "filename", "operationId", "pdfBase64", "signatureDate"]);
+  assert.match(sent[0].json.signatureDate, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal((await api.session(token)).status, "completed");
 
   // The stored page is the client's Section I, the header, and nothing else.
@@ -3448,6 +3460,78 @@ var failed = [];
 function wanted(name) {
   return !ONLY || ONLY.indexOf(name) !== -1;
 }
+/* Mapping fix 2026-12-24: QP and NP dates start on the date the client signed,
+   and a QP or NP who signed with "Type and adopt" on this device finds their
+   own staff details filled in next time. */
+async function planDateAndRememberedStaff(browser, started, api) {
+  var staffCtx = await browser.newContext({ viewport: VIEW, acceptDownloads: true });
+  var page = await staffCtx.newPage();
+  await page.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
+  var device = await browser.newContext({ viewport: VIEW, acceptDownloads: true });
+  async function run(expectRemembered) {
+    var link = await createInviteOnPage(page, { qp: true, np: true });
+    var token = tokenIn(link, "client");
+    var client = await clientOpensLink(browser, link);
+    await client.locator("#client-submit-session").waitFor();
+    assert.equal(await client.inputValue("#sign-date"), "2026-12-22");
+    await clientSubmits(client);
+    assert.equal((await api.session(token)).planSignatureDate, "2026-12-22");
+    var qpLink = await textOf(client, "#next-handoff-link");
+    var qp = await device.newPage();
+    await qp.goto(qpLink, { waitUntil: "networkidle" });
+    await waitForText(qp, "#qp-session-banner", /Loaded client-signed PDF/);
+    assert.equal(await qp.inputValue("#qp-date"), "2026-12-22", "QP date matches the client's date");
+    assert.equal(await visible(qp, "#qp-date-hint"), true);
+    assert.equal(await qp.isEditable("#qp-date"), true, "the QP can still correct it");
+    if (expectRemembered) {
+      assert.equal(await qp.inputValue("#qp-name"), "Jordan Quinn", "QP name remembered on this device");
+      // The method is not switched for them: on a shared device the next
+      // person must choose to sign, and can clear the saved name.
+      assert.equal(await qp.isChecked("#qp-method-drawn"), true);
+      assert.equal(await visible(qp, "#qp-remembered"), true);
+    } else {
+      assert.equal(await qp.inputValue("#qp-name"), "");
+      await signSectionII(qp, "Jordan Quinn", "formal", "2026-12-22");
+    }
+    await pick(qp, expectRemembered ? ["#qp-method-adopted", "#consent"] : ["#consent"]);
+    await qp.click("#qp-finish-session");
+    await qp.locator("#qp-completed-panel").waitFor({ state: "visible", timeout: 30000 });
+    var npLink = await textOf(qp, "#next-handoff-link");
+    var np = await device.newPage();
+    await np.goto(npLink, { waitUntil: "networkidle" });
+    await waitForText(np, "#qp-session-banner", /Loaded signed PDF/);
+    await np.locator("#np-panel").waitFor({ state: "visible" });
+    await np.waitForTimeout(300);
+    assert.equal(await np.inputValue("#np-date"), "2026-12-22", "NP date matches the client's date");
+    assert.equal(await visible(np, "#np-date-hint"), true);
+    if (expectRemembered) {
+      assert.equal(await np.inputValue("#np-name"), "Jane Doe");
+      assert.equal(await np.inputValue("#np-credentials"), "NP");
+      assert.equal(await np.inputValue("#np-license"), "NP12345", "license remembered per NP");
+      assert.equal(await np.isChecked("#np-method-drawn"), true);
+      assert.equal(await visible(np, "#np-remembered"), true);
+    } else {
+      assert.equal(await np.inputValue("#np-name"), "");
+      await np.fill("#np-name", "Jane Doe");
+      await np.fill("#np-credentials", "NP");
+      await np.fill("#np-license", "NP12345");
+    }
+    await np.check("#np-direct-yes");
+    await np.check("#np-reviewed-yes");
+    await pick(np, ["#np-method-adopted", "#consent"]);
+    await np.click("#np-finish-session");
+    await np.locator("#np-completed-panel").waitFor({ state: "visible", timeout: 30000 });
+    assert.equal((await api.session(token)).status, "completed");
+    var stored = JSON.stringify(await device.pages()[0].evaluate(function () { return Object.assign({}, localStorage); }));
+    assert.ok(!/Alex Sample|M900000000|REC1001/.test(stored), "no client details kept on the device");
+    await client.context().close();
+  }
+  await run(false);
+  await run(true);
+  await device.close();
+  await staffCtx.close();
+}
+
 async function scenario(name, run) {
   if (!wanted(name)) return;
   if (!KEEP_GOING) return run();
@@ -3591,6 +3675,7 @@ async function scenario(name, run) {
     await scenario("oneTapClient", function () { return oneTapClient(browser, started, api); });
     await scenario("clientThenQp", function () { return fullChain(browser, started, api, false); });
     await scenario("clientThenQpThenNp", function () { return fullChain(browser, started, api, true); });
+    await scenario("planDateAndRememberedStaff", function () { return planDateAndRememberedStaff(browser, started, api); });
     await scenario("manualSectionIII", function () { return manualSectionIII(browser, started, api, handoff); });
     await scenario("caseIsolation", function () { return caseIsolation(browser, started, api, handoff); });
     await scenario("cleanReturnMessages", function () { return cleanReturnMessages(browser, started, api, handoff); });

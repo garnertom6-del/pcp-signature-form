@@ -4552,3 +4552,34 @@ test("fix 8: resuming a link that is not paused does not push the reminder time"
   const resumed = await (await staff(env, "POST", url, { json: { paused: false } })).json();
   assert.equal(resumed.nextReminderAt, new Date(T0 + 54 * HOUR_MS).toISOString(), "a real resume still waits a full interval");
 });
+
+/* Mapping fix 2026-12-24: the QP and NP date lines follow the date the client
+   signed beside their signature (the PCP initial completion date). */
+test("the date the client signed is kept for the QP and NP, and only a real date is accepted", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const env = makeEnv({ SMS_ENABLED: "false" });
+  const made = await createInvite(env, { includeQp: true, includeNp: true, prefill: { name: "Synthetic Client", pcpDate: "2026-12-18" } });
+  const { token } = made;
+  assert.equal((await meta(env, token)).planSignatureDate, undefined, "nothing new before the client signs");
+  assert.equal((await submitClient(env, token, { signatureDate: "2026-12-18" })).status, 200);
+  const after = await meta(env, token);
+  assert.equal(after.status, "awaiting_qp");
+  assert.equal(after.planSignatureDate, "2026-12-18");
+  assert.equal(after.prefill, undefined, "the rest of the prefill is still dropped");
+  assert.equal((await complete(env, token, { agencyName: "Welliance Care" })).status, 200);
+  const qpDone = await meta(env, token);
+  assert.equal(qpDone.status, "awaiting_np");
+  assert.equal(qpDone.planSignatureDate, "2026-12-18", "still there for the NP");
+
+  // An older page that does not send the date falls back to the invite's PCP date.
+  const old = await createInvite(env, { includeQp: true, prefill: { pcpDate: "2026-12-15" } });
+  assert.equal((await submitClient(env, old.token)).status, 200);
+  assert.equal((await meta(env, old.token)).planSignatureDate, "2026-12-15");
+
+  // A malformed or impossible date is ignored, and with no PCP date nothing is added.
+  for (const bad of ["12/18/2026", "2026-02-30", "2026-13-01", 20261218, null, "<b>"]) {
+    const m = await createInvite(env, { includeQp: true });
+    assert.equal((await submitClient(env, m.token, { signatureDate: bad })).status, 200);
+    assert.equal((await meta(env, m.token)).planSignatureDate, undefined, String(bad));
+  }
+});

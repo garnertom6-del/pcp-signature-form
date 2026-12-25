@@ -468,6 +468,14 @@ function cleanPrefill(value = {}) {
   return prefill;
 }
 
+/* A signature date as YYYY-MM-DD, or "" when it is not a real calendar date. */
+function isoDay(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof value === "string" ? value.trim() : "");
+  if (!m) return "";
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? m[0] : "";
+}
+
 function sessionOptions(fields, invite) {
   const { includeQp = !invite, includeNp = false } = fields;
   if (typeof includeQp !== "boolean" || typeof includeNp !== "boolean") {
@@ -520,7 +528,7 @@ function sameSubmission(session, { stage, operationId, digest }) {
 }
 
 /** Apply one accepted PDF to a session. A client-only finish shares the client key. */
-function withSubmission(session, { stage, candidateKey, filename, agencyName, operationId, digest, reminderIntervalMs }) {
+function withSubmission(session, { stage, candidateKey, filename, agencyName, operationId, digest, reminderIntervalMs, planSignatureDate }) {
   const status = statusAfter(session, stage);
   const next = { ...session, status, agencyName: agencyName || session.agencyName };
   delete next.cancelled;
@@ -532,6 +540,11 @@ function withSubmission(session, { stage, candidateKey, filename, agencyName, op
     next.clientFilename = filename;
     next.hasClientPdf = true;
     if (session.qpAgency) next.agencyName = session.qpAgency;
+    // Keep only the date the client signed beside their signature, so the QP
+    // and NP date lines can match it (the PCP initial completion date).
+    const signedDay = isoDay(planSignatureDate) || isoDay(session.prefill?.pcpDate);
+    // Only a chain with a later signer needs it; a client-only link answers as before.
+    if (signedDay && status !== "completed") next.planSignatureDate = signedDay;
     delete next.prefill;
     delete next.qpAgency;
   } else if (stage === "qp" && status === "awaiting_np") {
@@ -1213,7 +1226,7 @@ function summary(session) {
 
 /** Storage keys, recipients and operation IDs stay inside the authority. */
 function publicMeta(session) {
-  return {
+  const meta = {
     ...summary(session),
     completedAt: session.completedAt,
     clientFilename: session.clientFilename,
@@ -1222,8 +1235,13 @@ function publicMeta(session) {
     hasClientPdf: session.hasClientPdf,
     hasQpPdf: Boolean(session.hasQpPdf),
     hasCompletedPdf: session.hasCompletedPdf,
-    hasNotifyEmail: Boolean(session.hasNotifyEmail)
+    hasNotifyEmail: Boolean(session.hasNotifyEmail),
   };
+  // The date written beside the client's signature, for the QP and NP date lines.
+  // Left out entirely when unknown, so older links answer exactly as before.
+  const planDay = session.planSignatureDate || "";
+  if (planDay) meta.planSignatureDate = planDay;
+  return meta;
 }
 
 async function readSession(env, token) {
@@ -1328,7 +1346,10 @@ async function createFrom(env, fields, pdf, invite) {
     });
   }
   if (pdf) {
-    session = withSubmission(session, { stage: "client", candidateKey: pdfKey("client", token), filename, reminderIntervalMs });
+    session = withSubmission(session, {
+      stage: "client", candidateKey: pdfKey("client", token), filename, reminderIntervalMs,
+      planSignatureDate: isoDay(fields.signatureDate)
+    });
     await env.SESSIONS.put(session.clientKey, pdf, { expiration: kvExpiration(session) });
   }
 
@@ -1434,6 +1455,7 @@ async function completeSession(request, env, token, stage) {
   const details = stage === "np" ? [cleanLine(fields.npName), cleanLine(fields.npLicense)] : [agencyName];
   const digest = operationId ? await submissionDigest(pdf, ...details, filename) : null;
   const ballot = { stage, agencyName, filename, operationId, digest };
+  if (stage === "client") ballot.planSignatureDate = isoDay(fields.signatureDate);
   if (before.status !== expectedStatus) {
     if (sameSubmission(before, ballot)) return submissionAnswer(env, token, before, stage);
     throw stageConflict(before);

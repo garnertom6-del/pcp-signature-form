@@ -926,6 +926,7 @@
           <div class="field">
             <label class="field-label" for="qp-date">Date</label>
             <input type="date" id="qp-date" name="qpSignatureDate">
+            <p class="hint" id="qp-date-hint" hidden style="margin-top:8px;">Filled in with the date the client signed, so every date on the page matches the PCP completion date. Change it only if that is wrong.</p>
           </div>
           <div class="choice">
             <input type="checkbox" id="qp-time-on" name="qpTimeOn">
@@ -963,6 +964,7 @@
               <button type="button" class="linkish" id="clear-qp-pad">Clear signature</button>
             </div>
           </div>
+          <p class="hint" id="qp-remembered" hidden>Your name from last time on this device is filled in under Type and adopt. <button type="button" class="linkish" id="qp-forget">Not you? Clear it</button></p>
           <div id="qp-adopt-panel" class="field" hidden>
             <label class="field-label" for="qp-name">Name to turn into the signature</label>
             <input type="text" id="qp-name" name="qpSignName" maxlength="80" autocomplete="name">
@@ -1006,6 +1008,7 @@
         <div class="field">
           <label class="field-label" for="np-date">Date</label>
           <input type="date" id="np-date" name="npSignatureDate">
+          <p class="hint" id="np-date-hint" hidden style="margin-top:8px;">Filled in with the date the client signed, so every date on the page matches the PCP completion date. Change it only if that is wrong.</p>
         </div>
         <fieldset class="plain">
           <legend class="field-label">Signature style</legend>
@@ -1034,6 +1037,7 @@
             <button type="button" class="linkish" id="clear-np-pad">Clear signature</button>
           </div>
         </div>
+        <p class="hint" id="np-remembered" hidden>Your name, credentials and license # from last time on this device are filled in. <button type="button" class="linkish" id="np-forget">Not you? Clear them</button></p>
         <div id="np-adopt-panel" class="field" hidden>
           <p class="field-label" id="np-adopt-label">Adopted signature preview</p>
           <div class="adopt-preview" aria-labelledby="np-adopt-label">
@@ -3835,6 +3839,7 @@
               opId: newOperationId(),
               pdfBase64: bytesToBase64(new Uint8Array(buffer)),
               agency: agency,
+              signatureDate: built.record.signatureDate || "",
               filename: filename
             };
           });
@@ -3844,7 +3849,7 @@
           qpHandoff.attempt = attempt;
           return apiCall("/api/sessions", {
             method: "POST",
-            json: { pdfBase64: attempt.pdfBase64, agencyName: attempt.agency, filename: attempt.filename, operationId: attempt.opId },
+            json: { pdfBase64: attempt.pdfBase64, agencyName: attempt.agency, filename: attempt.filename, operationId: attempt.opId, signatureDate: attempt.signatureDate || "" },
             timeout: 90000
           }).then(function (answer) {
             // The client's part of the page was left while the link was on
@@ -4035,10 +4040,58 @@
           if (current()) failQpSession(CANNOT_OPEN + " Try again.", true);
         });
       }
+      /* The date beside the client's signature (the PCP initial completion
+         date). The QP and NP date lines start on it so every date matches. */
+      function planDateOf(meta) {
+        var d = meta && typeof meta.planSignatureDate === "string" ? meta.planSignatureDate : "";
+        return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+      }
+      function matchPlanDate(input, meta, hintId) {
+        var d = planDateOf(meta);
+        var hint = document.getElementById(hintId);
+        input.value = d || todayLocalISO();
+        if (hint) hint.hidden = !d;
+      }
+      /* Staff details this device signed with last time, so the same QP or NP
+         does not retype them. Only staff details are kept, never client data. */
+      function recallStaff(key) {
+        try { return JSON.parse(localStorage.getItem(key) || "null") || null; } catch (e) { return null; }
+      }
+      function rememberStaff(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+      }
+      function showRemembered(stage, on) {
+        var box = document.getElementById(stage + "-remembered");
+        if (box) box.hidden = !on;
+      }
+      function forgetStaff(stage) {
+        try { localStorage.removeItem(stage === "qp" ? "pcpStaffQp" : "pcpStaffNp"); } catch (e) {}
+        if (stage === "qp") {
+          qpName.value = "";
+          qpName.dispatchEvent(new Event("input"));
+        } else {
+          npName.value = "";
+          npCredentials.value = "";
+          npLicense.value = "";
+          npName.dispatchEvent(new Event("input"));
+        }
+        showRemembered(stage, false);
+      }
+      document.getElementById("qp-forget").addEventListener("click", function () { forgetStaff("qp"); });
+      document.getElementById("np-forget").addEventListener("click", function () { forgetStaff("np"); });
       function readyQpSession() {
         var agency = cleanLine(qpSession.meta.agencyName) || window.LinkMessages.qpAgency(window.location.href);
         qpSession.phase = "ready";
         qpAgency.value = agency.slice(0, 120);
+        matchPlanDate(qpDate, qpSession.meta, "qp-date-hint");
+        var qpLast = recallStaff("pcpStaffQp");
+        if (qpLast && qpLast.name && !qpName.value) {
+          qpName.value = String(qpLast.name).slice(0, 80);
+          qpName.dispatchEvent(new Event("input"));
+          showRemembered("qp", true);
+        } else {
+          showRemembered("qp", false);
+        }
         setMode("qp");
         showSessionBanner("Loaded client-signed PDF — ready for Section II (Person Responsible for the PCP)", "", false, true);
       }
@@ -4177,6 +4230,7 @@
             qpSession.meta = Object.assign({ qpSignedAt: attempt.signedAt }, answer.body);
             qpSession.blob = attempt.blob;
             qpSession.note = "";
+            if (method("qp-sig-method") === "adopted" && qpName.value.trim()) rememberStaff("pcpStaffQp", { name: qpName.value.trim() });
             showQpCompleted(true);
             return downloadSessionCopy(qpSession, completedFilename(), sayCompleted);
           } else if (checked && answer.status !== 409) {
@@ -4597,6 +4651,7 @@
                 opId: newOperationId(),
                 blob: blob,
                 signedAt: built.record.signedAt,
+                signatureDate: built.record.signatureDate || "",
                 pdfBase64: bytesToBase64(new Uint8Array(buffer)),
                 agency: cleanLine(built.record.providerName) || cleanLine(clientSession.meta && clientSession.meta.agencyName),
                 filename: "PCP-Plan-Signatures-" + (built.record.signatureDate || todayLocalISO()) + ".pdf"
@@ -4623,7 +4678,7 @@
         }
         return apiCall("/api/sessions/" + clientSession.token + "/client-submit", {
           method: "POST",
-          json: { pdfBase64: attempt.pdfBase64, filename: attempt.filename, agencyName: attempt.agency, operationId: attempt.opId },
+          json: { pdfBase64: attempt.pdfBase64, filename: attempt.filename, agencyName: attempt.agency, operationId: attempt.opId, signatureDate: attempt.signatureDate || "" },
           timeout: 90000
         }).then(function (answer) {
           if (!stillHere()) return;
@@ -4699,6 +4754,17 @@
               if (!ours) return failNpSession("The page behind this link is not a Plan Signatures page from this form.", false);
               setNpBytes(new Uint8Array(pdf.body));
               npSession.phase = "ready";
+              matchPlanDate(npDate, npSession.meta, "np-date-hint");
+              var npLast = recallStaff("pcpStaffNp");
+              if (npLast && npLast.name && !npName.value) {
+                npName.value = String(npLast.name).slice(0, 80);
+                npCredentials.value = String(npLast.credentials || "").slice(0, 40);
+                npLicense.value = String(npLast.license || "").slice(0, 16);
+                npName.dispatchEvent(new Event("input"));
+                showRemembered("np", true);
+              } else {
+                showRemembered("np", false);
+              }
               setMode("np");
               showSessionBanner("Loaded signed PDF — ready for Section III (NP / Licensed Professional)", "", false, true);
             });
@@ -4829,6 +4895,7 @@
           if (answer.ok && answer.body.status === "completed") {
             npSession.meta = Object.assign({ npSignedAt: attempt.signedAt }, answer.body);
             npSession.blob = attempt.blob;
+            if (method("np-sig-method") === "adopted" && npName.value.trim()) rememberStaff("pcpStaffNp", { name: npName.value.trim(), credentials: npCredentials.value.trim(), license: npLicense.value.trim() });
             showNpCompleted(true);
             return downloadSessionCopy(npSession, npCompletedFilename(), sayNpCompleted);
           } else if (answer.status === 409) {
