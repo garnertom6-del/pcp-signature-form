@@ -3013,7 +3013,7 @@ async function caseIsolation(browser, started, api, handoff) {
     var empties = ["#full-name", "#sign-name", "#dob", "#medicaid-id", "#record-number", "#provider-name", "#lrp-name", "#lrp-relationship",
       "#qp-name", "#qp-agency", "#np-name", "#np-credentials", "#np-license", "#back-phone", "#back-email", "#qp-send-phone", "#qp-send-email",
       "#np-send-phone", "#np-send-email", "#send-phone", "#send-email", "#prefill-name", "#prefill-dob", "#prefill-mid", "#prefill-rec",
-      "#invite-name", "#invite-dob", "#invite-mid", "#invite-rec", "#invite-pcp-date", "#invite-client-phone", "#invite-qp-phone", "#invite-np-phone",
+      "#invite-name", "#invite-dob", "#invite-mid", "#invite-rec", "#invite-pcp-date", "#invite-client-phone", "#invite-notify-phone", "#invite-qp-phone", "#invite-np-phone",
       "#qp-handoff-phone", "#sign-time", "#qp-time", "#qp-file", "#np-file"];
     for (var i = 0; i < empties.length; i++) {
       assert.equal(await page.inputValue(empties[i]), "", label + ": " + empties[i] + " is empty");

@@ -56,7 +56,9 @@
  *   SESSION_TTL_SECONDS   session lifetime, default 604800 (7 days), clamped 60..604800
  *   SMS_ENABLED           "true" turns server texting on. Anything else: POST .../sms answers 501.
  *   SMS_DAILY_LIMIT       provider calls allowed per UTC day across all links, default 50, clamped 1..500
- *   QUO_API_KEY + QUO_FROM_NUMBER                                  (secrets, optional)
+ *   QUO_API_KEY (secret) + QUO_FROM_NUMBER (plain var)             (optional)
+ *   NOTIFY_PHONE          default number told when the client signs and when the page is fully signed.
+ *                         A link's own notifyPhone wins. Read when needed, never stored in a session.
  *   TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM_NUMBER    (secrets, optional)
  *   QUO_API_URL           optional https override of the Quo messages endpoint
  *   STAFF_API_KEY         secret. Unset: every /api/staff/* answers 501. Sent as Authorization: Bearer or X-Staff-Key.
@@ -578,16 +580,61 @@ function noticeWouldReachClient(session, to) {
   return Boolean(session.staged && to && to === session.recipients?.client);
 }
 
+/** NOTIFY_PHONE as a phone number, or "" when it is unset or not a valid one. */
+function defaultNotifyPhone(env) {
+  return normalizePhone(env.NOTIFY_PHONE);
+}
+
+/** A one-way mark of the default notify number that was checked. Never made from a client's phone. */
+async function defaultNoticeMark(phone) {
+  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("default-notify:" + phone)));
+}
+
+/**
+ * For a staged-origin session at the client's Submit: the mark that says the
+ * default notify number in force right now is not this client's phone, or ""
+ * when that cannot be said (no default, or the default is the client's phone).
+ *
+ * The client's phone is dropped at that Submit, so this is the last moment the
+ * two can be compared. A staged session with no client phone on file has no
+ * number the service could reach the client on, so the default cannot be the
+ * client through staging and it is marked safe.
+ */
+async function checkedDefaultNotice(env, session) {
+  const fallback = defaultNotifyPhone(env);
+  if (!session.staged || !fallback || fallback === session.recipients?.client) return "";
+  return defaultNoticeMark(fallback);
+}
+
+/**
+ * Who is told that a page was signed: the link's own text-back number, else the
+ * service default (NOTIFY_PHONE). The default is read each time and never stored.
+ *
+ * A staged-origin session uses the default only when that exact number was
+ * checked against the client's phone at the client's Submit (defaultNoticeCheck).
+ * No mark, or a mark made for another default (NOTIFY_PHONE changed since, or
+ * the client signed before this check existed): no default notice.
+ */
+async function notifyPhoneFor(env, session) {
+  if (session.notifyPhone) return session.notifyPhone;
+  const fallback = defaultNotifyPhone(env);
+  if (!fallback || noticeWouldReachClient(session, fallback)) return "";
+  if (session.staged && session.defaultNoticeCheck !== await defaultNoticeMark(fallback)) return "";
+  return fallback;
+}
+
 function sameSubmission(session, { stage, operationId, digest }) {
   const receipt = session.submissions?.[stage];
   return Boolean(operationId) && receipt?.operationId === operationId && receipt.digest === digest;
 }
 
 /** Apply one accepted PDF to a session. A client-only finish shares the client key. */
-function withSubmission(session, { stage, candidateKey, filename, agencyName, operationId, digest, reminderIntervalMs, planSignatureDate }) {
+function withSubmission(session, { stage, candidateKey, filename, agencyName, operationId, digest, reminderIntervalMs, planSignatureDate, defaultNoticeCheck }) {
   const status = statusAfter(session, stage);
   // The client's phone is dropped below at the client's Submit, so compare against it while it is still known.
   const next = { ...withoutClientNotices(session), status, agencyName: agencyName || session.agencyName };
+  // Staged-origin only: which default notify number was checked against the client's phone, as a mark. See notifyPhoneFor.
+  if (stage === "client" && session.staged && defaultNoticeCheck) next.defaultNoticeCheck = defaultNoticeCheck;
   delete next.cancelled;
   if (operationId) {
     next.submissions = { ...session.submissions, [stage]: { operationId, digest } };
@@ -899,7 +946,12 @@ export class SessionState {
       return { outcome: sameSubmission(state, { ...input, stage }) ? "same" : "lost", state };
     }
     if ((state.cancelled || []).includes(input.candidateKey)) return { outcome: "cancelled" };
-    const next = withSubmission(state, { ...input, stage, filename: input.filename || input.completedFilename });
+    const filename = input.filename || input.completedFilename;
+    // Never taken from the caller: worked out here, from the state that is about to change.
+    const defaultNoticeCheck = stage === "client" ? await checkedDefaultNotice(this.env, state) : "";
+    // Awaiting the mark let other requests in, so the stage is read again before it is advanced.
+    if (this.live() !== state) return this.complete(input);
+    const next = withSubmission(state, { ...input, stage, filename, defaultNoticeCheck });
     await this.commit(next);
     return { outcome: "won", state: next };
   }
@@ -1781,24 +1833,53 @@ async function sendSmsLink(request, env, token) {
   return json(502, { ok: false, configured: true, error, outcome });
 }
 
+const CLIENT_SIGNED_NOTICE = "PCP signature page: the client signed Section I.";
+
 /** Run only after a durable transition. An unavailable provider or quota
- * cannot undo a signature, and retries share the stage's one reservation. */
+ * cannot undo a signature, and retries share the stage's one reservation.
+ *
+ * One text goes to the next signer's phone when there is one, else to the
+ * notify number. When the client's Submit sent the QP their link, the notify
+ * number is also told the client signed (its own reservation, so a retry sends
+ * neither twice), unless it is the number that just got the link. Only the QP
+ * stage has this second text, and only once the QP's link is known to be sent:
+ * the notice never goes first and never takes a slot the QP's link still needs. */
 async function notifyAfterSubmission(env, token, session, stage, link) {
   const provider = smsProvider(env);
   if (provider?.name !== "quo") return { configured: false, sent: false };
   const { status } = session;
-  const to = pendingPhone(session) || session.notifyPhone;
+  const signer = pendingPhone(session);
+  const notify = await notifyPhoneFor(env, session);
+  const to = signer || notify;
   const operationId = "auto:" + stage;
   const sent = Boolean(session.sms.operations[operationId]?.sent);
   const notification = { configured: true, sent, provider: provider.name };
-  if (sent || !to || status !== statusAfter(session, stage) || noticeWouldReachClient(session, to)) return notification;
-  try {
-    const outcome = await deliverSms(env, token, {
-      provider, to, status, link, operationId, automatic: true
-    });
-    notification.sent = outcome === "sent" || outcome === "repeated";
-  } catch {
-    // The caller can still copy the link from the successful submission.
+  if (status !== statusAfter(session, stage)) return notification;
+  if (!sent && to && !noticeWouldReachClient(session, to)) {
+    try {
+      const outcome = await deliverSms(env, token, {
+        provider, to, status, link, operationId, automatic: true
+      });
+      notification.sent = outcome === "sent" || outcome === "repeated";
+    } catch {
+      // The caller can still copy the link from the successful submission.
+    }
+  }
+  if (status === "awaiting_qp" && notification.sent && signer && notify && notify !== signer && !noticeWouldReachClient(session, notify)) {
+    const noticeId = operationId + ":notify";
+    notification.notifySent = Boolean(session.sms.operations[noticeId]?.sent);
+    if (!notification.notifySent) {
+      const [url] = Object.values(link);
+      const text = CLIENT_SIGNED_NOTICE + " QP Section II link: " + url;
+      try {
+        const outcome = await deliverSms(env, token, {
+          provider, to: notify, status, link, operationId: noticeId, automatic: true, text
+        });
+        notification.notifySent = outcome === "sent" || outcome === "repeated";
+      } catch {
+        // A notice that could not go out never undoes the signature or the signer's link.
+      }
+    }
   }
   return notification;
 }

@@ -460,7 +460,7 @@
         <div class="field">
           <label class="field-label" for="invite-notify-phone">Text-back phone (Quo)</label>
           <input type="tel" id="invite-notify-phone" inputmode="tel" autocomplete="off" placeholder="+1 743 209 4763">
-          <p class="hint">This number gets a text when the client submits.</p>
+          <p class="hint">This number gets a text when the client signs and when the page is fully signed. Leave blank to use Tom’s default number.</p>
         </div>
         <div class="field">
           <label class="field-label" for="invite-notify-email">Email copy <span class="optional">(optional)</span></label>
@@ -4876,7 +4876,7 @@
         inviteState.attempt = null;
         ["send-phone", "send-email", "prefill-name", "prefill-dob", "prefill-mid", "prefill-rec", "prefill-provider-custom",
           "invite-name", "invite-dob", "invite-mid", "invite-rec", "invite-pcp-date", "invite-agency", "invite-client-phone",
-          "invite-notify-email", "invite-qp-phone", "invite-qp-agency", "invite-np-phone"].forEach(function (id) {
+          "invite-notify-phone", "invite-notify-email", "invite-qp-phone", "invite-qp-agency", "invite-np-phone"].forEach(function (id) {
           document.getElementById(id).value = "";
         });
         document.getElementById("prefill-provider").value = "";

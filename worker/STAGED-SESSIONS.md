@@ -26,16 +26,51 @@ All examples below use synthetic data.
   says `"sendSms": true` *and* server texting is on. That text is sent at most once
   for the life of the link; the send endpoint has no "send again". The Worker never
   sends email.
-- What is unchanged from ordinary links: when the client presses Submit, the next
-  signer (the QP, if a `qpPhone` was stored and Quo texting is on) is told once that
-  the page is ready, and a `driveChain` notice goes to its `noticePhone` through the
-  relay (the relay does not depend on `SMS_ENABLED`). Those are results of the
-  client's own action and go to staff numbers.
+- What is the same as for ordinary links, when Quo texting is on (`SMS_ENABLED`
+  is `"true"` and `QUO_API_KEY` is set; texts leave from `QUO_FROM_NUMBER`, never
+  through the relay):
+  - When the client presses Submit, the next signer (the QP, if a `qpPhone` was
+    stored) is texted the Section II link once, and the **notify number** is told
+    once that the client signed Section I, with the QP link so it can be forwarded.
+    That second text is sent only after the QP's link is known to be sent, and
+    only when the next stage is the QP's (a client-to-NP link sends its one text,
+    as before). If the QP phone *is* the notify number it gets the one link text
+    only. With no `qpPhone`, the notify number gets the one "ready for Section II"
+    text instead.
+  - When the QP signs and the page is completed, the notify number gets the
+    completed notice once. (With an NP stage, the NP phone gets its link after the
+    QP signs, and the notify number is told when the NP completes the page.)
+  - The notify number is the link's own `notifyPhone` if it has one. A staged
+    session has none, so it is the Worker's `NOTIFY_PHONE` variable (Tom's
+    number). `NOTIFY_PHONE` is read when a notice is sent and is never stored in a
+    session.
+  - A `driveChain` notice still goes to its `noticePhone` through the TEST relay
+    (the relay does not depend on `SMS_ENABLED`).
+
+  Those are results of a signer's own action and go to staff numbers. Every one of
+  them counts against the link's 5 texts and the daily limit, and a retry of the
+  same Submit never sends one twice.
 - **Those notices can never reach the client.** Staging refuses a `qpPhone`,
   `npPhone` or `driveChain.noticePhone` that is the client's phone (`400`). As a
   second guard, a session that began staged drops any notice number equal to the
   stored client phone when it is released and again at the client's Submit, and the
-  notice paths skip such a number. Ordinary invitations are not affected.
+  notice paths skip such a number. `NOTIFY_PHONE` is held to a stricter rule: a
+  session that began staged uses it only when that exact number was checked
+  against the client's phone. The check is made at the client's Submit, the last
+  moment the client phone is known, and the session keeps only a mark of the
+  default that was checked (`defaultNoticeCheck`, a SHA-256 of that default
+  number; never the client's phone). At notice time the default is used only if
+  the mark matches the `NOTIFY_PHONE` in force then. So:
+  - if `NOTIFY_PHONE` is the staged session's client phone, that session never
+    texts it, at the client's Submit or at completion;
+  - if `NOTIFY_PHONE` is changed after the client's Submit, sessions already past
+    Section I get no default notice (the new number was never checked);
+  - a staged session whose client signed before this check existed has no mark and
+    gets no default notice. A `notifyPhone` stored on the session still works;
+  - a staged session with no client phone on file is marked safe: the service has
+    no number for that client, so the default cannot be the client through staging.
+
+  Ordinary invitations are not affected.
 - The status is `staged` from the moment the session is created; it is never
   `awaiting_client` first. The release is one step inside the session's Durable
   Object, so two sends at once release it once.

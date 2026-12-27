@@ -623,6 +623,7 @@ function assertQuoText(call, to, lead, link) {
   assert.deepEqual(JSON.parse(call.init.body), { from: QUO_KEYS.QUO_FROM_NUMBER, to: [to], content: expected });
 }
 
+const CLIENT_SIGNED = "PCP signature page: the client signed Section I.";
 const SMS_TEXT = {
   client: "Hi! Please sign your signature page — it only takes a minute:\n1. Tap the link below to open your form\n2. Draw your signature or tap Adopt Signature\n3. Tap Submit when done",
   qp: "A PCP signature page is ready for your Section II signature",
@@ -653,10 +654,13 @@ for (const signers of [["client"], ["client", "qp"], ["client", "qp", "np"], ["c
         operationId: "op-C-0000000000000003", filename: "np.pdf", npName: "Test Signer", npLicense: "TEST"
       })
     };
+    // The client's Submit texts the QP and, separately, tells the notify number the client signed. No QP stage: one text.
+    let texts = 0;
     for (const [i, stage] of signers.entries()) {
       const next = signers[i + 1] || "completed";
       const finished = next === "completed";
       const link = APP_URL + "#" + (finished ? stage : next) + "=" + token;
+      const clientNotice = stage === "client" && next === "qp";
       const res = await submit[stage]();
       assert.equal(res.status, 200, stage);
       const answer = await res.json();
@@ -674,9 +678,16 @@ for (const signers of [["client"], ["client", "qp"], ["client", "qp", "np"], ["c
       assert.equal(current.hasCompletedPdf, finished);
       assert.equal(current.completedFilename, finished ? stage + ".pdf" : null);
       assert.deepEqual(answer, {
-        ...current, [next + "Url"]: link, smsNotification: { configured: true, sent: true, provider: "quo" }
+        ...current, [next + "Url"]: link,
+        smsNotification: { configured: true, sent: true, provider: "quo", ...(clientNotice ? { notifySent: true } : {}) }
       });
-      assertQuoText(calls[i], recipients[next], SMS_TEXT[next], link);
+      assertQuoText(calls[texts++], recipients[next], SMS_TEXT[next], link);
+      if (clientNotice) {
+        assert.deepEqual(JSON.parse(calls[texts++].init.body), {
+          from: QUO_KEYS.QUO_FROM_NUMBER, to: [NOTIFY_PHONE],
+          content: CLIENT_SIGNED + " QP Section II link: " + link
+        });
+      }
       assert.deepEqual((await pdfOf(env, token, "")).bytes, pages[stage], "the latest stage is the default");
       assert.deepEqual((await pdfOf(env, token, "client")).bytes, CLIENT);
       assert.deepEqual((await pdfOf(env, token, "qp")).bytes, current.hasQpPdf ? DUAL : null);
@@ -684,7 +695,7 @@ for (const signers of [["client"], ["client", "qp"], ["client", "qp", "np"], ["c
       const retry = await submit[stage]();
       assert.equal(retry.status, 200, "the same submission can be retried");
       assert.deepEqual(await retry.json(), answer, "a retry receives the stored SMS receipt");
-      assert.equal(calls.length, i + 1, "the retry never texts twice");
+      assert.equal(calls.length, texts, "the retry never texts twice");
     }
     const stored = await readSession(env, token);
     for (const field of ["notifyPhone", "qpPhone", "npPhone", "notifyEmail", "prefill"]) {
@@ -700,7 +711,7 @@ for (const signers of [["client"], ["client", "qp"], ["client", "qp", "np"], ["c
       assert.equal((await meta(env, token)).status, "completed");
     }
     assert.equal((await sms(env, token)).status, 409);
-    assert.equal(calls.length, signers.length);
+    assert.equal(calls.length, signers.length + (signers.includes("qp") ? 1 : 0));
   });
 }
 
@@ -798,7 +809,7 @@ test("client and NP submissions choose only one candidate and text once per tran
   assert.deepEqual(results.map((res) => res.status).sort(), [200, 409]);
   const client = clients[results.findIndex((res) => res.ok)];
   assert.deepEqual(await clientPdfBytes(env, token), client);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 1, "the NP's link only: with no QP stage there is no client-signed notice");
   const candidates = [await npSigned(client, "First"), await npSigned(client, "Second")];
   const finishes = await Promise.all(candidates.map((pdf) => completeNp(env, token, pdf)));
   assert.deepEqual(finishes.map((res) => res.status).sort(), [200, 409]);
@@ -2452,7 +2463,7 @@ test("SessionState is a plain class the Workers runtime can construct: construct
 
 /* ---------------------------------------------------------------- config */
 
-test("wrangler.toml binds KV and the Durable Object, and keeps server texting off", async () => {
+test("wrangler.toml binds KV and the Durable Object, and turns server texting on from the Quo 743 line", async () => {
   const { readFile } = await import("node:fs/promises");
   const toml = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
   const rows = toml.split(/\r?\n/).map((row) => row.trim());
@@ -2474,7 +2485,10 @@ test("wrangler.toml binds KV and the Durable Object, and keeps server texting of
   line("[vars]");
   line('PUBLIC_APP_URL = "https://garnertom6-del.github.io/pcp-signature-form/"');
   line('SESSION_TTL_SECONDS = "604800"');
-  line('SMS_ENABLED = "false"');
+  line('SMS_ENABLED = "true"');
+  line('QUO_FROM_NUMBER = "+17432094763"');
+  line('NOTIFY_PHONE = "+13365794224"');
+  assert.ok(!/^\s*(QUO_API_KEY|TWILIO_AUTH_TOKEN|STAFF_API_KEY|RELAY_SECRET|FILING_KEY)\s*=/m.test(toml), "no secret is written in the file");
   line('SMS_DAILY_LIMIT = "50"');
   line('REMINDER_INTERVAL_HOURS = "24"');
   line('REMINDER_MAX_PER_SIGNER = "2"');

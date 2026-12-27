@@ -33,9 +33,17 @@ SESSION_TTL_SECONDS = "604800"
 # Server texting is off unless this is exactly "true" AND a provider's secrets
 # are set. Off, POST /api/sessions/:token/sms answers 501 and the page falls
 # back to Copy QP Link and the phone's own text app.
-# Leave it off: nothing checks who is sending yet, and there is no limit per
-# sender or per recipient.
-SMS_ENABLED = "false"
+# On: Tom approved turning server SMS on (2026-12-27). Texts go out from the
+# Quo 743 line (QUO_FROM_NUMBER below, with the QUO_API_KEY secret). Until that
+# secret is set there is no provider and nothing is sent. There is still no
+# sign-in on the public send route; the per-link and daily limits below apply.
+SMS_ENABLED = "true"
+# The Quo line server texts are sent from. Not a secret.
+QUO_FROM_NUMBER = "+17432094763"
+# Default text-back number for "signed" notices (Tom's own cell): told when the
+# client signs Section I and when the page is fully signed. A link's own
+# text-back phone wins over it. Never stored in a session.
+NOTIFY_PHONE = "+13365794224"
 # Provider calls allowed per UTC day across every signing link (1 to 500).
 # Each link is also limited to 5 texts.
 SMS_DAILY_LIMIT = "50"
@@ -50,7 +58,7 @@ REMINDER_MAX_PER_SIGNER = "2"
 crons = ["0 * * * *"]
 
 # Provider secrets are never written in this file. Set them with:
-#   npx wrangler secret put QUO_API_KEY          (with QUO_FROM_NUMBER)
+#   npx wrangler secret put QUO_API_KEY          (QUO_FROM_NUMBER is the plain var above)
 #   npx wrangler secret put TWILIO_AUTH_TOKEN    (with TWILIO_ACCOUNT_SID and TWILIO_FROM_NUMBER)
 # Quo texts go to https://api.quo.com/v1/messages. QUO_API_URL (https only)
 # points them somewhere else.
@@ -60,8 +68,10 @@ crons = ["0 * * * *"]
 # "Authorization: Bearer <key>" or "X-Staff-Key: <key>". Use a long random value:
 #   npx wrangler secret put STAFF_API_KEY
 
-# CEO-433 TEST chain: texts go out from the 743 line through the keyword router's
-# secret-protected /internal/sms relay (service binding). RELAY_SECRET must match on both
+# CEO-433 TEST chain only: its texts go through the keyword router's
+# secret-protected /internal/sms relay (service binding). The relay is TEST ONLY
+# (it refuses every recipient but one), so server SMS never uses it: links and
+# signed notices go straight to Quo (see SMS_ENABLED above). RELAY_SECRET must match on both
 # Workers; FILING_KEY protects the filing outbox (/api/filings) that is copied to Drive.
 [[services]]
 binding = "SMS_RELAY"
