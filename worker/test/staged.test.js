@@ -833,6 +833,48 @@ test("creation retries at once make one staged session", async (t) => {
   assert.equal(sent(), 0);
 });
 
+test("a staging the staff list could not record is 201 queued:false, and the same operationId lists it later", async (t) => {
+  const { env, sent } = setup(t, QUO);
+  // The staff list refuses every write while `down` is true; reads and everything else still work.
+  let down = true;
+  let refusedWrites = 0;
+  const indexId = String(env.SESSION_STATE.idFromName("staff:index"));
+  const get = env.SESSION_STATE.get.bind(env.SESSION_STATE);
+  env.SESSION_STATE.get = (id) => {
+    const stub = get(id);
+    if (String(id) !== indexId) return stub;
+    return {
+      fetch(url, init) {
+        if (down && String(url).endsWith("/index-upsert")) {
+          refusedWrites++;
+          return Promise.reject(new Error("staff list unavailable"));
+        }
+        return stub.fetch(url, init);
+      }
+    };
+  };
+  const body = { ...ALEX, operationId: "op-staged-0000000009" };
+  const first = await stage(env, body);
+  assert.equal(first.status, "staged");
+  assert.equal(first.sent, false);
+  assert.equal(first.queued, false, "it says plainly that it is not in the queue");
+  assert.equal(refusedWrites, 3, "three tries before giving up");
+  assert.equal((await queue(env)).count, 0);
+  assert.equal((await readSession(env, first.id)).status, "staged", "still staged: nothing was sent");
+
+  // The list is back: the same operationId returns the same session and lists it. No second session.
+  down = false;
+  const retry = await stage(env, body);
+  assert.equal(retry.id, first.id);
+  assert.equal(retry.queued, true);
+  assert.equal(retry.sent, false);
+  const listed = await queue(env);
+  assert.equal(listed.count, 1);
+  assert.equal(listed.sessions[0].id, first.id);
+  assert.equal((await readSession(env, first.id)).status, "staged");
+  assert.equal(sent(), 0, "nothing left the Worker");
+});
+
 test("retrying a staging whose session was discarded is 409 discarded, never sent", async (t) => {
   const { env, sent } = setup(t, QUO);
   const body = { ...ALEX, operationId: "op-staged-0000000003" };

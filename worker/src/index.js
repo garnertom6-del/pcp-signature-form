@@ -2274,8 +2274,10 @@ async function stageSession(request, env) {
   const input = await readJsonObject(request, MAX_SMALL_BODY_BYTES, "The request is too large.");
   const { fields, staging } = stagedFields(input);
   const { token, session } = await createFrom(env, fields, null, true, staging);
-  // The queue is read from the staff list, so try once more before giving up on it.
-  const listed = (await syncStaffIndex(env, session)) || (await syncStaffIndex(env, session));
+  // The queue is read from the staff list, so try three times before giving up on it. This runs
+  // on every call, so a retry with the same operationId lists a session an earlier call could not.
+  let listed = false;
+  for (let attempt = 0; attempt < 3 && !listed; attempt++) listed = await syncStaffIndex(env, session);
   // A retry of a session that is over: this operationId can never stage again, so say so plainly.
   if (session.status === "revoked") {
     const discarded = !session.releasedAt;

@@ -3543,6 +3543,468 @@ async function staffDashboard(browser, started, api) {
   }
 }
 
+/* CEO-467: the staff dashboard's Ready to Send section. Staged forms are listed
+   with GET only; a form is released by a press on its own row, never with a text,
+   and the released client link opens with the CEO-466 header lock. Synthetic data only. */
+async function readyToSend(browser, started, api) {
+  var STAGED = "Staged — Not Sent Yet";
+  var key = crypto.randomUUID();
+  api.env.STAFF_API_KEY = key;
+  var page = await freshPage(browser);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: started.origin });
+  async function stage(fields) {
+    var res = await fetch(api.origin + "/api/staff/staged-sessions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify(fields)
+    });
+    var body = await res.json();
+    assert.equal(res.status, 201, JSON.stringify(body));
+    assert.equal(body.status, "staged");
+    assert.equal(body.badge, STAGED);
+    assert.equal(body.sent, false);
+    return body.id;
+  }
+  function card(id) { return '#staff-ready-list [data-ready-id="' + id + '"] '; }
+  // A released or removed form keeps its place, with its buttons off, until the next Refresh press.
+  function done(id) { return '#staff-ready-list [data-ready-done="' + id + '"] '; }
+  async function assertKept(id, badge) {
+    await page.locator(done(id)).waitFor();
+    assert.equal(await page.locator(done(id) + ".staff-badge").textContent(), badge);
+    assert.equal(await page.locator(done(id) + "button").count(), 3);
+    assert.equal(await page.locator(done(id) + "button:disabled").count(), 3, "a " + badge + " card has no working button");
+  }
+  // Ready to Send presses are ignored for a moment after the screen changes; a deliberate press waits that out.
+  async function press(selector) {
+    await page.locator("#staff-ready-list:not([data-settling])").waitFor();
+    await page.click(selector);
+  }
+  async function centre(selector) {
+    var box = await page.locator(selector).boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+  function under(point) {
+    return page.evaluate(function (p) {
+      var el = document.elementFromPoint(p.x, p.y);
+      var card = el && el.closest(".ready-card");
+      return { action: el && el.dataset ? el.dataset.action || "" : "", disabled: Boolean(el && el.disabled),
+        id: card ? card.dataset.readyId || "" : "", done: card ? card.dataset.readyDone || "" : "" };
+    }, point);
+  }
+  // The browser's own CORS preflight (OPTIONS) releases nothing and is not a press; every other method counts.
+  function sendCalls() {
+    return api.calls.filter(function (c) { return c.method !== "GET" && c.method !== "OPTIONS" && /\/api\/staff\/staged-sessions\/[^/]+\/(send|discard)$/.test(c.path); });
+  }
+  async function clipboard() {
+    return page.evaluate(function () { return navigator.clipboard.readText(); });
+  }
+  async function staffRows() {
+    var res = await fetch(api.origin + "/api/staff/sessions", { headers: { Authorization: "Bearer " + key } });
+    return (await res.json()).sessions;
+  }
+  try {
+    var alex = await stage({
+      name: "Alex Sample", dob: "1990-01-15", medicaidId: "999999999A", recordNumber: "TEST-0001",
+      provider: "Sample Provider", clientPhone: "5555550100"
+    });
+    var casey = await stage({
+      name: "Casey Sample", dob: "1985-07-04", medicaidId: "999999998B", recordNumber: "TEST-0002", provider: "Sample Provider"
+    });
+    // A name that would be markup if it were ever written as HTML.
+    var riley = await stage({ name: 'Riley <b class="x">Sample</b>', recordNumber: "TEST-0003", provider: "Sample Provider" });
+    for (var id of [alex, casey, riley]) assert.equal((await api.session(id)).status, "staged");
+    // The staff list from the Worker: staged rows carry the staged badge and no link.
+    (await staffRows()).filter(function (s) { return s.status === "staged"; }).forEach(function (s) {
+      assert.equal(s.badge, STAGED);
+      assert.deepEqual([s.clientUrl, s.qpUrl, s.npUrl, s.activeUrl], [null, null, null, null]);
+    });
+    var before = api.calls.length;
+
+    await page.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
+    await page.click("#go-staff");
+    await page.locator("#staff-dashboard").waitFor();
+    assert.equal(await visible(page, "#staff-ready"), false, "hidden until staff connect");
+    assert.equal(api.calls.length, before, "opening the dashboard asks the service for nothing");
+    await page.fill("#staff-key", key);
+    await page.click("#staff-connect");
+    await page.locator(card(alex)).waitFor();
+    assert.equal(await visible(page, "#staff-ready"), true);
+    assert.match(await textOf(page, "#staff-ready-title"), /^Ready to Send 3$/);
+    assert.equal(await page.locator("#staff-ready-list [data-ready-id]").count(), 3);
+    var words = await textOf(page, card(alex));
+    ["Alex Sample", STAGED, "01/15/1990", "999999999A", "TEST-0001", "Sample Provider", "Client phoneOn file"].forEach(function (bit) {
+      assert.ok(words.indexOf(bit) !== -1, "the Ready to Send card shows " + bit + ": " + words);
+    });
+    assert.match(words, /Staged ?[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ET/, "staged time in Eastern Time: " + words);
+    assert.ok(words.indexOf("5555550100") === -1, "the phone number itself is not shown");
+    assert.match(await textOf(page, card(casey)), /Client phone ?Not on file/);
+    // Server text is written as text, never as markup.
+    assert.match(await textOf(page, card(riley)), /Riley <b class="x">Sample<\/b>/);
+    assert.equal(await page.locator("#staff-ready b, #staff-sessions b").count(), 0);
+    for (var action of ["ready-copy", "ready-send", "ready-remove"]) {
+      assert.equal(await page.locator(card(alex) + '[data-action="' + action + '"]').count(), 1, action);
+    }
+    assert.equal(await visible(page, "#staff-ready-released"), false, "no link is shown before a release");
+
+    // The Sessions list: a staged row is never "Sent", and offers no link or reminder.
+    var rows = await staffRows();
+    function count(badge) { return rows.filter(function (s) { return s.badge === badge; }).length; }
+    assert.equal(count(STAGED), 3);
+    var stagedRows = '#staff-sessions [data-badge="' + STAGED + '"]';
+    assert.equal(await page.locator(stagedRows).count(), 3, "every staged row carries the staged badge");
+    assert.equal(await page.locator('#staff-sessions [data-badge="Sent"]').count(), count("Sent"), "no staged row reads Sent");
+    assert.equal(await page.locator(stagedRows + " .staff-badge").first().textContent(), STAGED);
+    assert.equal(await page.locator(stagedRows + ' :is([data-action="copy"], [data-action="remind"], [data-action="pause"], [data-action="download"], a)').count(), 0);
+    assert.equal(await page.locator(stagedRows + ' [data-action="revoke"]').count(), 3, "Revoke stays");
+    assert.ok((await page.locator("#staff-dashboard").innerHTML()).indexOf("#client=") === -1, "no signing link anywhere before a release");
+
+    // Loading and refreshing only list: GET, nothing else, and nothing is released.
+    await Promise.all([
+      page.waitForResponse(function (res) { return res.url() === api.origin + "/api/staff/staged-sessions" && res.request().method() === "GET"; }),
+      page.click("#staff-ready-refresh")
+    ]);
+    await waitForText(page, "#staff-ready-status", /3 forms waiting to send/);
+    var loaded = api.calls.slice(before);
+    assert.ok(loaded.length >= 4);
+    loaded.forEach(function (c) {
+      assert.ok(c.method === "GET" || c.method === "OPTIONS", "listing only: " + c.method + " " + c.path);
+      assert.ok(["/api/staff/sessions", "/api/staff/staged-sessions"].indexOf(c.path) !== -1, c.path);
+    });
+    assert.equal(sendCalls().length, 0, "no send on load or refresh");
+    for (var id2 of [alex, casey, riley]) assert.equal((await api.session(id2)).status, "staged");
+
+    // Usable on a phone: cards stack, nothing runs off the side, buttons are 44px tall or more.
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await fitsScreen(page), true, "fits a phone screen");
+    var sizes = await page.evaluate(function () {
+      // The Copy button in the released-link panel is hidden until a release; it is measured after one, below.
+      var buttons = Array.prototype.filter.call(document.querySelectorAll("#staff-ready button"), function (b) {
+        return !b.closest("[hidden]");
+      });
+      return buttons.map(function (b) { return b.getBoundingClientRect().height; });
+    });
+    assert.ok(sizes.length >= 10);
+    sizes.forEach(function (h) { assert.ok(h >= 44, "button height " + h); });
+    var stacked = await page.evaluate(function (sel) {
+      var el = document.querySelector(sel);
+      var info = el.children[0].getBoundingClientRect();
+      var actions = el.children[1].getBoundingClientRect();
+      return actions.top >= info.bottom;
+    }, card(alex).trim());
+    assert.equal(stacked, true, "the buttons sit under the details on a narrow screen");
+    await page.setViewportSize(VIEW);
+
+    // Send Now, cancelled: the question names the client, and nothing is asked of the service.
+    var asked = [];
+    page.once("dialog", function (dialog) { asked.push(dialog.message()); return dialog.dismiss(); });
+    var quiet = api.calls.length;
+    await press(card(alex) + '[data-action="ready-send"]');
+    assert.deepEqual(asked, ["Release the signing link for Alex Sample? Nothing is texted; you will get the link to send yourself."]);
+    await page.waitForTimeout(300);
+    assert.equal(api.calls.length, quiet, "a cancelled Send Now makes no request");
+    assert.equal((await api.session(alex)).status, "staged");
+    assert.equal(await visible(page, "#staff-ready-released"), false);
+    assert.equal(await page.locator(card(alex)).count(), 1);
+
+    // Copy Link: released without a text, the link is copied and shown.
+    var alexLink = started.origin + "/index.html#client=" + alex;
+    api.delayMs = 400;
+    await press(card(alex) + '[data-action="ready-copy"]');
+    await page.waitForFunction(function (sel) {
+      var buttons = document.querySelectorAll(sel + " button");
+      return buttons.length === 3 && Array.prototype.every.call(buttons, function (b) { return b.disabled; });
+    }, card(alex).trim());
+    assert.equal(await page.evaluate(function () { return document.getElementById("staff-dashboard").inert; }), true, "no second press while it is in flight");
+    api.delayMs = 0;
+    await waitForText(page, "#staff-ready-status", /^Released — link copied\. Not texted\.$/);
+    assert.equal(await visible(page, "#staff-ready-link"), true);
+    assert.equal(await page.inputValue("#staff-ready-link"), alexLink);
+    assert.equal(await page.getAttribute("#staff-ready-link", "readonly"), "");
+    assert.equal(await textOf(page, "#staff-ready-link-label"), "Signing link for Alex Sample");
+    assert.equal(await clipboard(), alexLink);
+    var sends = sendCalls();
+    assert.equal(sends.length, 1, "one press, one request");
+    assert.equal(sends[0].path, "/api/staff/staged-sessions/" + alex + "/send");
+    assert.deepEqual(sends[0].json, {}, "the body is {}: no sendSms");
+    assert.equal(sends[0].status, 200);
+    assert.equal(sends[0].answer.status, "awaiting_client");
+    assert.equal(sends[0].answer.headerLocked, true);
+    assert.deepEqual(sends[0].answer.sms, { requested: false, sent: false, reason: "not_requested" });
+    var released = await api.session(alex);
+    assert.equal(released.status, "awaiting_client");
+    assert.equal(released.nextReminderAt == null, true, "no automatic reminder");
+    // Both lists were read again.
+    await page.locator(card(alex)).waitFor({ state: "detached" });
+    await assertKept(alex, "Released");
+    assert.match(await textOf(page, "#staff-ready-title"), /^Ready to Send 2$/);
+    assert.equal(await page.locator("#staff-ready-list [data-ready-id]").count(), 2);
+    assert.equal(await page.locator(stagedRows).count(), 2);
+    assert.equal(await page.locator('#staff-sessions [data-badge="Sent"]').count(), count("Sent") + 1, "the released form now reads Sent");
+
+    // The released link is a client link with the CEO-466 header lock.
+    var client = await clientOpensLink(browser, alexLink);
+    await assertHeadersLocked(client, "released staged link");
+    assert.equal(await client.inputValue("#full-name"), "Alex Sample");
+    assert.equal(await client.inputValue("#dob"), "1990-01-15");
+    assert.equal(await client.inputValue("#medicaid-id"), "999999999A");
+    assert.equal(await client.inputValue("#record-number"), "TEST-0001");
+    assert.equal(await client.inputValue("#provider-name"), "Sample Provider");
+    assert.equal(await textOf(client, "#sign-name-label"), "Print Name");
+    assert.equal(await client.inputValue("#sign-name"), "Alex Sample");
+    assert.equal(await client.isEditable("#sign-name"), false, "a pre-filled Print Name is read-only");
+    assert.equal(await visible(client, "#go-staff"), false);
+    assert.equal(await visible(client, "#staff-dashboard"), false);
+    await client.context().close();
+    await page.bringToFront();
+
+    // Send Now, confirmed: released without a text; the link is shown with a Copy button, not copied for them.
+    var caseyLink = started.origin + "/index.html#client=" + casey;
+    page.once("dialog", function (dialog) { asked.push(dialog.message()); return dialog.accept(); });
+    await press(card(casey) + '[data-action="ready-send"]');
+    await waitForText(page, "#staff-ready-status", /^Released\. Not texted — send the link yourself when ready\.$/);
+    assert.match(asked[1], /^Release the signing link for Casey Sample\?/);
+    assert.equal(await page.inputValue("#staff-ready-link"), caseyLink);
+    assert.equal(await textOf(page, "#staff-ready-link-label"), "Signing link for Casey Sample");
+    await assertKept(casey, "Released");
+    assert.equal(await clipboard(), alexLink, "Send Now does not copy on its own");
+    assert.ok(await page.evaluate(function () {
+      return document.getElementById("staff-ready-copy").getBoundingClientRect().height >= 44;
+    }), "the released-link Copy button is 44px tall or more");
+    await page.click("#staff-ready-copy");
+    await page.waitForFunction(async function (expected) { return (await navigator.clipboard.readText()) === expected; }, caseyLink);
+    await waitForText(page, "#staff-ready-status", /Link copied\. Not texted\./);
+    assert.equal((await api.session(casey)).status, "awaiting_client");
+
+    // Remove: asks first, then discards. Nothing is released.
+    page.once("dialog", function (dialog) { return dialog.dismiss(); });
+    await press(card(riley) + '[data-action="ready-remove"]');
+    await page.waitForTimeout(300);
+    assert.equal(sendCalls().length, 2, "a cancelled Remove makes no request");
+    page.once("dialog", function (dialog) { return dialog.accept(); });
+    await press(card(riley) + '[data-action="ready-remove"]');
+    await waitForText(page, "#staff-ready-status", /^Removed\. Nothing was sent\.$/);
+    await assertKept(riley, "Removed");
+    assert.equal(await visible(page, "#staff-ready-released"), false, "a removal takes the last client's link off the screen");
+    assert.equal(await page.inputValue("#staff-ready-link"), "");
+    assert.match(await textOf(page, "#staff-ready-title"), /^Ready to Send 0$/);
+    assert.equal(await page.locator("#staff-ready-list [data-ready-id]").count(), 0);
+    // The kept cards go at the next Refresh press.
+    await page.click("#staff-ready-refresh");
+    await waitForText(page, "#staff-ready-list", /^No forms waiting to send\.$/);
+    assert.equal(await page.locator("#staff-ready-list .ready-card").count(), 0);
+    // The service keeps a discarded form only as a revoked record: never released, and nothing that names the client.
+    var discarded = await api.session(riley);
+    assert.equal(discarded.status, "revoked", "the discarded form is revoked");
+    assert.equal(discarded.releasedAt == null, true, "a discarded form was never released");
+    ["Riley", "TEST-0003", "prefill", "recipients"].forEach(function (bit) {
+      assert.ok(JSON.stringify(discarded).indexOf(bit) === -1, "a discarded form keeps no " + bit);
+    });
+
+    // An error lands in the section's own status line.
+    var gone = await stage({ name: "Jordan Sample", recordNumber: "TEST-0004", provider: "Sample Provider" });
+    await page.click("#staff-ready-refresh");
+    await page.locator(card(gone)).waitFor();
+    // First put another client's link on the screen: a failed release must not leave it there to copy.
+    var morgan = await stage({ name: "Morgan Sample", recordNumber: "TEST-0005", provider: "Sample Provider" });
+    var morganLink = started.origin + "/index.html#client=" + morgan;
+    await page.click("#staff-ready-refresh");
+    await page.locator(card(gone)).waitFor();
+    await press(card(morgan) + '[data-action="ready-copy"]');
+    await waitForText(page, "#staff-ready-status", /^Released — link copied\. Not texted\.$/);
+    assert.equal(await page.inputValue("#staff-ready-link"), morganLink);
+    assert.equal(await clipboard(), morganLink);
+    var away = await fetch(api.origin + "/api/staff/staged-sessions/" + gone + "/discard", {
+      method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: "{}"
+    });
+    assert.equal(away.status, 200);
+    await press(card(gone) + '[data-action="ready-copy"]');
+    await page.waitForFunction(function () { return /\berror\b/.test(document.getElementById("staff-ready-status").className); });
+    assert.notEqual(await textOf(page, "#staff-ready-status"), "");
+    assert.equal(await page.inputValue("#staff-ready-link"), "", "a failed release leaves no earlier link to copy");
+    assert.equal(await visible(page, "#staff-ready-released"), false, "a failed release hides the link panel");
+    assert.ok((await page.locator("#staff-ready").innerHTML()).indexOf("#client=") === -1, "no signing link is left in Ready to Send");
+    assert.equal(await clipboard(), morganLink, "a failed release copies nothing");
+    assert.equal(await page.isDisabled(card(gone) + '[data-action="ready-copy"]'), false, "the row can be tried again");
+
+    // A real double-click on Copy Link, with fast answers, releases one form only: the card
+    // stays under the pointer with its buttons off, and no other client's button moves there.
+    var dana = await stage({ name: "Dana Sample", recordNumber: "TEST-0006", provider: "Sample Provider" });
+    var evan = await stage({ name: "Evan Sample", recordNumber: "TEST-0007", provider: "Sample Provider" });
+    var frankie = await stage({ name: "Frankie Sample", recordNumber: "TEST-0008", provider: "Sample Provider" });
+    await page.click("#staff-ready-refresh");
+    await page.locator(card(frankie)).waitFor();
+    await page.locator("#staff-ready-list:not([data-settling])").waitFor();
+    var order = await page.locator("#staff-ready-list [data-ready-id]").evaluateAll(function (cards) {
+      return cards.map(function (c) { return c.dataset.readyId; });
+    });
+    var trio = order.filter(function (id) { return [dana, evan, frankie].indexOf(id) !== -1; });
+    assert.equal(trio.length, 3);
+    // The first of the three: before the fix the next card slid up under the pointer.
+    var first = trio[0];
+    var others = trio.slice(1);
+    var firstLink = started.origin + "/index.html#client=" + first;
+    function releasesOf(ids) {
+      return sendCalls().filter(function (c) { return ids.some(function (id) { return c.path.indexOf("/" + id + "/") !== -1; }); });
+    }
+    await page.locator(card(first) + '[data-action="ready-copy"]').scrollIntoViewIfNeeded();
+    var spot = await centre(card(first) + '[data-action="ready-copy"]');
+    assert.deepEqual(await under(spot), { action: "ready-copy", disabled: false, id: first, done: "" });
+    await page.mouse.dblclick(spot.x, spot.y);
+    await waitForText(page, "#staff-ready-status", /^Released — link copied\. Not texted\.$/);
+    await assertKept(first, "Released");
+    assert.deepEqual(await under(spot), { action: "ready-copy", disabled: true, id: "", done: first },
+      "the released card is still under the pointer, with its button off");
+    // A third and fourth press at the same spot, right away and after the guard, release nothing more.
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForTimeout(900);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForTimeout(300);
+    assert.equal(releasesOf(trio).length, 1, "a double-click releases exactly one form");
+    assert.equal(releasesOf([first]).length, 1);
+    assert.deepEqual(releasesOf(trio)[0].json, {});
+    assert.equal((await api.session(first)).status, "awaiting_client");
+    for (var other of others) {
+      assert.equal((await api.session(other)).status, "staged", "the other forms are still staged");
+      assert.equal((await api.session(other)).releasedAt == null, true);
+      assert.equal(await page.locator(card(other)).count(), 1);
+    }
+    assert.equal(await page.inputValue("#staff-ready-link"), firstLink);
+    assert.equal(await clipboard(), firstLink);
+
+    // A press that lands the moment the controls come back (the second half of a slow double-click)
+    // is ignored, wherever it lands.
+    var next = others[0];
+    var last = others[1];
+    await page.locator("#staff-ready-list:not([data-settling])").waitFor();
+    await page.locator(card(next) + '[data-action="ready-copy"]').scrollIntoViewIfNeeded();
+    var spot2 = await centre(card(next) + '[data-action="ready-copy"]');
+    await page.mouse.click(spot2.x, spot2.y);
+    await waitForText(page, "#staff-ready-status", /^Released — link copied\. Not texted\.$/);
+    await page.locator(done(next)).waitFor();
+    var spot3 = await centre(card(last) + '[data-action="ready-copy"]');
+    await page.mouse.click(spot3.x, spot3.y);
+    await page.waitForTimeout(300);
+    assert.equal(releasesOf([last]).length, 0, "a press inside the guard window releases nothing");
+    assert.equal((await api.session(last)).status, "staged");
+    assert.equal(releasesOf([next]).length, 1);
+
+    // A press that began somewhere else (pointer down off the button) is not a press on this button.
+    await page.locator("#staff-ready-list:not([data-settling])").waitFor();
+    spot3 = await centre(card(last) + '[data-action="ready-copy"]');
+    await page.evaluate(function (sel) {
+      var button = document.querySelector(sel);
+      document.getElementById("staff-ready-title").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    }, card(last).trim() + ' [data-action="ready-copy"]');
+    await page.waitForTimeout(300);
+    assert.equal(releasesOf([last]).length, 0, "a press begun elsewhere, or a second click, releases nothing");
+    assert.equal((await api.session(last)).status, "staged");
+
+    // A card that is out of date: the form was released (and here signed) somewhere else first.
+    // The page says so, copies nothing, and does not call it newly released.
+    var stale = await fetch(api.origin + "/api/staff/staged-sessions/" + last + "/send", {
+      method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: "{}"
+    });
+    assert.equal(stale.status, 200);
+    var lastLink = started.origin + "/index.html#client=" + last;
+    await press(card(last) + '[data-action="ready-copy"]');
+    await waitForText(page, "#staff-ready-status", /^This form was already released earlier\. Not texted\. Link shown below\.$/);
+    assert.ok(!/\bok\b|\berror\b/.test(await page.getAttribute("#staff-ready-status", "class")), "not shown as a new release");
+    await assertKept(last, "Already released");
+    assert.equal(await page.inputValue("#staff-ready-link"), lastLink);
+    assert.equal(await clipboard(), started.origin + "/index.html#client=" + next, "an already released link is not copied on its own");
+
+    // Out of date and already signed: no link is offered, nothing is copied, and it is not called released.
+    var harper = await stage({ name: "Harper Sample", recordNumber: "TEST-0009", provider: "Sample Provider" });
+    await page.click("#staff-ready-refresh");
+    await page.locator(card(harper)).waitFor();
+    var harperSend = api.origin + "/api/staff/staged-sessions/" + harper + "/send";
+    var posted = [];
+    await page.route(harperSend, function (route) {
+      if (route.request().method() !== "POST") return route.continue();
+      posted.push(route.request().postData());
+      return route.fulfill({
+        status: 200,
+        headers: { "Access-Control-Allow-Origin": started.origin, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ok: true, id: harper, status: "awaiting_qp", released: true, alreadyReleased: true,
+          releasedAt: new Date().toISOString(), clientUrl: started.origin + "/index.html#client=" + harper, headerLocked: true,
+          sms: { requested: false, sent: false, reason: "not_requested" }
+        })
+      });
+    });
+    await press(card(harper) + '[data-action="ready-copy"]');
+    await waitForText(page, "#staff-ready-status", /^This form was already released earlier and the client has already signed\. Nothing was released or texted now\./);
+    await page.unroute(harperSend);
+    assert.deepEqual(posted, ["{}"], "the body is {} here too");
+    assert.ok(!/\bok\b/.test(await page.getAttribute("#staff-ready-status", "class")));
+    assert.equal(await visible(page, "#staff-ready-released"), false, "no link is offered for a form the client already signed");
+    assert.equal(await page.inputValue("#staff-ready-link"), "");
+    assert.equal(await clipboard(), started.origin + "/index.html#client=" + next, "nothing is copied");
+    assert.equal((await api.session(harper)).status, "staged", "the service was not asked: this form is still staged");
+
+    // From the first page load to the last press: the page never asked for a text.
+    var all = sendCalls();
+    assert.deepEqual(all.map(function (c) { return c.path.split("/").pop(); }),
+      ["send", "send", "discard", "send", "discard", "send", "send", "send", "send", "send"]);
+    all.forEach(function (c) {
+      // Exactly {}: a missing body would not do.
+      assert.deepEqual(c.json, {}, c.path + " body " + JSON.stringify(c.json));
+      assert.ok(!c.answer || !c.answer.sms || c.answer.sms.requested === false, "no text was requested");
+    });
+    assert.ok(!api.calls.slice(before).some(function (c) { return JSON.stringify(c.json || {}).indexOf("sendSms") !== -1; }));
+    assert.ok(!api.calls.slice(before).some(function (c) { return /\/(sms|remind)$/.test(c.path); }), "no text or reminder route was called");
+    // Disconnecting takes the released link off the screen.
+    await page.click("#staff-disconnect");
+    assert.equal(await visible(page, "#staff-ready"), false);
+    assert.equal(await page.inputValue("#staff-ready-link"), "");
+    assert.equal(await page.locator("#staff-ready-list .ready-card").count(), 0);
+
+    // The once-a-minute background refresh only lists: GET, and nothing is released.
+    var timed = await freshPage(browser);
+    try {
+      await timed.clock.install();
+      await timed.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
+      await timed.click("#go-staff");
+      await timed.fill("#staff-key", key);
+      await timed.click("#staff-connect");
+      await timed.locator(card(harper)).waitFor();
+      assert.equal((await api.session(harper)).status, "staged");
+      // A form staged after the page loaded: only the background refresh can bring it in.
+      var indy = await stage({ name: "Indy Sample", recordNumber: "TEST-0010", provider: "Sample Provider" });
+      var mark = api.calls.length;
+      await timed.clock.fastForward(61000);
+      await timed.locator(card(indy)).waitFor();
+      await timed.clock.fastForward(61000);
+      await timed.waitForTimeout(500);
+      var polled = api.calls.slice(mark);
+      var lists = polled.filter(function (c) { return c.method === "GET"; }).map(function (c) { return c.path; });
+      assert.ok(lists.filter(function (path) { return path === "/api/staff/staged-sessions"; }).length >= 2, "the queue was read on each tick: " + lists);
+      assert.ok(lists.filter(function (path) { return path === "/api/staff/sessions"; }).length >= 2);
+      polled.forEach(function (c) {
+        assert.ok(c.method === "GET" || c.method === "OPTIONS", "the background refresh only lists: " + c.method + " " + c.path);
+        assert.ok(["/api/staff/sessions", "/api/staff/staged-sessions"].indexOf(c.path) !== -1, c.path);
+      });
+      for (var waitingId of [harper, indy]) {
+        var still = await api.session(waitingId);
+        assert.equal(still.status, "staged", "the background refresh releases nothing");
+        assert.equal(still.releasedAt == null, true);
+      }
+      assert.equal(await visible(timed, "#staff-ready-released"), false);
+      assert.equal(await timed.locator("#staff-ready-list [data-ready-id] button:disabled").count(), 0);
+    } finally {
+      await timed.context().close();
+    }
+    assert.ok(!api.calls.some(function (call) { return call.path.includes(key); }));
+  } finally {
+    api.delayMs = 0;
+    delete api.env.STAFF_API_KEY;
+    await page.context().close();
+  }
+}
+
 /* PCP_ONLY=name,name runs just those scenarios after the shared setup, for
    a quick look at one of them. Unset, as in npm test, everything runs. */
 var ONLY = process.env.PCP_ONLY ? process.env.PCP_ONLY.split(",") : null;
@@ -3814,6 +4276,7 @@ async function scenario(name, run) {
     await scenario("staleInvitations", function () { return staleInvitations(browser, started, api); });
     await scenario("terminalCompleted", function () { return terminalCompleted(browser, started, api, handoff); });
     await scenario("staffDashboard", function () { return staffDashboard(browser, started, api); });
+    await scenario("readyToSend", function () { return readyToSend(browser, started, api); });
     api.calls.forEach(function (call) { assertNoClientDetails(call.path, "signing service request " + call.method); });
     // Page addresses carry the token and nothing else, apart from the one
     // test of the ?agency= hint. (File names are not checked: one of the

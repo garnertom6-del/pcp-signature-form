@@ -139,8 +139,8 @@ Response `201`:
 
 `id` is the session token; keep it to send or discard the session later. The
 response deliberately has **no signing URL**. For a session that is still staged,
-`queued` is `false` only if the staff list could not be updated (the session exists
-but may not show in the queue; retry with the same `operationId`). A staged session expires like any link
+`queued` is `false` only if the staff list could not be updated after three tries (the session exists
+but may not show in the queue; retry with the same `operationId`, which lists the same session and never makes a second one). A staged session expires like any link
 (`SESSION_TTL_SECONDS`, 7 days by default), counted from staging.
 
 ## 2. List the queue
