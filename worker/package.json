@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/worker.test.js test/pdf-check.test.js",
+    "test": "node --test test/worker.test.js test/pdf-check.test.js test/staged.test.js test/chain.test.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   }

@@ -477,3 +477,26 @@ test("staff badges and filters use server status, with expired and revoked sessi
     assert.strictEqual(messages.staffFilter(c[0]), c[2]);
   });
 });
+
+test("a staged session reads Staged — Not Sent Yet, never Sent", function () {
+  var STAGED = "Staged — Not Sent Yet";
+  assert.strictEqual(messages.STAGED_BADGE, STAGED);
+  [
+    { status: "staged" },
+    { status: "staged", badge: STAGED },
+    { status: "staged", badge: "Sent" },
+    { badge: STAGED },
+    { badge: "staged_not_sent_yet" },
+    { badge: "Staged - Not Sent Yet" },
+    { status: "staged", activeStage: null, clientUrl: null, activeUrl: null }
+  ].forEach(function (session) {
+    assert.strictEqual(messages.staffBadge(session), STAGED);
+    assert.notStrictEqual(messages.staffBadge(session), "Sent");
+    assert.strictEqual(messages.staffFilter(session), "open");
+  });
+  // Once it is released, discarded or expired it stops reading as staged.
+  assert.strictEqual(messages.staffBadge({ status: "awaiting_client", badge: "Sent" }), "Sent");
+  assert.strictEqual(messages.staffBadge({ status: "revoked", badge: "Revoked" }), "Revoked");
+  assert.strictEqual(messages.staffBadge({ status: "staged", revokedAt: 1 }), "Revoked");
+  assert.strictEqual(messages.staffBadge({ status: "staged", badge: "Expired" }), "Expired");
+});

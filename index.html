@@ -326,7 +326,7 @@
     .staff-tabs button[aria-pressed=true] { background: var(--teal); border-color: var(--teal); color: white; }
     .staff-action { font-size: .9rem; min-height: 38px; padding: 7px 10px; }
     .staff-action:hover, .staff-tabs button[aria-pressed=false]:hover { background: var(--teal-soft); }
-    .staff-action[data-action=revoke], .staff-action[data-action=remove] { color: var(--warn); }
+    .staff-action[data-action=revoke], .staff-action[data-action=remove], .staff-action[data-action=ready-remove] { color: var(--warn); }
     .staff-row {
       display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr;
       align-items: center; gap: 14px; border-top: 1px solid var(--line); padding: 16px 0;
@@ -342,6 +342,26 @@
     [data-badge="Completed"] .staff-badge { background: #dcf4e5; color: #155332; }
     [data-badge="Expired"] .staff-badge { background: #ecefee; color: #38453f; }
     [data-badge="Revoked"] .staff-badge { background: var(--warn-bg); color: var(--warn); }
+    [data-badge^="Staged"] .staff-badge, .ready-card .staff-badge { background: #ffe9c7; color: #6b3c05; }
+    .ready-card.ready-done .staff-badge { background: #e3e6ea; color: #333; }
+    /* Ready to Send: forms staged by SF Eligibility, waiting for staff to release them. */
+    #staff-ready { border-bottom: 2px solid var(--line); padding-bottom: 16px; margin-bottom: 16px; }
+    #staff-ready h2 { margin: 0; font-size: 1.15rem; }
+    #staff-ready-count { margin-left: 6px; }
+    .ready-card {
+      display: grid; grid-template-columns: minmax(14rem, 1fr) auto; align-items: center; gap: 14px;
+      border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-top: 12px;
+      overflow-wrap: anywhere;
+    }
+    .ready-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 0; font-size: .94rem; }
+    .ready-card dt { color: var(--muted); }
+    .ready-card dd { margin: 0; }
+    .ready-actions .btn, .ready-actions .staff-action, #staff-ready-copy, #staff-ready-refresh { min-height: 44px; }
+    #staff-ready-released { border: 2px solid var(--teal); border-radius: var(--radius); padding: 12px; margin: 12px 0; }
+    #staff-ready-link {
+      flex: 1 1 14rem; min-width: 0; min-height: 44px; padding: 10px; font: inherit;
+      border: 1px solid #8a9b94; border-radius: 9px; color: var(--ink); background: #f6f8f7;
+    }
     #staff-dashboard .status:empty { display: none; }
     #staff-dashboard .status, #staff-dashboard .hint { margin: 10px 0; font-size: .94rem; }
     .staff-scroll { overflow: auto; margin: 12px 0; max-height: 55vh; }
@@ -360,7 +380,8 @@
     .merge-inputs label { padding: 16px; border: 2px dashed #8a9b94; border-radius: var(--radius); overflow-wrap: anywhere; }
     .merge-inputs label:focus-within, .merge-inputs label.dragging { background: var(--teal-soft); border-color: var(--teal); }
     @media (max-width: 46rem) {
-      .staff-row, .merge-inputs { grid-template-columns: minmax(0, 1fr); }
+      .staff-row, .merge-inputs, .ready-card { grid-template-columns: minmax(0, 1fr); }
+      .ready-actions .btn { flex: 1 1 9rem; }
       #staff-dashboard .card { padding: 12px; }
       .staff-tabs button { padding: 8px; font-size: .92rem; }
     }
@@ -599,6 +620,22 @@
       </div>
 
       <section class="card" id="staff-sessions-panel" aria-labelledby="staff-sessions-tab">
+        <section id="staff-ready" aria-labelledby="staff-ready-title" hidden>
+          <div class="staff-bar staff-heading">
+            <h2 id="staff-ready-title">Ready to Send <span class="staff-badge" id="staff-ready-count">0</span></h2>
+            <button type="button" class="btn btn-secondary" id="staff-ready-refresh">Refresh</button>
+          </div>
+          <p class="hint">Pre-filled forms waiting for you. Nothing is sent until you press a button here, and this page never texts the client: you get the signing link to send yourself.</p>
+          <p class="status" id="staff-ready-status" role="status"></p>
+          <div id="staff-ready-released" hidden>
+            <label class="field-label" for="staff-ready-link" id="staff-ready-link-label">Signing link</label>
+            <div class="staff-bar">
+              <input type="text" id="staff-ready-link" readonly autocomplete="off" spellcheck="false">
+              <button type="button" class="btn btn-secondary" id="staff-ready-copy">Copy</button>
+            </div>
+          </div>
+          <div id="staff-ready-list"></div>
+        </section>
         <div class="staff-bar staff-tabs" id="staff-filters" role="group" aria-label="Filter sessions">
           <button type="button" data-filter="all" aria-pressed="true">All</button>
           <button type="button" data-filter="open" aria-pressed="false">Open</button>
@@ -3260,9 +3297,41 @@
         const rows = byId("batch-rows");
         const sms = byId("batch-sms");
         let data = null;
+        // The Ready to Send queue: an array once loaded, null when it could not be read.
+        let ready = null;
         let filter = "all";
         let busy = false;
         let refreshing = false;
+        /* Ready to Send safety. A released or removed card keeps its place (buttons off) until the
+           next Refresh press, so no other client's buttons move under the pointer; and a press on a
+           Ready to Send button is ignored if it comes right after the screen changed, is the second
+           click of a double-click, or began on something other than that button. */
+        const READY_GUARD_MS = 700;
+        const resolved = new Map();
+        let shown = [];
+        let settledAt = -READY_GUARD_MS;
+        let settleTimer = 0;
+        let pressedOn = null;
+        dashboard.addEventListener("pointerdown", event => {
+          pressedOn = event.target instanceof Element ? event.target.closest("button") : null;
+        }, true);
+        function settling() {
+          const list = byId("staff-ready-list");
+          settledAt = performance.now();
+          list.dataset.settling = "1";
+          clearTimeout(settleTimer);
+          settleTimer = setTimeout(() => { delete list.dataset.settling; }, READY_GUARD_MS);
+        }
+        function readyAction(name, label, onPress) {
+          const button = action(name, label, event => {
+            if (busy || button.disabled) return;
+            if (performance.now() - settledAt < READY_GUARD_MS) return;
+            // A mouse or touch press (detail > 0) must be a single press that began on this button.
+            if (event.detail > 1 || (event.detail > 0 && pressedOn !== button)) return;
+            onPress();
+          });
+          return button;
+        }
         let mergeSource = null;
 
         function report(id, message, kind) {
@@ -3274,6 +3343,7 @@
         const staffStatus = (message, kind) => report("staff-status", message, kind);
         const batchStatus = (message, kind) => report("batch-status", message, kind);
         const mergeStatus = (message, kind) => report("merge-status", message, kind);
+        const readyStatus = (message, kind) => report("staff-ready-status", message, kind);
         function element(tag, text, className) {
           const el = document.createElement(tag);
           if (text) el.textContent = text;
@@ -3318,8 +3388,15 @@
         }
         tabs.forEach(tab => byId("staff-" + tab + "-tab").addEventListener("click", () => showPanel(tab)));
 
-        function setConnection(result) {
+        function setConnection(result, staged) {
           data = result;
+          ready = result && Array.isArray(staged) ? staged : null;
+          if (!result) {
+            resolved.clear();
+            shown = [];
+            showReleased(null);
+            readyStatus("");
+          }
           sms.disabled = !data || !data.smsEnabled || data.smsConfigured === false;
           if (sms.disabled) sms.checked = false;
           byId("batch-sms-info").textContent = !data ? "Connect to generate signing links." :
@@ -3328,6 +3405,7 @@
           byId("batch-generate").disabled = !data;
           byId("staff-disconnect").hidden = !data;
           renderSessions();
+          renderReady();
         }
         function forgetKey() {
           clearStaffKey();
@@ -3383,6 +3461,8 @@
             dashboard.inert = false;
             dashboard.removeAttribute("aria-busy");
             busy = false;
+            // The controls are live again: a press already on its way must not land on a Ready to Send button.
+            settling();
           }
         }
         async function staffRequest(path, json) {
@@ -3398,19 +3478,44 @@
           }
           return result.body;
         }
-        async function loadSessions() {
-          const result = await staffRequest("sessions");
+        /* Both lists are read together, with GET only. The Ready to Send queue is
+           allowed to fail on its own (a rejected key is not): the sessions list still loads. */
+        async function fetchLists() {
+          const [result, staged] = await Promise.all([
+            staffRequest("sessions"),
+            staffRequest("staged-sessions").catch(e => {
+              if (e && (e.status === 401 || e.status === 403)) throw e;
+              return null;
+            })
+          ]);
           if (!Array.isArray(result.sessions)) throw new Error("Invalid session list");
-          setConnection(result);
+          return { result, staged: staged && Array.isArray(staged.sessions) ? staged.sessions : null };
+        }
+        const READY_UNAVAILABLE = "Could not load the Ready to Send list. Press Refresh to try again.";
+        async function loadSessions() {
+          const lists = await fetchLists();
+          setConnection(lists.result, lists.staged);
           try { sessionStorage.setItem(STAFF_KEY, key.value.trim()); } catch (e) {}
         }
         byId("staff-login").addEventListener("submit", event => {
           event.preventDefault();
           run(async () => {
             staffStatus("Checking signing sessions…");
+            resolved.clear();
             await loadSessions();
             staffStatus("Connected. " + data.sessions.length + " sessions loaded.", "ok");
+            readyStatus(ready ? "" : READY_UNAVAILABLE, ready ? "" : "error");
           });
+        });
+        byId("staff-ready-refresh").addEventListener("click", () => {
+          run(async () => {
+            readyStatus("Checking for forms waiting to send…");
+            // A deliberate Refresh clears the released and removed cards kept in place.
+            resolved.clear();
+            await loadSessions();
+            if (ready) readyStatus("Updated. " + readyCount(ready.length), "ok");
+            else readyStatus(READY_UNAVAILABLE, "error");
+          }, readyStatus);
         });
         // A background refresh must not block the controls or restore a list
         // after disconnect, a key change, or a more recent staff action.
@@ -3419,10 +3524,10 @@
           const previous = data;
           refreshing = true;
           try {
-            const result = await staffRequest("sessions");
+            const lists = await fetchLists();
             if (busy || data !== previous) return;
-            if (!Array.isArray(result.sessions)) throw new Error("Invalid session list");
-            setConnection(result);
+            // A queue that could not be read this time keeps the one already on screen.
+            setConnection(lists.result, lists.staged || ready);
           } catch (e) {
             if (busy || data !== previous) return;
             if (e.status === 401 || e.status === 403) forgetKey();
@@ -3460,14 +3565,17 @@
             if (session.agencyName && session.label) info.append(element("small", session.agencyName));
             info.append(element("small", "Created " + untilWhen(session.createdAt)));
             const actions = element("div", "", "staff-bar");
-            if (state === "open" && session.activeUrl) {
+            // A staged form has not been sent: no signing link, no reminders. It can still be revoked.
+            const staged = row.dataset.badge === messages.STAGED_BADGE;
+            if (staged) info.append(element("small", "Not sent yet. Release it from Ready to Send above."));
+            if (state === "open" && session.activeUrl && !staged) {
               actions.append(action("copy", "Copy active link", () => copyLinks([session.activeUrl], staffStatus)));
             }
             if (state !== "expired" && (session.hasClientPdf || session.hasQpPdf || session.hasCompletedPdf)) {
               actions.append(action("download", "Download signed page", () => getSignedPage(session, false)),
                 action("merge", "Merge into Full PCP PDF", () => getSignedPage(session, true)));
             }
-            if (state === "open") {
+            if (state === "open" && !staged) {
               const count = (session.remindersSent || {})[session.activeStage] || 0;
               const next = session.reminderPaused ? "Paused" : !session.hasRecipientForCurrentStage ? "No phone on file" :
                 data.smsEnabled && session.nextReminderAt ? "Next " + untilWhen(session.nextReminderAt) : "";
@@ -3483,6 +3591,195 @@
             list.append(row);
           });
         }
+        /* Ready to Send. Listing is the only thing that happens on its own. A form is
+           released only by a press on its own row, always without a text: the send
+           request body is {} and this page never asks the server to text anyone. */
+        function readyCount(n) {
+          return n === 1 ? "1 form waiting to send." : n + " forms waiting to send.";
+        }
+        function easternTime(iso) {
+          const when = new Date(iso || "");
+          if (isNaN(when.getTime())) return "";
+          return when.toLocaleString("en-US", {
+            timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+          }) + " ET";
+        }
+        function usDate(value) {
+          const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+          return parts ? parts[2] + "/" + parts[3] + "/" + parts[1] : String(value || "");
+        }
+        function showReleased(link, name) {
+          const field = byId("staff-ready-link");
+          field.value = link || "";
+          byId("staff-ready-link-label").textContent = name ? "Signing link for " + name : "Signing link";
+          byId("staff-ready-released").hidden = !link;
+        }
+        byId("staff-ready-link").addEventListener("focus", event => event.target.select());
+        byId("staff-ready-copy").addEventListener("click", () => {
+          const field = byId("staff-ready-link");
+          if (field.value) copyText(field.value, field, readyStatus, "Link copied. Not texted.");
+        });
+        // true once the link is on the clipboard. Does not move the focus into the dashboard.
+        async function copyQuietly(text) {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              return true;
+            }
+          } catch (e) {}
+          const done = copyByCommand(text);
+          byId("copy-buffer").value = "";
+          return done;
+        }
+        function renderReady() {
+          const section = byId("staff-ready");
+          const list = byId("staff-ready-list");
+          list.replaceChildren();
+          // The cards may have moved: hold Ready to Send presses for a moment.
+          settling();
+          section.hidden = !data;
+          const waiting = ready ? ready.filter(item => !resolved.has(String(item.id || ""))) : null;
+          byId("staff-ready-count").textContent = waiting ? String(waiting.length) : "–";
+          if (!data) return;
+          if (!ready) return list.append(element("p", READY_UNAVAILABLE, "hint"));
+          // A released or removed form stays where it was, with its buttons off, until the next Refresh.
+          const rows = ready.map(item => {
+            const id = String(item.id || "");
+            const kept = resolved.get(id);
+            return { id, item, name: kept ? kept.name : "", done: kept ? kept.label : "" };
+          });
+          shown.forEach((id, i) => {
+            const kept = resolved.get(id);
+            if (!kept || rows.some(row => row.id === id)) return;
+            let at = 0;
+            for (let j = i - 1; j >= 0; j--) {
+              const k = rows.findIndex(row => row.id === shown[j]);
+              if (k !== -1) { at = k + 1; break; }
+            }
+            rows.splice(at, 0, { id, item: kept.item, name: kept.name, done: kept.label });
+          });
+          shown = rows.map(row => row.id);
+          rows.forEach(({ id, item, done, name: keptName }) => {
+            const name = keptName || String(item.name || "").trim() || "Client name not given";
+            const card = element("article", "", "ready-card" + (done ? " ready-done" : ""));
+            if (done) card.dataset.readyDone = id;
+            else card.dataset.readyId = id;
+            const info = element("div");
+            const heading = element("div", "", "staff-bar");
+            heading.append(element("strong", name), element("span", done || messages.STAGED_BADGE, "staff-badge"));
+            const details = element("dl");
+            [
+              ["DOB", usDate(item.dob)],
+              ["Medicaid ID", item.medicaidId],
+              ["Record #", item.recordNumber],
+              ["Provider", item.provider],
+              ["Client phone", item.clientPhone ? "On file" : "Not on file"],
+              ["Staged", easternTime(item.stagedAt || item.createdAt)]
+            ].forEach(([label, value]) => {
+              details.append(element("dt", label), element("dd", String(value == null ? "" : value).trim() || "—"));
+            });
+            info.append(heading, details);
+            const actions = element("div", "", "staff-bar ready-actions");
+            const buttons = [
+              readyAction("ready-copy", "Copy Link", () => releaseStaged(item, name, buttons, true)),
+              readyAction("ready-send", "Send Now", () => releaseStaged(item, name, buttons, false)),
+              readyAction("ready-remove", "Remove", () => discardStaged(item, name, buttons))
+            ];
+            buttons[0].className = "btn btn-secondary";
+            buttons[1].className = "btn btn-primary";
+            if (done) buttons.forEach(button => { button.disabled = true; });
+            actions.append(...buttons);
+            card.append(info, actions);
+            list.append(card);
+          });
+          if (!waiting.length) list.append(element("p", "No forms waiting to send.", "hint"));
+        }
+        // The lists are read again after an action. A failed re-read must not hide what the action did.
+        async function reloadAfter(done) {
+          try {
+            await loadSessions();
+            return done;
+          } catch (e) {
+            if (e && (e.status === 401 || e.status === 403)) throw e;
+            return done + " The lists could not be refreshed: press Refresh.";
+          }
+        }
+        // Keeps the card in its place, with its buttons off, whatever the re-read of the lists does.
+        function keepInPlace(item, name, label) {
+          resolved.set(String(item.id || ""), { item, name, label });
+          renderReady();
+        }
+        /* The status line and the link panel sit above the cards and change height during an action.
+           This puts the acted-on card back at the spot on screen where it was pressed, so what is
+           under the pointer afterwards is that same card (now with its buttons off). */
+        function holdPlace(item) {
+          const id = String(item.id || "");
+          const find = () => Array.prototype.find.call(byId("staff-ready-list").children,
+            card => card.dataset.readyId === id || card.dataset.readyDone === id);
+          const card = find();
+          const top = card ? card.getBoundingClientRect().top : null;
+          return () => {
+            const now = find();
+            if (now && top !== null) window.scrollBy({ top: now.getBoundingClientRect().top - top, behavior: "instant" });
+          };
+        }
+        function releaseStaged(item, name, buttons, copyNow) {
+          if (busy) return;
+          if (!copyNow && !window.confirm("Release the signing link for " + name + "? Nothing is texted; you will get the link to send yourself.")) return;
+          const restore = holdPlace(item);
+          run(async () => {
+            // The last client's link must not stay on screen (or copyable) while another form is handled.
+            showReleased(null);
+            buttons.forEach(button => { button.disabled = true; });
+            readyStatus("Releasing the signing link…");
+            let result;
+            try {
+              // Always {}: no sendSms, so the server texts no one.
+              result = await staffRequest("staged-sessions/" + encodeURIComponent(item.id) + "/send", {});
+            } finally {
+              buttons.forEach(button => { button.disabled = false; });
+            }
+            if (!result.clientUrl || typeof result.clientUrl !== "string") {
+              throw { publicMessage: "The server did not return a signing link. Press Refresh to check this form." };
+            }
+            // This card was out of date: the form had been released before this press. Say so; copy nothing.
+            if (result.alreadyReleased === true) {
+              if (result.status !== "awaiting_client") {
+                keepInPlace(item, name, "Already signed");
+                return readyStatus(await reloadAfter("This form was already released earlier and the client has already signed. Nothing was released or texted now."));
+              }
+              keepInPlace(item, name, "Already released");
+              showReleased(result.clientUrl, name);
+              return readyStatus(await reloadAfter("This form was already released earlier. Not texted. Link shown below."));
+            }
+            keepInPlace(item, name, "Released");
+            showReleased(result.clientUrl, name);
+            let message = "Released. Not texted — send the link yourself when ready.";
+            if (copyNow) {
+              message = await copyQuietly(result.clientUrl) ? "Released — link copied. Not texted." :
+                "Released. Not texted. Copying was blocked on this device: use the link shown here.";
+            }
+            readyStatus(await reloadAfter(message), "ok");
+          }, (message, kind) => { readyStatus(message, kind); restore(); }).then(restore);
+        }
+        function discardStaged(item, name, buttons) {
+          if (busy) return;
+          if (!window.confirm("Remove the staged form for " + name + "? It has not been sent. This cannot be undone.")) return;
+          const restore = holdPlace(item);
+          run(async () => {
+            showReleased(null);
+            buttons.forEach(button => { button.disabled = true; });
+            readyStatus("Removing the staged form…");
+            try {
+              await staffRequest("staged-sessions/" + encodeURIComponent(item.id) + "/discard", {});
+            } finally {
+              buttons.forEach(button => { button.disabled = false; });
+            }
+            keepInPlace(item, name, "Removed");
+            readyStatus(await reloadAfter("Removed. Nothing was sent."), "ok");
+          }, (message, kind) => { readyStatus(message, kind); restore(); }).then(restore);
+        }
+
         const filters = byId("staff-filters");
         filters.addEventListener("click", event => {
           if (!event.target.dataset.filter) return;

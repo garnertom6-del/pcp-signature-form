@@ -363,11 +363,16 @@
     };
   }
 
+  /* A staged form is pre-filled and waiting for staff to release it: nothing has been sent. */
+  var STAGED_BADGE = "Staged — Not Sent Yet";
+
   function staffBadge(session) {
-    var badge = String(session.badge || session.status || "").toLowerCase().replace(/[ _-]/g, "");
+    var badge = String(session.badge || session.status || "").toLowerCase().replace(/[ _\-–—]/g, "");
     if (session.revokedAt || session.status === "revoked" || badge === "revoked") return "Revoked";
     if (session.status === "expired" || badge === "expired") return "Expired";
     if (session.completedAt || session.status === "completed" || badge === "completed") return "Completed";
+    // Never "Sent": a staged link has not gone to anyone and does not work yet.
+    if (session.status === "staged" || badge === "staged" || badge === "stagednotsentyet") return STAGED_BADGE;
     if (badge === "clientsigned") return "Client Signed";
     if (badge === "waitingonqp" || session.status === "awaiting_qp" || session.activeStage === "qp") return "Waiting on QP";
     if (badge === "waitingonnp" || session.status === "awaiting_np" || session.activeStage === "np") return "Waiting on NP";
@@ -472,6 +477,7 @@
     BATCH_COLUMNS: BATCH_COLUMNS,
     parseBatchCsv: parseBatchCsv,
     batchInviteItem: batchInviteItem,
+    STAGED_BADGE: STAGED_BADGE,
     staffBadge: staffBadge,
     staffFilter: staffFilter,
     normalizeReply: normalizeReply,
