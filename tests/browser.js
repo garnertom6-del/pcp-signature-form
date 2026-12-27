@@ -2621,6 +2621,101 @@ async function clientSubmits(client) {
   await client.locator("#client-result-panel").waitFor({ state: "visible", timeout: 30000 });
 }
 
+/* CEO-466: on a client-facing view the header lines belong to staff. They stay
+   in the page (the PDF header is stamped from them) but cannot be seen, focused
+   or typed into. */
+var HEADER_INPUTS = ["#full-name", "#dob", "#medicaid-id", "#record-number", "#provider-select", "#provider-name"];
+async function assertHeadersLocked(page, label) {
+  assert.equal(await visible(page, "#office-fields"), false, label + ": the header block is hidden");
+  for (var i = 0; i < HEADER_INPUTS.length; i++) {
+    var sel = HEADER_INPUTS[i];
+    assert.equal(await page.locator(sel).count(), 1, label + ": " + sel + " stays in the page");
+    assert.equal(await visible(page, sel), false, label + ": " + sel + " is not shown");
+    var focused = await page.evaluate(function (q) {
+      var el = document.querySelector(q);
+      el.focus();
+      return document.activeElement === el;
+    }, sel);
+    assert.equal(focused, false, label + ": " + sel + " cannot take focus");
+    await assert.rejects(page.fill(sel, "Tampered", { timeout: 400 }), label + ": " + sel + " cannot be typed into");
+  }
+  assert.equal(await page.evaluate(function () { return document.getElementById("office-fields").inert; }), true, label + ": inert as well as hidden");
+  // Walking the page with Tab never lands in a header box.
+  var reached = await page.evaluate(function () {
+    return Array.prototype.filter.call(document.querySelectorAll("#office-fields input, #office-fields select"), function (el) {
+      return el.offsetParent !== null || el.getClientRects().length > 0;
+    }).length;
+  });
+  assert.equal(reached, 0, label + ": no header box is laid out");
+  assert.equal(await visible(page, "#back-start"), false, label + ": no way round to the office form");
+  var words = (await textOf(page, "#mode-blurb")) + " " + (await textOf(page, "#qp-session-banner"));
+  assert.doesNotMatch(words, /details|header/i, label + ": the client is not asked to check header details");
+}
+async function assertHeadersOpen(page, label) {
+  assert.equal(await visible(page, "#office-fields"), true, label + ": the header block shows");
+  assert.equal(await page.evaluate(function () { return document.getElementById("office-fields").inert; }), false, label);
+  var boxes = ["#full-name", "#dob", "#medicaid-id", "#record-number", "#provider-select"];
+  for (var i = 0; i < boxes.length; i++) {
+    assert.equal(await visible(page, boxes[i]), true, label + ": " + boxes[i] + " shows");
+    assert.equal(await page.isEditable(boxes[i]), true, label + ": " + boxes[i] + " can be changed");
+  }
+  assert.equal(await page.isEditable("#sign-name"), true, label + ": Print Name can be typed");
+  assert.equal(await textOf(page, "#sign-name-label"), "Your name", label);
+}
+/* A pre-filled #client= link: locked header, read-only Print Name, exact header on the stored page. */
+async function lockedClientHeaders(browser, started, api) {
+  var context = await browser.newContext({ viewport: VIEW, acceptDownloads: true });
+  var page = await context.newPage();
+  await page.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
+  var link = await createInviteOnPage(page);
+  var token = tokenIn(link, "client");
+  var client = await clientOpensLink(browser, link);
+  await assertHeadersLocked(client, "client link");
+  // Section I only: name, self yes/no, signature, date, Submit.
+  assert.equal(await visible(client, "#sign-name"), true);
+  assert.equal(await textOf(client, "#sign-name-label"), "Print Name");
+  assert.equal(await client.inputValue("#sign-name"), "Alex Sample");
+  assert.equal(await client.getAttribute("#sign-name", "readonly"), "", "a pre-filled Print Name is read-only");
+  assert.equal(await client.isEditable("#sign-name"), false);
+  assert.equal(await client.isDisabled("#sign-name"), false, "read-only, not disabled: it is still read");
+  await client.locator("#sign-name").click();
+  await client.keyboard.type("XYZ");
+  assert.equal(await client.inputValue("#sign-name"), "Alex Sample", "typing does not change it");
+  assert.equal(await visible(client, "#lrp-yes"), true);
+  assert.equal(await visible(client, "#sign-date"), true);
+  assert.equal(await visible(client, "#qp-panel"), false, "no Section II");
+  assert.equal(await visible(client, "#np-panel"), false, "no Section III");
+  assert.equal(await visible(client, "#client-send"), false);
+  // The hidden boxes still hold exactly what staff sent.
+  assert.equal(await client.inputValue("#full-name"), "Alex Sample");
+  assert.equal(await client.inputValue("#dob"), "1990-04-02");
+  assert.equal(await client.inputValue("#medicaid-id"), "M900000000");
+  assert.equal(await client.inputValue("#record-number"), "REC1001");
+  assert.equal(await client.inputValue("#provider-select"), "Welliance Care");
+
+  await clientSubmits(client);
+  // Thank-you only: no download, no Section II, no form, no header boxes.
+  assert.equal(await textOf(client, "#client-result-title"), "Thank you!");
+  assert.equal(await visible(client, "#client-download-copy"), false, "no download");
+  assert.equal(await visible(client, "#sign-form"), false);
+  assert.equal(await visible(client, "#next-handoff"), false, "no Section II link");
+  assert.equal(await visible(client, "#qp-panel"), false);
+  assert.equal(await visible(client, "#client-download"), false);
+  assert.equal(await visible(client, "#office-fields"), false);
+  assert.equal(await visible(client, "#back-start"), false);
+  // Nothing was blanked on the way out, and the stored page carries the exact header.
+  assert.equal(await client.inputValue("#full-name"), "Alex Sample");
+  assert.equal(await client.inputValue("#medicaid-id"), "M900000000");
+  var sent = posts(api, "/api/sessions/" + token + "/client-submit");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].json.agencyName, "Welliance Care");
+  var stored = await storedStage(api, started, token, "completed", "ceo466-locked-client-completed.pdf");
+  assertHeader(stored);
+  var all = child.execSync("pdftotext -layout " + JSON.stringify(stored) + " -", { encoding: "utf8" });
+  assert.ok(all.indexOf("XYZ") === -1 && all.indexOf("Tampered") === -1, "nothing the client tried to type reached the page");
+  await context.close();
+}
+
 /* A tokenized client link: ZERO details in it, client-only completion. */
 async function oneTapClient(browser, started, api) {
   var context = await browser.newContext({ viewport: VIEW, acceptDownloads: true });
@@ -3576,9 +3671,15 @@ async function scenario(name, run) {
     ["Abundant Care of NC", "Empower Community Care", "Essential Wellness", "Good Karma", "GSO Family Services", "Mindful Healings", "Moore Divine Care", "NC Integrated Care", "Prayers of Care", "Seanar Achievement", "Total Access", "Turning Point Relations", "Welliance Care", "Other (type in)..."].forEach(function (name) {
       assert.ok(labels.indexOf(name) !== -1, name);
     });
-    await page.selectOption("#provider-select", "other");
-    assert.equal(await page.locator("#provider-custom-wrap").isVisible(), true);
-    await page.selectOption("#provider-select", "Welliance Care");
+    // CEO-466: an older pre-filled client link shows no header boxes. The provider is the one staff sent.
+    await assertHeadersLocked(page, "older pre-filled link");
+    assert.equal(await page.inputValue("#provider-select"), "Welliance Care");
+    assert.equal(await visible(page, "#sign-name"), true);
+    assert.equal(await textOf(page, "#sign-name-label"), "Print Name");
+    assert.equal(await page.isEditable("#sign-name"), false, "a pre-filled Print Name is read-only");
+    await page.locator("#sign-name").click();
+    await page.keyboard.type("XYZ");
+    assert.equal(await page.inputValue("#sign-name"), "Alex Sample");
     var quiet = await page.evaluate(function () {
       return window.LinkMessages.clientLink(location.href, "+15555550100");
     });
@@ -3594,9 +3695,41 @@ async function scenario(name, run) {
     var shared = await downloadFrom(page, "#back-text");
     assertHeader(shared);
 
+    // CEO-466: a bare ?for=client link. No header boxes; the client types only a Print Name.
+    var bare = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
+    await bare.goto(started.origin + "/index.html?for=client", { waitUntil: "networkidle" });
+    await bare.waitForFunction(function () { return document.querySelectorAll("#print-grid input").length >= 7; });
+    await assertHeadersLocked(bare, "bare client link");
+    assert.equal(await visible(bare, "#sign-name"), true);
+    assert.equal(await bare.isEditable("#sign-name"), true, "nothing pre-filled: the client types the name");
+    assert.equal(await textOf(bare, "#sign-name-label"), "Your name");
+    await bare.locator("#sign-name").click();
+    await bare.keyboard.type("Casey Placeholder");
+    assert.equal(await bare.inputValue("#sign-name"), "Casey Placeholder");
+    assert.equal(await bare.inputValue("#full-name"), "", "the hidden header Name box is never written by the client's typing");
+    await signClient(bare);
+    var bareSigned = await downloadFrom(bare, "#client-download");
+    var bareHeader = headerWords(bareSigned).map(function (word) { return word.text; }).join(" ");
+    assert.ok(bareHeader.indexOf("Casey") !== -1 && bareHeader.indexOf("Placeholder") !== -1, "bare link: the typed name is the header Name: " + bareHeader);
+    ["1990", "M9000", "REC1"].forEach(function (bit) { assert.ok(bareHeader.indexOf(bit) === -1, "bare link header stays blank otherwise: " + bareHeader); });
+    assert.ok(addedInk(renderPage(bareSigned, 150), SECTION_I_SIG_BOX) > 100, "the bare-link page is signed in Section I");
+    await bare.locator("#back-text").waitFor({ state: "visible" });
+    await bare.close();
+    // An older link that pre-filled other lines but no name: Print Name is still the client's to type.
+    var noName = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
+    await noName.goto(started.origin + "/index.html?for=client#dob=1990-04-02&mid=M900000000", { waitUntil: "networkidle" });
+    await noName.waitForFunction(function () { return document.querySelectorAll("#print-grid input").length >= 7; });
+    await assertHeadersLocked(noName, "pre-filled link without a name");
+    assert.equal(await noName.isEditable("#sign-name"), true);
+    assert.equal(await noName.inputValue("#dob"), "1990-04-02");
+    await noName.close();
+
     var typed = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
     await typed.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
     await typed.click("#go-client");
+    // CEO-466: the office form is untouched: every header box shows and can be changed.
+    await assertHeadersOpen(typed, "office form");
+    assert.equal(await visible(typed, "#back-start"), true);
     await typed.fill("#sign-name", "Alex Sample");
     await typed.fill("#full-name", "Alex Sample");
     await typed.fill("#dob", "1990-04-02");
@@ -3671,6 +3804,7 @@ async function scenario(name, run) {
     await scenario("handwritingFonts", function () { return handwritingFonts(browser, started); });
     await scenario("hashTokens", function () { return hashTokens(browser, started, api, handoff); });
     await scenario("oneTapClient", function () { return oneTapClient(browser, started, api); });
+    await scenario("lockedClientHeaders", function () { return lockedClientHeaders(browser, started, api); });
     await scenario("clientThenQp", function () { return fullChain(browser, started, api, false); });
     await scenario("clientThenQpThenNp", function () { return fullChain(browser, started, api, true); });
     await scenario("planDateAndRememberedStaff", function () { return planDateAndRememberedStaff(browser, started, api); });

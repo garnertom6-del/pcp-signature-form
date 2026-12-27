@@ -747,7 +747,7 @@
 
     <form id="sign-form" class="card" novalidate hidden>
       <div class="field" id="client-name-field">
-        <label class="field-label" for="sign-name">Your name</label>
+        <label class="field-label" for="sign-name" id="sign-name-label">Your name</label>
         <p class="hint">This is the Print Name on the page. If you pick a handwriting style, this name is your signature too. If you draw, that drawing is your signature and your Print Name.</p>
         <input type="text" id="sign-name" name="signName" autocomplete="name" maxlength="80" placeholder="Type your name">
       </div>
@@ -1268,6 +1268,16 @@
       var qpHandoff = { link: "", token: "", busy: false, creating: false, changed: false, stale: false, attempt: null, smsOp: null, epoch: 0 };
       var qpSession = { active: false, token: "", phase: "", run: 0, meta: null, blob: null, note: "", busy: false, keepFileButtons: false, reviewUrl: "", attempt: null };
       /* One-tap client link (#client=): the client signs Section I and submits. */
+      /* Client-facing views: a #client= signing link, or a page opened with ?for=client.
+         There the header lines (Name, DOB, Medicaid ID, Record #, Provider) belong to staff:
+         hidden, inert, and still read by buildRecord exactly as they were pre-filled. */
+      var clientLinkView = false;
+      function headersLocked() { return clientSession.active || clientLinkView; }
+      /* A Print Name that came pre-filled from the header name is shown, not typed. */
+      function lockPrintName(locked) {
+        signNameInput.readOnly = !!locked;
+        document.getElementById("sign-name-label").textContent = locked ? "Print Name" : "Your name";
+      }
       var clientSession = { active: false, token: "", phase: "", run: 0, meta: null, blob: null, busy: false, attempt: null };
       /* Section III link (#np=) for the NP / licensed professional. */
       var npSession = { active: false, token: "", phase: "", run: 0, meta: null, blob: null, busy: false, attempt: null };
@@ -1931,7 +1941,8 @@
          Typing in one fills the other only while the other is empty; a name already typed is never overwritten.
          Client signing links (#client=) get both from the signing service's prefill instead. */
       function officeNameSync(from, to) {
-        if (clientSession.active || mode !== "client") return;
+        // Client-facing views never write the header Name: it is only what staff pre-filled.
+        if (headersLocked() || mode !== "client") return;
         if (to.value.trim() || !from.value.trim()) return;
         to.value = from.value;
         formRevision++;
@@ -2333,7 +2344,8 @@
             title: TITLE,
             acknowledgment: ACK_TEXT,
             fullName: mode === "client" ? personName() : (headerOn ? cleanLine(nameInput.value) : ""),
-            headerName: headerOn ? cleanLine(nameInput.value) : "",
+            // Bare client link with no pre-filled header Name: the name the client typed as Print Name is the only name, so it goes on the header Name line too.
+            headerName: headerOn ? (cleanLine(nameInput.value) || (mode === "client" && headersLocked() ? personName() : "")) : "",
             dob: headerOn ? dobInput.value : "",
             dobText: headerOn ? formatMDYYYY(dobInput.value) : "",
             medicaidId: headerOn ? cleanLine(medicaidInput.value) : "",
@@ -2750,7 +2762,8 @@
 
       function pdfOptions() {
         var parts = window.FormStamp.stampParts(mode, {
-          name: nameInput.value,
+          // Bare client link: a blank header Name is stamped with the typed Print Name (see buildRecord).
+          name: cleanLine(nameInput.value) || (mode === "client" && headersLocked() ? personName() : ""),
           dob: dobInput.value,
           medicaidId: medicaidInput.value,
           recordNumber: recordInput.value
@@ -3069,13 +3082,16 @@
         var npIn = next === "np" && inSession;
         start.hidden = next !== "start";
         document.getElementById("page-foot").hidden = next === "start" || (inSession && !signing);
-        document.getElementById("back-start").hidden = next === "start" || inSession;
+        var lockedView = next === "client" && headersLocked();
+        document.getElementById("back-start").hidden = next === "start" || inSession || lockedView;
         document.getElementById("top-note").hidden = next === "client" || next === "np" || inSession;
         blurb.hidden = next === "start" || (inSession && !signing);
         upload.hidden = next !== "qp" || qpIn;
         document.getElementById("np-upload").hidden = next !== "np" || npIn;
         document.getElementById("client-name-field").hidden = next !== "client";
-        document.getElementById("office-fields").hidden = next === "start" || next === "np" || qpIn;
+        var officeFields = document.getElementById("office-fields");
+        officeFields.hidden = next === "start" || next === "np" || qpIn || lockedView;
+        officeFields.inert = lockedView;
         document.getElementById("client-block").hidden = next !== "client";
         document.getElementById("qp-panel").hidden = next !== "qp";
         document.getElementById("np-panel").hidden = next !== "np";
@@ -3100,7 +3116,9 @@
         document.getElementById("btn-image").hidden = true;
         if (next === "client") {
           blurb.textContent = clientIn
-            ? "Check your details, pick a signature style, then sign. Tap Submit Signed Page when you are done."
+            ? "Pick a signature style, then sign. Tap Submit Signed Page when you are done."
+            : lockedView
+            ? "Pick a signature and a handwritten print style, then sign. The date uses that same pen. When you are done, send the PDF back."
             : "Confirm your name and the header details, pick a signature and a handwritten print style, then sign. The date uses that same pen. When you are done, send the PDF back.";
           if (!clientIn) {
             if (!canShareFiles(new File(["%PDF-1.1"], "probe.pdf", { type: "application/pdf" }))) {
@@ -4495,6 +4513,8 @@
          the next page, link or message. */
       function resetAllCaseState() {
         leaveSessions();
+        clientLinkView = false;
+        lockPrintName(false);
         // The header and Section I.
         nameInput.value = "";
         signNameInput.value = "";
@@ -4605,6 +4625,8 @@
         recordInput.value = cleanLine(p.recordNumber);
         // The client confirms one name: Print Name follows the prefilled header name if it is still empty.
         if (!signNameInput.value.trim() && nameInput.value.trim()) signNameInput.value = nameInput.value;
+        // Pre-filled: the client does not type or change it. No name sent: the client types Print Name.
+        lockPrintName(!!name);
         dateInput.value = isoFromAny(p.pcpDate) || todayLocalISO();
         syncProvider(cleanLine(p.agencyName));
         chkAgree.checked = p.agreeWithPcp !== false;
@@ -4642,7 +4664,7 @@
           fillClientFromPrefill(answer.body.prefill);
           clientSession.phase = "ready";
           setMode("client");
-          showSessionBanner("Check your details, sign, then tap Submit Signed Page.", "", false, false);
+          showSessionBanner("Sign, then tap Submit Signed Page.", "", false, false);
         }, function () {
           if (current()) failClientSession(SERVICE_DOWN + " Check your connection and try again.", true);
         });
@@ -5614,6 +5636,7 @@
       } else {
         initStaff();
         // An older link that carried the client's typed details after the #.
+        var forClient = new URL(window.location.href).searchParams.get("for") === "client";
         var opened = "";
         try { opened = window.location.hash || ""; } catch (e) { opened = ""; }
         if (opened && window.LinkMessages.parseHash) {
@@ -5621,6 +5644,7 @@
           if (pre.name) {
             signNameInput.value = pre.name;
             nameInput.value = pre.name;
+            if (forClient) lockPrintName(true);
           }
           if (pre.dob) dobInput.value = pre.dob;
           if (pre.mid) medicaidInput.value = pre.mid;
@@ -5628,7 +5652,10 @@
           if (pre.provider) syncProvider(pre.provider);
           history.replaceState(null, document.title, window.location.pathname + window.location.search);
         }
-        if (new URL(window.location.href).searchParams.get("for") === "client") setMode("client");
+        if (forClient) {
+          clientLinkView = true;
+          setMode("client");
+        }
       }
     })();
   </script>
