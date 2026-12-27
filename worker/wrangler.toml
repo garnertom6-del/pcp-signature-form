@@ -43,7 +43,7 @@ QUO_FROM_NUMBER = "+17432094763"
 # Default text-back number for "signed" notices (Tom's own cell): told when the
 # client signs Section I and when the page is fully signed. A link's own
 # text-back phone wins over it. Never stored in a session.
-NOTIFY_PHONE = "+13365794224"
+NOTIFY_PHONE = "+13367621684"
 # Provider calls allowed per UTC day across every signing link (1 to 500).
 # Each link is also limited to 5 texts.
 SMS_DAILY_LIMIT = "50"
