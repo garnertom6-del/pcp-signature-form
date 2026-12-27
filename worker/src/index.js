@@ -15,6 +15,10 @@
  *   POST /api/sessions/:token/complete-np -> submit Section III A (up to 10 MiB)
  *   GET  /api/staff/sessions             -> staff dashboard list (STAFF_API_KEY)
  *   POST /api/staff/sessions/:token/remind|reminders|revoke, POST /api/staff/batch-invites
+ *   POST /api/staff/staged-sessions      -> stage a pre-filled session (status "staged": nothing is sent)
+ *   GET  /api/staff/staged-sessions      -> the Ready-to-Send queue
+ *   POST /api/staff/staged-sessions/:id/send    -> release a staged session to the client (texts only if asked)
+ *   POST|DELETE /api/staff/staged-sessions/:id/discard -> revoke a session that is still staged
  *   scheduled()                          -> hourly cron: 24-hour auto-reminders (max 2 per signer, never 9 PM-8 AM ET)
  *   POST /api/sessions/:token/sms        -> text the current link (optional provider, off by default). A 502
  *                                           says which it was: outcome "not_sent" (the provider refused)
@@ -61,6 +65,11 @@
  *
  * The "staff:index" Durable Object keeps ONLY operational metadata per link
  * (status, times, counters, booleans). It never holds prefill, names or phone numbers.
+ *
+ * A staged session (see worker/STAGED-SESSIONS.md) is a pre-filled invitation that
+ * waits for staff. While its status is "staged" every public route answers 404 for
+ * its token and nothing is ever texted or emailed for it. Only the staff "send"
+ * action turns it into an ordinary "awaiting_client" invitation.
  */
 
 import { inspectPlanPage, sameClientPage } from "./pdf-check.js";
@@ -159,6 +168,14 @@ const EXPIRING = "This signing link expires in less than a minute, so the signed
 const PDF_UNAVAILABLE = "The PDF is not available right now. Try again in a moment.";
 const BAD_OPERATION_ID = "operationId must be 16 to 64 letters, digits, hyphens or underscores.";
 const REVOKED = "This signing link was revoked.";
+const STAGED_BADGE = "Staged — Not Sent Yet";
+const DEFAULT_STAGED_SOURCE = "sf-eligibility";
+const MAX_SOURCE_CHARS = 40;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The one text a released session gets through the send endpoint. Its reservation lives with the
+// link, so a retry or a second caller, however much later, can never send it twice.
+const RELEASE_TEXT = "staged:release";
+const NOTICE_IS_CLIENT = "notification phone must not be the client's phone";
 const OPERATION_CONFLICT = "This request was already used for a different submission. Create the signing link again.";
 
 class HttpError extends Error {
@@ -538,6 +555,29 @@ function statusAfter(session, stage) {
   return "completed";
 }
 
+/**
+ * A session that began staged, with every notification number that is the
+ * client's own phone taken out. Notices after a Submit go out on their own, and
+ * nothing may reach the client that way. Staging refuses such numbers already;
+ * this holds whatever a stored state says. Other links come back untouched.
+ */
+function withoutClientNotices(session) {
+  const client = session.recipients?.client;
+  if (!session.staged || !client) return session;
+  const next = { ...session };
+  for (const key of ["qpPhone", "npPhone", "notifyPhone"]) if (next[key] === client) delete next[key];
+  if (next.driveChain?.noticePhone === client) {
+    const { noticePhone, ...chain } = next.driveChain;
+    next.driveChain = chain;
+  }
+  return next;
+}
+
+/** True when an automatic notice for a staged-origin session would go to the client's own phone. */
+function noticeWouldReachClient(session, to) {
+  return Boolean(session.staged && to && to === session.recipients?.client);
+}
+
 function sameSubmission(session, { stage, operationId, digest }) {
   const receipt = session.submissions?.[stage];
   return Boolean(operationId) && receipt?.operationId === operationId && receipt.digest === digest;
@@ -546,7 +586,8 @@ function sameSubmission(session, { stage, operationId, digest }) {
 /** Apply one accepted PDF to a session. A client-only finish shares the client key. */
 function withSubmission(session, { stage, candidateKey, filename, agencyName, operationId, digest, reminderIntervalMs, planSignatureDate }) {
   const status = statusAfter(session, stage);
-  const next = { ...session, status, agencyName: agencyName || session.agencyName };
+  // The client's phone is dropped below at the client's Submit, so compare against it while it is still known.
+  const next = { ...withoutClientNotices(session), status, agencyName: agencyName || session.agencyName };
   delete next.cancelled;
   if (operationId) {
     next.submissions = { ...session.submissions, [stage]: { operationId, digest } };
@@ -574,12 +615,16 @@ function withSubmission(session, { stage, candidateKey, filename, agencyName, op
     next.completedFilename = filename;
     next.hasCompletedPdf = true;
   }
-  if (stage === "client") delete next.recipients;
+  if (stage === "client") {
+    delete next.recipients;
+    delete next.clientEmail;
+  }
   if (session.staffToken) {
     const now = Date.now();
     next[stage + "SignedAt"] = new Date(now).toISOString();
     next.stageEnteredAt = new Date(now).toISOString();
-    next.nextReminderAt = status === "completed" ? null : new Date(now + (reminderIntervalMs || DEFAULT_REMINDER_HOURS * 3600000)).toISOString();
+    // A session that began staged never gets automatic reminders, at any stage.
+    next.nextReminderAt = status === "completed" || session.staged ? null : new Date(now + (reminderIntervalMs || DEFAULT_REMINDER_HOURS * 3600000)).toISOString();
   }
   if (status !== "awaiting_qp") delete next.qpPhone;
   if (status === "completed") delete next.npPhone;
@@ -629,7 +674,9 @@ function indexEntry(session) {
     remindersSent: countsOf(session.remindersSent),
     lastReminderAt: session.lastReminderAt || null,
     nextReminderAt: session.nextReminderAt || null,
-    hasRecipientForCurrentStage: Boolean(stage && recipientFor(session, stage))
+    hasRecipientForCurrentStage: Boolean(stage && recipientFor(session, stage)),
+    // Only a session that was staged carries these: flags and times, never the header itself.
+    ...(session.staged ? { staged: true, stagedAt: session.stagedAt || null, releasedAt: session.releasedAt || null } : {})
   };
 }
 
@@ -658,7 +705,8 @@ function cleanEntry(entry) {
     remindersSent: countsOf(entry.remindersSent),
     lastReminderAt: pick("lastReminderAt"),
     nextReminderAt: pick("nextReminderAt"),
-    hasRecipientForCurrentStage: entry.hasRecipientForCurrentStage === true
+    hasRecipientForCurrentStage: entry.hasRecipientForCurrentStage === true,
+    ...(entry.staged === true ? { staged: true, stagedAt: pick("stagedAt"), releasedAt: pick("releasedAt") } : {})
   };
 }
 
@@ -666,9 +714,12 @@ function inactiveEntry(entry, now) {
   return entry.status === "revoked" || entry.status === "expired" || Date.parse(entry.expiresAt) <= now;
 }
 
-/** An open link is waiting on a signer and has not expired: cron reminders depend on it staying listed. */
+/**
+ * An open link is waiting on a signer and has not expired: cron reminders depend on it staying listed.
+ * A staged session waits on staff, and the Ready-to-Send queue depends on it staying listed too.
+ */
 function openEntry(entry, now) {
-  return Boolean(activeStageOf(entry.status)) && Date.parse(entry.expiresAt) > now;
+  return (Boolean(activeStageOf(entry.status)) || entry.status === "staged") && Date.parse(entry.expiresAt) > now;
 }
 
 /** An expired link's PDFs are gone and nothing more is sent for it. */
@@ -789,7 +840,8 @@ export class SessionState {
     else if (action === "index-list") result = this.indexList();
     else if (action === "remind-record") result = await this.remindRecord(input);
     else if (action === "set-paused") result = await this.setPaused(input);
-    else if (action === "revoke") result = await this.revoke();
+    else if (action === "revoke") result = await this.revoke(input);
+    else if (action === "release") result = await this.release(input);
     else return new Response("unknown action", { status: 404 });
     return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
   }
@@ -903,6 +955,8 @@ export class SessionState {
       const sentCount = countsOf(state.remindersSent)[stage];
       if (sentCount >= reminder.maxPerSigner) return { outcome: "reminder_limit" };
       if (reminder.number !== sentCount + 1) return { outcome: "stale_reminder" };
+      // Nothing is sent automatically for a session that began staged, whatever the caller believes.
+      if (reminder.automatic && state.staged) return { outcome: "not_due" };
       if (reminder.automatic &&
           !(state.nextReminderAt && Date.now() >= Date.parse(state.nextReminderAt))) return { outcome: "not_due" };
     }
@@ -933,6 +987,9 @@ export class SessionState {
     if (input.result === "rejected") {
       reserved = Math.max(0, reserved - 1);
       if (input.operationId) delete operations[input.operationId];
+    } else if (input.result === "uncertain" && operations[input.operationId] && !operations[input.operationId].sent) {
+      // The provider gave no clear answer: the slot stays taken, and a later look can tell this from "sent".
+      operations[input.operationId] = { ...operations[input.operationId], uncertain: true };
     } else if (input.result === "sent" && operations[input.operationId]) {
       operations[input.operationId] = { ...operations[input.operationId], sent: true };
     } else {
@@ -1043,7 +1100,7 @@ export class SessionState {
     if (result === "failed") {
       // A late failure for a reminder that is already counted (or not the next one) must not reschedule anything.
       if (n !== sent[stage] + 1) return { outcome: "stale", state };
-      next = { ...state, remindersSent: sent, nextReminderAt: iso(now + intervalMs) };
+      next = { ...state, remindersSent: sent, nextReminderAt: state.staged ? null : iso(now + intervalMs) };
     } else if (sent[stage] < n) {
       if (n !== sent[stage] + 1) return { outcome: "stale", state };
       sent[stage] = n;
@@ -1051,7 +1108,8 @@ export class SessionState {
         ...state,
         remindersSent: sent,
         lastReminderAt: iso(now),
-        nextReminderAt: n < maxPerSigner ? iso(now + intervalMs) : null
+        // A manual reminder never starts an automatic one for a session that began staged.
+        nextReminderAt: n < maxPerSigner && !state.staged ? iso(now + intervalMs) : null
       };
     } else {
       return { outcome: "recorded", state };
@@ -1069,16 +1127,51 @@ export class SessionState {
     const stage = activeStageOf(state.status);
     if (state.reminderPaused === true && !paused && countsOf(state.remindersSent)[stage] < maxPerSigner) {
       const due = state.nextReminderAt ? Date.parse(state.nextReminderAt) : 0;
-      if (due <= now) next.nextReminderAt = iso(now + intervalMs);
+      if (due <= now && !state.staged) next.nextReminderAt = iso(now + intervalMs);
     }
     await this.commit(next);
     return { outcome: "ok", state: next };
   }
 
-  /** End the link now. The staged PDFs are named back so the caller can delete them. */
-  async revoke() {
+  /**
+   * The explicit "send when ready": a staged session becomes an ordinary
+   * invitation. The check and the change are one step, so two sends at once
+   * release it once: the other is told "already". No automatic reminder is
+   * ever scheduled for it: after release, too, the client is only texted when
+   * staff ask. A link with under a minute left can no longer take a signed
+   * page, so it is not released.
+   */
+  async release() {
     const state = this.live();
     if (!state || state.kind !== "session") return { outcome: "gone" };
+    if (state.status === "revoked") return { outcome: "revoked", state };
+    if (state.status !== "staged") return { outcome: state.staged ? "already" : "not_staged", state };
+    const now = Date.now();
+    if (Date.parse(state.expiresAt) - now < MIN_SAVE_SECONDS * 1000) return { outcome: "expiring" };
+    const next = {
+      ...withoutClientNotices(state),
+      status: "awaiting_client",
+      releasedAt: iso(now),
+      stageEnteredAt: iso(now),
+      nextReminderAt: null
+    };
+    await this.commit(next);
+    return { outcome: "released", state: next };
+  }
+
+  /**
+   * End the link now. The staged PDFs are named back so the caller can delete them.
+   * With `onlyStatus` the link is revoked only while it has that status (checked here,
+   * in the same step), so discarding a staged session can never end a live link.
+   */
+  async revoke({ onlyStatus } = {}) {
+    const state = this.live();
+    if (!state || state.kind !== "session") return { outcome: "gone" };
+    if (onlyStatus && state.status !== onlyStatus) {
+      // Discarding twice is fine: it was revoked while still staged.
+      const sameResult = onlyStatus === "staged" && state.status === "revoked" && state.staged && !state.releasedAt;
+      if (!sameResult) return { outcome: "wrong_status", state };
+    }
     if (state.status === "revoked") return { outcome: "revoked", state, keys: [] };
     const keys = [...stagedKeysOf(state)];
     const next = {
@@ -1091,7 +1184,7 @@ export class SessionState {
       // The alarm deletes anything the caller could not.
       cancelled: keys
     };
-    for (const key of ["prefill", "recipients", "qpPhone", "npPhone", "notifyPhone", "qpAgency"]) delete next[key];
+    for (const key of ["prefill", "recipients", "qpPhone", "npPhone", "notifyPhone", "qpAgency", "clientEmail", "driveChain"]) delete next[key];
     await this.commit(next);
     return { outcome: "revoked", state: next, keys };
   }
@@ -1269,6 +1362,8 @@ async function loadSession(env, token) {
   if (!TOKEN_PATTERN.test(token)) throw new HttpError(404, NOT_FOUND);
   const session = await readSession(env, token);
   if (!session) throw new HttpError(404, NOT_FOUND);
+  // Not released yet: to everyone but staff the link does not exist, so a leaked token shows nothing.
+  if (session.status === "staged") throw new HttpError(404, NOT_FOUND);
   if (session.status === "revoked") throw new HttpError(410, REVOKED, { status: "revoked" });
   return session;
 }
@@ -1321,21 +1416,31 @@ async function createSession(request, env, invite = false) {
   return createdAnswer(env, token, session);
 }
 
-/** Make (or find again) one link from already-read fields. Returns { token, session }. */
-async function createFrom(env, fields, pdf, invite) {
+/**
+ * Make (or find again) one link from already-read fields. Returns { token, session }.
+ * `staging` ({ source, clientEmail }) makes an invitation that starts out "staged"
+ * instead of "awaiting_client": same claim, same init, nothing sent.
+ */
+async function createFrom(env, fields, pdf, invite, staging = null) {
   const operationId = operationIdOf(fields);
   if (pdf) await inspectOr422(pdf, { template: true, stage: "client" }, NOT_OUR_PAGE);
   const { options, email } = sessionOptions(fields, invite);
+  if (staging) {
+    // Part of the options, so the same operationId cannot name both a staged session and a plain invitation.
+    Object.assign(options, { staged: true, headerLocked: true, source: staging.source });
+    if (staging.clientEmail) options.clientEmail = staging.clientEmail;
+  }
   const filename = pdf ? cleanFilename(fields.filename, DEFAULT_CLIENT_FILENAME) : null;
   const digest = operationId ? await submissionDigest(pdf, options, email, filename) : null;
   const { token, createdAt, expiresAt, earlier } = await claimCreation(env, operationId, digest);
   if (earlier) return { token, session: earlier };
 
   // Staff tracking is on when a staff key is set or a recipient number was given.
-  const tracked = Boolean(env.STAFF_API_KEY || options.notifyPhone || options.qpPhone || options.npPhone || options.recipients);
+  // A staged session is always tracked: the Ready-to-Send queue is read from the staff list.
+  const tracked = Boolean(staging || env.STAFF_API_KEY || options.notifyPhone || options.qpPhone || options.npPhone || options.recipients);
   let session = {
     ...options,
-    status: "awaiting_client",
+    status: staging ? "staged" : "awaiting_client",
     createdAt,
     expiresAt,
     completedAt: null,
@@ -1358,9 +1463,11 @@ async function createFrom(env, fields, pdf, invite) {
       lastReminderAt: null,
       clientSignedAt: null, qpSignedAt: null, npSignedAt: null,
       stageEnteredAt: createdAt,
-      nextReminderAt: iso(Date.parse(createdAt) + reminderIntervalMs)
+      // No automatic reminder is ever scheduled for a staged session, before or after its release.
+      nextReminderAt: staging ? null : iso(Date.parse(createdAt) + reminderIntervalMs)
     });
   }
+  if (staging) session.stagedAt = createdAt;
   if (pdf) {
     session = withSubmission(session, {
       stage: "client", candidateKey: pdfKey("client", token), filename, reminderIntervalMs,
@@ -1399,6 +1506,8 @@ async function getSession(env, token) {
   const session = await loadSession(env, token);
   const meta = publicMeta(session);
   if (session.status === "awaiting_client") meta.prefill = session.prefill;
+  // Only sessions made with the flag carry it, so every other link answers exactly as before.
+  if (session.headerLocked === true) meta.headerLocked = true;
   return json(200, { ok: true, ...meta });
 }
 
@@ -1513,12 +1622,12 @@ async function runDriveChain(env, token, session, stage) {
   if (already) return { ...out, ...already, repeated: true };
   const sent = {};
   const folder = "SF Client Files (TEST)/" + chain.provider + "/" + chain.client + "/";
-  if (stage === "client" && session.status === "awaiting_qp" && session.qpPhone) {
+  if (stage === "client" && session.status === "awaiting_qp" && session.qpPhone && !noticeWouldReachClient(session, session.qpPhone)) {
     const r = await relayText(env, session.qpPhone,
       "TEST: Test Client signed Section I of the PCP signature page. QP: sign Section II here: " + qpUrlFor(env, token));
     sent.qpLinkSent = r.sent;
   }
-  if (chain.noticePhone) {
+  if (chain.noticePhone && !noticeWouldReachClient(session, chain.noticePhone)) {
     const what = stage === "client"
       ? "Section I (client) signed and submitted" + (session.status === "awaiting_qp" ? "; QP Section II link " + (sent.qpLinkSent ? "texted" : "NOT texted") : "")
       : "Section II (QP) signed; page fully signed";
@@ -1682,7 +1791,7 @@ async function notifyAfterSubmission(env, token, session, stage, link) {
   const operationId = "auto:" + stage;
   const sent = Boolean(session.sms.operations[operationId]?.sent);
   const notification = { configured: true, sent, provider: provider.name };
-  if (sent || !to || status !== statusAfter(session, stage)) return notification;
+  if (sent || !to || status !== statusAfter(session, stage) || noticeWouldReachClient(session, to)) return notification;
   try {
     const outcome = await deliverSms(env, token, {
       provider, to, status, link, operationId, automatic: true
@@ -1776,11 +1885,13 @@ function reminderMax(env) {
 
 /** Copy a link's summary into the staff list. Best effort: the signing flow never waits on it. */
 async function syncStaffIndex(env, session) {
-  if (!session || !session.staffToken) return;
+  if (!session || !session.staffToken) return false;
   try {
     await askState(env, STAFF_INDEX, "index-upsert", { entry: indexEntry(session) });
+    return true;
   } catch {
     console.error(SERVICE + ": the staff list could not be updated");
+    return false;
   }
 }
 
@@ -1813,6 +1924,7 @@ function staffBadge(entry, now) {
   if (entry.status === "revoked") return "Revoked";
   if (entry.status === "completed") return "Completed";
   if (entry.status === "expired" || Date.parse(entry.expiresAt) <= now) return "Expired";
+  if (entry.status === "staged") return STAGED_BADGE;
   if (entry.status === "awaiting_np") return "Waiting on NP";
   if (entry.status === "awaiting_qp") return "Waiting on QP";
   return "Sent";
@@ -1872,6 +1984,10 @@ async function sendReminder(env, token, { automatic = false, to, overrideQuietHo
     const { entries } = await askState(env, STAFF_INDEX, "index-list");
     if (!entries.some((entry) => entry.token === token)) return refuse(404, "not_found", NOT_FOUND);
   }
+  // A staged session has not been sent, so there is nothing to remind anyone of. Never text for it.
+  if (session && session.status === "staged") {
+    return refuse(409, "staged", "This session is staged and has not been sent yet. Send it first.");
+  }
   const provider = smsProvider(env);
   if (!provider) {
     const disabled = env.SMS_ENABLED !== "true";
@@ -1886,7 +2002,7 @@ async function sendReminder(env, token, { automatic = false, to, overrideQuietHo
   if (session.reminderPaused) return refuse(409, "reminders_paused", "Reminders are paused for this link.");
   if (sent >= max) return refuse(409, "reminder_limit", "The reminder limit for this signer was reached.");
   const now = Date.now();
-  if (automatic && !(session.nextReminderAt && now >= Date.parse(session.nextReminderAt))) {
+  if (automatic && (session.staged || !(session.nextReminderAt && now >= Date.parse(session.nextReminderAt)))) {
     return refuse(409, "not_due", "No reminder is due yet.");
   }
   if (isQuietHoursET(now) && !(overrideQuietHours === true && !automatic)) {
@@ -1965,9 +2081,13 @@ async function staffPause(request, env, token) {
   return json(200, { ok: true, reminderPaused: result.state.reminderPaused, nextReminderAt: result.state.nextReminderAt || null });
 }
 
-async function staffRevoke(env, token) {
-  const result = await askState(env, sessionName(staffToken(token)), "revoke");
+async function staffRevoke(env, token, onlyStatus) {
+  const result = await askState(env, sessionName(staffToken(token)), "revoke", onlyStatus ? { onlyStatus } : {});
   if (result.outcome === "gone") throw new HttpError(404, NOT_FOUND);
+  if (result.outcome === "wrong_status") {
+    throw new HttpError(409, "This session was already sent, so it cannot be discarded. Revoke the link instead.",
+      { code: "not_staged", status: result.state.status });
+  }
   for (const key of result.keys) await discard(env, key);
   await syncStaffIndex(env, result.state);
   return json(200, { ok: true, status: "revoked", revokedAt: result.state.revokedAt });
@@ -2043,10 +2163,262 @@ async function staffBatch(request, env) {
   });
 }
 
-async function routeStaff(request, env, method, path) {
+/* -------------------------------------------------------- staged sessions */
+// SF Eligibility pre-fills a signature form and STAGES it. Staging sends nothing,
+// to anyone, whatever phone numbers or email it was given. A staged session waits
+// in the Ready-to-Send queue until staff release it with the "send" action.
+
+const blankValue = (value) => value == null || (typeof value === "string" && !value.trim());
+
+/** A header date as YYYY-MM-DD, from YYYY-MM-DD or MM/DD/YYYY. "" when it is not a real calendar date. */
+function headerDay(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  return isoDay(us ? us[3] + "-" + us[1].padStart(2, "0") + "-" + us[2].padStart(2, "0") : text);
+}
+
+/** The staging body as invitation fields plus the staged-only details. Top-level header fields win over "prefill". */
+function stagedFields(input) {
+  const nested = input.prefill == null ? {} : input.prefill;
+  if (typeof nested !== "object" || Array.isArray(nested)) throw new HttpError(400, "prefill must be an object.");
+  // The first key given, looking at the top level before "prefill". Only IDs may arrive as numbers.
+  const header = (keys, numberAllowed = false) => {
+    let value;
+    for (const source of [input, nested]) {
+      for (const key of keys) if (value == null) value = source[key];
+    }
+    if (value == null) return "";
+    if (numberAllowed && typeof value === "number" && Number.isFinite(value)) return String(value);
+    if (typeof value !== "string") throw new HttpError(400, keys[0] + " must be text.");
+    return cleanLine(value);
+  };
+  const name = header(["name"]);
+  if (!name) throw new HttpError(400, "name is required.");
+  const prefill = { name };
+  for (const key of ["dob", "pcpDate"]) {
+    const given = header([key]);
+    if (!given) continue;
+    const day = headerDay(given);
+    if (!day) throw new HttpError(400, key + " must be a real date (YYYY-MM-DD or MM/DD/YYYY).");
+    prefill[key] = day;
+  }
+  // The record number may not be known yet, and the IDs may be blank.
+  for (const key of ["medicaidId", "recordNumber"]) {
+    const line = header([key], true);
+    if (line) prefill[key] = line;
+  }
+  const provider = header(["provider", "agencyName"]);
+  if (provider) prefill.agencyName = provider;
+
+  let clientEmail = "";
+  if (!blankValue(input.clientEmail)) {
+    clientEmail = typeof input.clientEmail === "string" ? input.clientEmail.trim() : "";
+    if (!clientEmail || clientEmail.length > 254 || !EMAIL_PATTERN.test(clientEmail)) {
+      throw new HttpError(400, "clientEmail must be a valid email address.");
+    }
+  }
+  if (!blankValue(input.source) && typeof input.source !== "string") throw new HttpError(400, "source must be text.");
+  const source = cleanLine(input.source, MAX_SOURCE_CHARS) || DEFAULT_STAGED_SOURCE;
+
+  // Only the fields an invitation understands go on; sessionOptions validates the phones and the rest.
+  // A staged session defaults to a QP signer (a plain invitation does not). Left out means the default:
+  // anything else, null included, must be a boolean.
+  const fields = {
+    prefill,
+    includeQp: input.includeQp === undefined ? true : input.includeQp,
+    includeNp: input.includeNp === undefined ? false : input.includeNp
+  };
+  // "label" is deliberately not taken: a label is copied into the staff list, which must hold no names.
+  for (const key of ["clientPhone", "qpPhone", "npPhone", "qpAgency", "driveChain", "operationId"]) {
+    if (input[key] != null) fields[key] = input[key];
+  }
+  // Notices to these numbers go out on their own after a Submit (the Drive-chain one even with
+  // server texting off), so none of them may be the client's phone. Bad numbers are refused later.
+  const client = normalizePhone(input.clientPhone);
+  if (client) {
+    const chain = input.driveChain && typeof input.driveChain === "object" ? input.driveChain : {};
+    for (const other of [input.qpPhone, input.npPhone, chain.noticePhone]) {
+      if (normalizePhone(other) === client) throw new HttpError(400, NOTICE_IS_CLIENT + ".", { code: "notice_phone_is_client" });
+    }
+  }
+  return { fields, staging: { source, clientEmail } };
+}
+
+/** What staff may see of a staged session: the header it was staged with. Never a signing link. */
+function stagedRow(token, session) {
+  const prefill = session.prefill || {};
+  return {
+    id: token,
+    status: session.status,
+    badge: staffBadge(session, Date.now()),
+    name: prefill.name || "",
+    dob: prefill.dob || "",
+    medicaidId: prefill.medicaidId || "",
+    recordNumber: prefill.recordNumber || "",
+    provider: prefill.agencyName || "",
+    clientPhone: session.recipients?.client || "",
+    clientEmail: session.clientEmail || "",
+    headerLocked: session.headerLocked === true,
+    source: session.source || "",
+    stagedAt: session.stagedAt || session.createdAt,
+    releasedAt: session.releasedAt || null,
+    createdAt: session.createdAt,
+    expiresAt: session.expiresAt,
+    includeQp: session.includeQp ?? true,
+    includeNp: session.includeNp ?? false
+  };
+}
+
+/** POST /api/staff/staged-sessions: make the session, list it, send nothing. */
+async function stageSession(request, env) {
+  const input = await readJsonObject(request, MAX_SMALL_BODY_BYTES, "The request is too large.");
+  const { fields, staging } = stagedFields(input);
+  const { token, session } = await createFrom(env, fields, null, true, staging);
+  // The queue is read from the staff list, so try once more before giving up on it.
+  const listed = (await syncStaffIndex(env, session)) || (await syncStaffIndex(env, session));
+  // A retry of a session that is over: this operationId can never stage again, so say so plainly.
+  if (session.status === "revoked") {
+    const discarded = !session.releasedAt;
+    throw new HttpError(409,
+      discarded
+        ? "This staged session was discarded. Stage it again with a new operationId."
+        : "This session was sent and its link was then revoked. Stage it again with a new operationId.",
+      { code: discarded ? "discarded" : "revoked", id: token, status: "revoked", sent: Boolean(session.releasedAt), queued: false });
+  }
+  // No signing URL here: the link does not work until the session is released.
+  return json(201, {
+    ok: true,
+    id: token,
+    status: session.status,
+    badge: staffBadge(session, Date.now()),
+    headerLocked: session.headerLocked === true,
+    // Whether staff have released it. A fresh session never has been.
+    sent: Boolean(session.releasedAt),
+    // Whether it is waiting in the Ready-to-Send queue right now.
+    queued: session.status === "staged" && listed,
+    createdAt: session.createdAt,
+    expiresAt: session.expiresAt,
+    hasClientPhone: Boolean(session.recipients?.client),
+    hasClientEmail: Boolean(session.clientEmail)
+  });
+}
+
+/**
+ * GET /api/staff/staged-sessions: the Ready-to-Send queue, newest first. The staff
+ * list says which links were staged; each link's own authority gives its status
+ * and header, so the list itself still holds no names or numbers.
+ */
+async function stagedList(env, url) {
+  const now = Date.now();
+  const all = ["1", "true"].includes(url.searchParams.get("all") || "");
+  const { entries } = await askState(env, STAFF_INDEX, "index-list");
+  const candidates = entries.filter((entry) =>
+    entry.staged === true && Date.parse(entry.expiresAt) > now && (all || entry.status === "staged"));
+  const rows = await Promise.all(candidates.map(async (entry) => {
+    const session = await readSession(env, entry.token);
+    if (!session || !session.staged) return null;
+    return all || session.status === "staged" ? stagedRow(entry.token, session) : null;
+  }));
+  const sessions = rows.filter(Boolean).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return json(200, {
+    ok: true,
+    count: sessions.length,
+    smsEnabled: env.SMS_ENABLED === "true",
+    smsConfigured: Boolean(smsProvider(env)),
+    sessions
+  });
+}
+
+/**
+ * The one optional text of a release: the client link to the stored client
+ * phone, through deliverSms, so the per-link and daily allowances hold.
+ *
+ * Every sendSms: true asks for the same reservation (RELEASE_TEXT), which the
+ * link keeps for its whole life: two callers at once, or a retry days later,
+ * send one text between them. This endpoint has no "send again": a released
+ * session is texted through it at most once.
+ * Returns { requested, sent, reason? } and never throws for a text that did not go.
+ */
+async function releaseText(env, token, session, requested) {
+  if (!requested) return { requested: false, sent: false, reason: "not_requested" };
+  const refused = (reason) => ({ requested: true, sent: false, reason });
+  const provider = smsProvider(env);
+  if (!provider) return refused(env.SMS_ENABLED === "true" ? "sms_not_configured" : "sms_disabled");
+  if (session.status !== "awaiting_client") return refused("already_signed");
+  const to = session.recipients?.client;
+  if (!to) return refused("no_client_phone");
+  // Under a minute left: a signed page could not be saved to this link any more, so do not text it.
+  if (secondsLeft(session) < MIN_SAVE_SECONDS) return refused("expiring");
+  if (isQuietHoursET()) return refused("quiet_hours");
+  try {
+    const outcome = await deliverSms(env, token, {
+      provider, to, status: "awaiting_client", link: { clientUrl: clientUrlFor(env, token) }, operationId: RELEASE_TEXT
+    });
+    if (outcome === "sent") return { requested: true, sent: true, provider: provider.name };
+    if (outcome === "repeated") return refused("already_sent");
+    if (outcome === "uncertain") {
+      // Remember that this text may or may not have gone, so a later look does not call it sent.
+      await settleSms(env, token, RELEASE_TEXT, "uncertain");
+      return refused("uncertain");
+    }
+    if (outcome === "pending") {
+      // Reserved earlier and never confirmed: either another call is sending it now, or its answer never came.
+      const latest = await readSession(env, token);
+      return refused(latest?.sms?.operations?.[RELEASE_TEXT]?.uncertain ? "uncertain" : "already_requested");
+    }
+    return refused(outcome);
+  } catch (err) {
+    if (!(err instanceof HttpError)) {
+      console.error(SERVICE + ": a release text could not be sent");
+      return refused("failed");
+    }
+    return refused(err.status === 429 ? "limit" : err.status === 409 ? "already_signed" : "failed");
+  }
+}
+
+/** POST /api/staff/staged-sessions/:id/send: the explicit Send-When-Ready action. */
+async function stagedSend(request, env, rawToken) {
+  const token = staffToken(rawToken);
+  const input = await readOptionalJson(request);
+  if (input.sendSms !== undefined && typeof input.sendSms !== "boolean") throw new HttpError(400, "sendSms must be true or false.");
+  const result = await askState(env, sessionName(token), "release");
+  if (result.outcome === "gone") throw new HttpError(404, NOT_FOUND);
+  if (result.outcome === "revoked") throw new HttpError(410, REVOKED, { status: "revoked" });
+  if (result.outcome === "not_staged") throw new HttpError(409, "This link was not staged.", { code: "not_staged" });
+  if (result.outcome === "expiring") {
+    throw new HttpError(410, "This staged session expires in less than a minute, so it was not sent. Stage it again.", { status: "expiring" });
+  }
+  const released = result.outcome === "released";
+  const session = result.state;
+  await syncStaffIndex(env, session);
+  const sms = await releaseText(env, token, session, input.sendSms === true);
+  return json(200, {
+    ok: true,
+    id: token,
+    status: session.status,
+    released: true,
+    ...(released ? {} : { alreadyReleased: true }),
+    releasedAt: session.releasedAt,
+    clientUrl: clientUrlFor(env, token),
+    headerLocked: session.headerLocked === true,
+    sms
+  });
+}
+
+async function routeStaff(request, env, method, path, url) {
   await requireStaff(request, env);
   if (path === "/api/staff/sessions") return method === "GET" ? staffList(env) : methodNotAllowed("GET");
   if (path === "/api/staff/batch-invites") return method === "POST" ? staffBatch(request, env) : methodNotAllowed("POST");
+  if (path === "/api/staff/staged-sessions") {
+    if (method === "GET") return stagedList(env, url);
+    return method === "POST" ? stageSession(request, env) : methodNotAllowed("GET, POST");
+  }
+  const staged = /^\/api\/staff\/staged-sessions\/([^/]+)\/(send|discard)$/.exec(path);
+  if (staged) {
+    if (staged[2] === "send") return method === "POST" ? stagedSend(request, env, staged[1]) : methodNotAllowed("POST");
+    // Discard is a revoke that only works while the session is still staged.
+    return method === "POST" || method === "DELETE" ? staffRevoke(env, staged[1], "staged") : methodNotAllowed("POST, DELETE");
+  }
   const match = /^\/api\/staff\/sessions\/([^/]+)\/(remind|reminders|revoke)$/.exec(path);
   if (!match) throw new HttpError(404, "Not found.");
   if (method !== "POST") return methodNotAllowed("POST");
@@ -2072,7 +2444,8 @@ async function runReminders(env) {
   const due = entries
     .filter((entry) => {
       const stage = activeStageOf(entry.status);
-      return stage && !entry.reminderPaused && Date.parse(entry.expiresAt) > now && entry.hasRecipientForCurrentStage &&
+      // A session that began staged is only ever texted when staff ask.
+      return stage && !entry.staged && !entry.reminderPaused && Date.parse(entry.expiresAt) > now && entry.hasRecipientForCurrentStage &&
         entry.nextReminderAt && now >= Date.parse(entry.nextReminderAt) && entry.remindersSent[stage] < max;
     })
     .sort((a, b) => Date.parse(a.nextReminderAt) - Date.parse(b.nextReminderAt));
@@ -2139,7 +2512,7 @@ async function route(request, env, origin, allowed) {
   // CEO-433 filing outbox: own key, so a tool without an Origin may use it.
   if (path === "/api/filings" || path.startsWith("/api/filings/")) return routeFilings(request, env, method, path, url);
   // Staff calls carry their own key (checked in routeStaff), so a tool without an Origin may use them.
-  if (path === "/api/staff" || path.startsWith("/api/staff/")) return routeStaff(request, env, method, path);
+  if (path === "/api/staff" || path.startsWith("/api/staff/")) return routeStaff(request, env, method, path, url);
   // Anything that changes state must come from an allowed page.
   if (method !== "GET" && !allowed) throw new HttpError(403, "This request must come from the signing page.");
 
