@@ -1348,7 +1348,8 @@
       var lrpAdoptScript = document.getElementById("lrp-adopt-script");
       var statusEl = document.getElementById("status");
 
-      var assets = { pdf: null, font: null, blankImg: null, ready: null };
+      var assets = { pdf: null, blankImg: null, ready: null, pdfReady: null, pngReady: null };
+      var handFontLoads = {};
 
       function todayLocalISO() {
         var d = new Date();
@@ -1874,17 +1875,23 @@
 
       function updateAdopt(el, name, emptyText, style) {
         var n = (name || "").trim();
-        el.textContent = "";
+        var chosen = style || clientStyle();
+        var token = (el._adopt = (el._adopt || 0) + 1);
         if (!n) {
+          el.textContent = "";
           el.className = "placeholder";
           el.textContent = emptyText;
           return;
         }
-        el.className = "";
-        var img = document.createElement("img");
-        img.alt = "";
-        img.src = renderHandwriting(n, { salt: el.id || "adopt", targetAspect: 8, style: style || clientStyle() });
-        el.appendChild(img);
+        ensureHandFont(chosen.font).then(function () {
+          if (el._adopt !== token) return;
+          el.textContent = "";
+          el.className = "";
+          var img = document.createElement("img");
+          img.alt = "";
+          img.src = renderHandwriting(n, { salt: el.id || "adopt", targetAspect: 8, style: chosen });
+          el.appendChild(img);
+        }).catch(function () {});
       }
       function updateMethodPanels() {
         var drawn = method("sig-method") === "drawn";
@@ -1956,36 +1963,89 @@
       nameInput.addEventListener("input", function () { officeNameSync(nameInput, signNameInput); });
       qpName.addEventListener("input", function () { updateAdopt(qpAdoptScript, qpName.value, "Type the name above to preview the signature.", qpStyle()); });
 
-      function whenFontReady() {
+      /* Fonts stay declared in fonts.css, so a request still names that file
+         and not this page. A face is fetched only when the page asks for it. */
+      function ensureHandFont(family) {
+        if (!family) return Promise.resolve();
         if (!document.fonts || !document.fonts.load) return Promise.resolve();
+        if (!handFontLoads[family]) {
+          handFontLoads[family] = document.fonts.load("72px " + family).then(function (faces) {
+            if (!faces || !faces.length) throw new Error("font");
+            return faces;
+          }).catch(function (err) {
+            delete handFontLoads[family];
+            throw err;
+          });
+        }
+        return handFontLoads[family];
+      }
+      function ensureHandFonts(families) {
+        var seen = {};
         var loads = [];
-        for (var i = 0; i < STYLES.length; i++) loads.push(document.fonts.load("72px " + STYLES[i].font));
-        for (var p = 0; p < PRINTS.length; p++) loads.push(document.fonts.load("72px " + PRINTS[p].font));
-        return Promise.all(loads).then(function () { return document.fonts.ready; }).catch(function () { return null; });
+        (families || []).forEach(function (family) {
+          if (!family || seen[family]) return;
+          seen[family] = true;
+          loads.push(ensureHandFont(family));
+        });
+        return Promise.all(loads);
+      }
+      function fontsNeededNow() {
+        var families = [selectedPrint().font];
+        if (mode === "qp") families.push(qpStyle().font);
+        else if (mode === "np") families.push(npStyle().font);
+        else {
+          families.push(clientStyle().font);
+          if (qpInclude && qpInclude.checked) families.push(qpStyle().font);
+        }
+        return families;
+      }
+      function whenFontReady() {
+        return ensureHandFonts(fontsNeededNow());
+      }
+      function loadPdfAsset() {
+        if (assets.pdfReady) return assets.pdfReady;
+        assets.pdfReady = fetch("assets/plan-signatures-blank.pdf").then(function (r) {
+          if (!r.ok) throw new Error("pdf");
+          return r.arrayBuffer();
+        }).then(function (buf) {
+          assets.pdf = buf;
+          return buf;
+        }).catch(function (err) {
+          assets.pdfReady = null;
+          throw err;
+        });
+        return assets.pdfReady;
+      }
+      function loadPngAsset() {
+        if (assets.pngReady) return assets.pngReady;
+        assets.pngReady = new Promise(function (resolve, reject) {
+          var img = new Image();
+          img.onload = function () { resolve(img); };
+          img.onerror = function () { reject(new Error("png")); };
+          img.src = "assets/plan-signatures-blank.png";
+        }).then(function (img) {
+          assets.blankImg = img;
+          return img;
+        }).catch(function (err) {
+          assets.pngReady = null;
+          throw err;
+        });
+        return assets.pngReady;
       }
       function loadAssets() {
         if (assets.ready) return assets.ready;
-        assets.ready = Promise.all([
-          fetch("assets/plan-signatures-blank.pdf").then(function (r) { if (!r.ok) throw new Error("pdf"); return r.arrayBuffer(); }),
-          fetch("assets/HomemadeApple-Regular.ttf").then(function (r) { if (!r.ok) throw new Error("font"); return r.arrayBuffer(); }),
-          new Promise(function (resolve, reject) {
-            var img = new Image();
-            img.onload = function () { resolve(img); };
-            img.onerror = function () { reject(new Error("png")); };
-            img.src = "assets/plan-signatures-blank.png";
-          }),
-          whenFontReady()
-        ]).then(function (vals) {
-          assets.pdf = vals[0];
-          assets.font = vals[1];
-          assets.blankImg = vals[2];
+        assets.ready = Promise.all([loadPdfAsset(), loadPngAsset()]).then(function () {
           return assets;
+        }).catch(function (err) {
+          assets.ready = null;
+          throw err;
         });
         return assets.ready;
       }
-      loadAssets().catch(function () {
-        setStatus("The form files did not load. Check your connection and refresh the page.", "error");
-      });
+      function warmSigningAssets() {
+        loadPdfAsset().catch(function () {});
+        ensureHandFonts(fontsNeededNow()).catch(function () {});
+      }
 
       function signaturePngFor(kind) {
         var field = kind === "np" ? FIELDS.np.sig : kind === "qp" ? FIELDS.qp.sig : kind === "lrp" ? FIELDS.lrp.sig : FIELDS.person.sig;
@@ -2237,7 +2297,8 @@
         }
       }
 
-      function validate() {
+      function validate(opts) {
+        opts = opts || {};
         var errors = [];
         var focusEl = null;
         if (mode === "client") {
@@ -2275,7 +2336,7 @@
           if (!qpBytes) { errors.push("Open the PDF the client sent back before you finish Section II."); focusEl = focusEl || document.getElementById("qp-file"); }
           if (!qpAgency.value.trim()) { errors.push("Type the name of the case management agency."); focusEl = focusEl || qpAgency; }
           if (!qpDate.value) { errors.push("Enter the date for Section II."); focusEl = focusEl || qpDate; }
-          if (qpAgency.value.trim() && agencyPrintSize(qpAgency.value) < FIELDS.qp.agency.minPrintSize) {
+          if (!opts.skipPrintSize && qpAgency.value.trim() && agencyPrintSize(qpAgency.value) < FIELDS.qp.agency.minPrintSize) {
             errors.push("The agency name is too long to print at a readable size on its line (about 60 characters fit). Use a shorter name, such as the agency’s usual short name or its initials.");
             focusEl = focusEl || qpAgency;
           }
@@ -2297,11 +2358,11 @@
           if (!cleanLine(npCredentials.value)) { errors.push("Type the credentials or title, such as NP."); focusEl = focusEl || npCredentials; }
           if (!cleanLine(npLicense.value)) { errors.push("Type the license number."); focusEl = focusEl || npLicense; }
           if (!npDate.value) { errors.push("Enter the date for Section III."); focusEl = focusEl || npDate; }
-          if (cleanLine(npPrintText()) && printSizeFor(npPrintText(), FIELDS.np.print, npStyle(), "np-print") < FIELDS.np.print.minPrintSize) {
+          if (!opts.skipPrintSize && cleanLine(npPrintText()) && printSizeFor(npPrintText(), FIELDS.np.print, npStyle(), "np-print") < FIELDS.np.print.minPrintSize) {
             errors.push("The name and credentials are too long to print at a readable size on their line. Shorten them.");
             focusEl = focusEl || npName;
           }
-          if (cleanLine(npLicense.value) && printSizeFor(npLicense.value, FIELDS.np.license, npStyle(), "np-license") < FIELDS.np.license.minPrintSize) {
+          if (!opts.skipPrintSize && cleanLine(npLicense.value) && printSizeFor(npLicense.value, FIELDS.np.license, npStyle(), "np-license") < FIELDS.np.license.minPrintSize) {
             errors.push("The license number is too long to print at a readable size on its line.");
             focusEl = focusEl || npLicense;
           }
@@ -2410,15 +2471,33 @@
         });
       }
 
+      function fontsAlreadyReady() {
+        if (!document.fonts || !document.fonts.check) return true;
+        return fontsNeededNow().every(function (family) {
+          return document.fonts.check("72px " + family);
+        });
+      }
+      function showInvalid(result) {
+        setStatus(result.errors.join(" "), "error");
+        if (result.focusEl && result.focusEl.focus) result.focusEl.focus();
+      }
       function requireValid() {
-        var result = validate();
+        var ready = fontsAlreadyReady();
+        var result = validate(ready ? {} : { skipPrintSize: true });
         if (!result.ok) {
-          setStatus(result.errors.join(" "), "error");
-          if (result.focusEl && result.focusEl.focus) result.focusEl.focus();
+          showInvalid(result);
           return null;
         }
         setStatus("");
-        return buildRecord();
+        if (ready) return buildRecord();
+        return whenFontReady().then(function () {
+          var full = validate();
+          if (!full.ok) {
+            showInvalid(full);
+            return null;
+          }
+          return buildRecord();
+        });
       }
 
       function stampFilename(ext) { return "PCP-Plan-Signatures-" + (dateInput.value || todayLocalISO()) + "." + ext; }
@@ -2648,7 +2727,7 @@
       function buildPdfBlob(record, opts) {
         opts = opts || {};
         var parts = opts.parts || window.FormStamp.stampParts(mode, {});
-        return loadAssets().then(function () {
+        return loadPdfAsset().then(function () {
           return prepareImages(record).then(function (imgs) {
             var PDFLib = window.PDFLib;
             var source = opts.bytes || assets.pdf;
@@ -2691,7 +2770,7 @@
       }
 
       function buildPagePng(record) {
-        return loadAssets().then(function () {
+        return loadPngAsset().then(function () {
           return prepareImages(record).then(function (imgs) {
             var scale = 150 / 72;
             var canvas = document.createElement("canvas");
@@ -2798,12 +2877,15 @@
         var snap = exportSnapshot();
         var pending = requireValid();
         if (!pending) return Promise.resolve(null);
+        var invalid = false;
         return pending.then(function (built) {
           // The record is built once the fonts are in. It is used only if
           // nothing changed since the press.
+          if (!built) { invalid = true; return null; }
           if (!snap.current()) return null;
           return localPdf(built.record, snap.options);
         }).then(function (blob) {
+          if (invalid) return null;
           if (blob && snap.current()) return blob;
           setStatus(COPY_DROPPED, "error");
           return null;
@@ -2823,6 +2905,7 @@
         var pending = requireValid();
         if (!pending) return;
         pending.then(function (built) {
+          if (!built) return;
           return buildPagePng(built.record).then(function (blob) {
             if (!snap.current()) {
               setStatus(COPY_DROPPED, "error");
@@ -2840,6 +2923,7 @@
         var pending = requireValid();
         if (!pending) return;
         pending.then(function (built) {
+          if (!built) return;
           if (!snap.current()) {
             setStatus(COPY_DROPPED, "error");
             return;
@@ -3164,6 +3248,8 @@
         }
         setStatus("");
         if (next !== "start") {
+          warmSigningAssets();
+          refreshStyleGallery();
           requestAnimationFrame(function () {
             personPad.fit();
             lrpPad.fit();
@@ -3888,6 +3974,7 @@
           // The fonts can take a while to arrive. Only the page that was
           // checked when the button was pressed is uploaded, and only if it
           // is still complete.
+          if (!built) return changedSince() ? tooLate() : null;
           if (changedSince() || !validate().ok) return tooLate();
           if (earlier) return earlier;
           // One snapshot: the record. The agency and the file name come from it.
@@ -4248,6 +4335,7 @@
         pending.then(function (built) {
           // The fonts can take a while to arrive. Go on only if this is still
           // the same session and the same, complete form.
+          if (!built) return current() ? "invalid" : null;
           if (!current() || !validate().ok) return null;
           if (earlier) return earlier;
           var options = pdfOptions();
@@ -4266,6 +4354,7 @@
             };
           });
         }).then(function (attempt) {
+          if (attempt === "invalid") return null;
           if (!attempt || !current()) {
             setStatus(SAVE_CHANGED, "error");
             return null;
@@ -4724,6 +4813,7 @@
         setClientBusy(true);
         setStatus("Submitting your signed page…");
         pending.then(function (built) {
+          if (!built) return current() ? "invalid" : null;
           if (!current() || !validate().ok) return null;
           if (earlier) return earlier;
           return buildPdfBlob(built.record, snap.options).then(function (blob) {
@@ -4742,6 +4832,7 @@
             });
           });
         }).then(function (attempt) {
+          if (attempt === "invalid") return null;
           if (!attempt || !current()) {
             setStatus("The form changed before it was submitted. Check it, then tap Submit Signed Page again.", "error");
             return null;
@@ -4918,6 +5009,7 @@
         setNpSaving(true);
         setStatus("Saving the completed PDF…");
         pending.then(function (built) {
+          if (!built) return current() ? "invalid" : null;
           if (!current() || !validate().ok) return null;
           if (earlier) return earlier;
           var options = pdfOptions();
@@ -4938,6 +5030,7 @@
             });
           });
         }).then(function (attempt) {
+          if (attempt === "invalid") return null;
           if (!attempt || !current()) {
             setStatus("The form changed before the page was saved. Check it, then press Finish again.", "error");
             return null;
@@ -5138,9 +5231,16 @@
         });
       }
       function paintStyleGrid(grid, sample, salt) {
+        if (!grid) return;
+        var token = (grid._paint = (grid._paint || 0) + 1);
         var imgs = grid.querySelectorAll("img");
         for (var i = 0; i < STYLES.length; i++) {
-          imgs[i].src = renderHandwriting(sample, { style: STYLES[i], salt: salt + STYLES[i].id, targetAspect: 5.5, fontSize: 68 });
+          (function (idx) {
+            ensureHandFont(STYLES[idx].font).then(function () {
+              if (grid._paint !== token || !imgs[idx]) return;
+              imgs[idx].src = renderHandwriting(sample, { style: STYLES[idx], salt: salt + STYLES[idx].id, targetAspect: 5.5, fontSize: 68 });
+            }).catch(function () {});
+          })(i);
         }
       }
       function fillPrintGrid() {
@@ -5174,18 +5274,24 @@
         var sample = personName() || "Your Name";
         var imgs = grid.querySelectorAll("img");
         var ink = clientStyle();
+        var token = (grid._paint = (grid._paint || 0) + 1);
         for (var i = 0; i < PRINTS.length; i++) {
-          var style = inkedPrintStyle(ink);
-          style.id = "print-" + PRINTS[i].id + "-" + ink.id;
-          style.font = PRINTS[i].font;
-          style.slant = PRINTS[i].slant;
-          style.tracking = PRINTS[i].tracking;
-          style.sizeJitter = PRINTS[i].sizeJitter;
-          style.baseJitter = PRINTS[i].baseJitter;
-          style.rotJitter = PRINTS[i].rotJitter;
-          style.gapMin = PRINTS[i].gapMin;
-          style.gapMax = PRINTS[i].gapMax;
-          imgs[i].src = renderHandwriting(sample, { style: style, salt: "print-" + PRINTS[i].id, targetAspect: 5.2, fontSize: 64, noTrim: true });
+          (function (idx) {
+            var style = inkedPrintStyle(ink);
+            style.id = "print-" + PRINTS[idx].id + "-" + ink.id;
+            style.font = PRINTS[idx].font;
+            style.slant = PRINTS[idx].slant;
+            style.tracking = PRINTS[idx].tracking;
+            style.sizeJitter = PRINTS[idx].sizeJitter;
+            style.baseJitter = PRINTS[idx].baseJitter;
+            style.rotJitter = PRINTS[idx].rotJitter;
+            style.gapMin = PRINTS[idx].gapMin;
+            style.gapMax = PRINTS[idx].gapMax;
+            ensureHandFont(style.font).then(function () {
+              if (grid._paint !== token || !imgs[idx]) return;
+              imgs[idx].src = renderHandwriting(sample, { style: style, salt: "print-" + PRINTS[idx].id, targetAspect: 5.2, fontSize: 64, noTrim: true });
+            }).catch(function () {});
+          })(i);
         }
       }
       function fillProviderSelect(select, includeBlank) {
@@ -5282,10 +5388,12 @@
           if (adjustingStyles) return;
           updateNpMethodPanels();
         });
-        paintStyleGrid(clientGrid, personName() || "Signature", "client-");
-        paintStyleGrid(qpGrid, qpName.value.trim() || "Signature", "qp-");
-        paintStyleGrid(npGrid, npName.value.trim() || "Signature", "np-");
-        paintPrintGrid();
+        ensureHandFonts(fontsNeededNow()).then(function () {
+          paintStyleGrid(clientGrid, personName() || "Signature", "client-");
+          paintStyleGrid(qpGrid, qpName.value.trim() || "Signature", "qp-");
+          paintStyleGrid(npGrid, npName.value.trim() || "Signature", "np-");
+          paintPrintGrid();
+        }).catch(function () {});
       }
 
       wireTimeToggle(timeOn, timeInput, timeWrap);
@@ -5300,7 +5408,6 @@
       updateMethodPanels();
       updateLrpVisibility();
       updateQpVisibility();
-      whenFontReady().then(refreshStyleGallery);
 
       /* Every way into a case starts it empty. */
       document.getElementById("go-client").addEventListener("click", function () { resetAllCaseState(); setMode("client"); });
