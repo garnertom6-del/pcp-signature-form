@@ -59,7 +59,7 @@ The background is the Plan Signatures page of the public NCDHHS PCP template, �
 
 Serve this folder with a simple local web server and open the site in a browser. Use only obviously fake values when testing, such as `Jane Example` and `Example Care Agency`.
 
-- `npm test` runs the unit tests (`worker/test/worker.test.js`, `worker/test/pdf-check.test.js`, `link-messages.test.js`, `form-stamp.test.js`) and then the browser tests in `tests/browser.js`.
+- `npm test` runs the unit tests (`worker/test/worker.test.js`, `worker/test/pdf-check.test.js`, `link-messages.test.js`, `form-stamp.test.js`), the font-load tests in `tests/font-load.test.js`, and then the browser tests in `tests/browser.js`.
 - The browser tests drive Chrome through both signing stages against the real Worker code with in-memory stores. Chrome is started so it can reach this machine only. They need Chrome, `pdftoppm` and `pdftotext`. The Chrome path and the output folder are set in `tests/browser.js`.
 - `PCP_ONLY=name,name node tests/browser.js` runs only those scenarios after the shared setup (the names are the ones listed near the end of `tests/browser.js`), and `PCP_KEEP_GOING=1` carries on after a failure and lists what failed. `npm test` sets neither and runs everything.
 - With Python and Pillow installed, the browser tests also write `dual-signed-crop.png`, a close-up of both signature sections of the test page. Set `PCP_PROOF_DIR` to choose the folder.
@@ -68,7 +68,7 @@ Serve this folder with a simple local web server and open the site in a browser.
 ## Files
 
 - `index.html` — the form (styles and script are in the page)
-- `fonts.css` — the handwriting fonts the page writes with. It has to be published next to `index.html`. See [Privacy](#privacy) for why it is a file of its own
+- `fonts.css` — the handwriting fonts the page writes with. It has to be published next to `index.html`. See [Privacy](#privacy) for why it is a file of its own. The start screen does not download these files; a face is fetched when signing starts or when that style is chosen, and a signature is drawn only after `document.fonts.load` has finished
 - `link-messages.js` — builds the links and the text and email wording, including the QP signing link
 - `form-stamp.js` — where the header lines and Section II land on the page
 - `worker/src/index.js`, `worker/src/pdf-check.js`, `worker/wrangler.toml` — the signing service behind QP signing links, the checks it makes on an uploaded PDF, and its settings

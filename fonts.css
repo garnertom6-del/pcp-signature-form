@@ -4,7 +4,10 @@
    file's server which stylesheet asked for it. Written inside index.html,
    that would be the page's own address, and a QP signing link keeps its key
    in that address (?qp=...). Asked for from here, a font request names only
-   this file. Keep every @font-face rule in this file, not in the page. */
+   this file. Keep every @font-face rule in this file, not in the page.
+   The page asks for a face only when it needs that hand, so the start
+   screen does not download every font up front. font-display: swap keeps
+   the form usable while a chosen face is still arriving. */
 @font-face {
   font-family: HomemadeApple;
   src: url("assets/HomemadeApple-Regular.ttf") format("truetype");

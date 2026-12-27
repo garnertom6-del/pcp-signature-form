@@ -240,7 +240,7 @@ async function startApi(pageOrigin) {
 async function holdFont(page) {
   var release;
   var gate = new Promise(function (resolve) { release = resolve; });
-  await page.route("**/assets/fonts/Dekko-Regular.ttf", function (route) {
+  await page.route("**/assets/PatrickHand-Regular.ttf", function (route) {
     return gate.then(function () { return route.continue(); });
   });
   return release;
@@ -2382,7 +2382,12 @@ async function noReferrer(browser, started, api, handoff) {
   var asked = started.referers.slice(firstHit);
   assert.ok(asked.length >= 6, "the page asked its server for its files: " + asked.length);
   assert.ok(asked.some(function (hit) { return /pdf-lib\.min\.js$/.test(hit.url); }));
-  assert.ok(asked.filter(function (hit) { return /\.ttf$/.test(hit.url); }).length >= 14, "every handwriting font was asked for");
+  await page.waitForFunction(function () {
+    var cards = Array.from(document.querySelectorAll("#qp-style-grid img, #print-grid img"));
+    return cards.length >= 7 && cards.every(function (img) { return /^data:image\/png;base64,/.test(img.src); });
+  });
+  asked = started.referers.slice(firstHit);
+  assert.ok(asked.filter(function (hit) { return /\.ttf$/.test(hit.url); }).length >= 2, "the signing page asked for the handwriting fonts it writes with");
   asked.forEach(function (hit) {
     assert.ok(hit.referer.indexOf(token) === -1 && hit.referer.indexOf("?") === -1,
       hit.url.split("?")[0] + " was asked for with the page's address: " + hit.referer);
@@ -2413,7 +2418,8 @@ async function handwritingFonts(browser, started) {
   await page.click("#go-client");
   await page.fill("#sign-name", "Alex Sample");
   await page.waitForFunction(function () {
-    return document.querySelectorAll("#style-grid img").length === 7 && document.querySelectorAll("#print-grid img").length === 7;
+    var cards = Array.from(document.querySelectorAll("#style-grid img, #print-grid img"));
+    return cards.length === 14 && cards.every(function (img) { return /^data:image\/png;base64,/.test(img.src); });
   });
   var seen = await page.evaluate(async function () {
     await document.fonts.ready;
@@ -2474,10 +2480,24 @@ async function standaloneOffline(browser, started, api, sessionDual) {
   assert.equal(await visible(page, "#qp-completed-panel"), false);
   assert.equal(await page.evaluate(function () { return window.LinkMessages.apiBase(window.location.href); }), DEFAULT_API);
 
+  // The blank page and the default hands load when signing starts, while the
+  // phone is still online. After that, signing itself needs no network.
+  await page.click("#go-client");
+  await page.waitForFunction(function () {
+    var cards = Array.from(document.querySelectorAll("#style-grid img, #print-grid img"));
+    return cards.length === 14 && cards.every(function (img) { return /^data:image\/png;base64,/.test(img.src); });
+  });
+  await page.waitForLoadState("networkidle");
   await context.setOffline(true);
 
   // Client signs Section I and downloads it with the network off.
-  await typeClient(page);
+  await page.fill("#sign-name", "Alex Sample");
+  await page.fill("#full-name", "Alex Sample");
+  await page.fill("#dob", "1990-04-02");
+  await page.fill("#medicaid-id", "M900000000");
+  await page.fill("#record-number", "REC1001");
+  await page.selectOption("#provider-select", "Welliance Care");
+  await page.fill("#sign-date", "2026-12-22");
   assert.match(await textOf(page, "#consent-label"), /I have reviewed and agree with my Person-Centered Plan and crisis plan/);
   await signClient(page);
   var signed = await downloadAs(page, "#client-download", "qp-e2e-offline-client.pdf");
@@ -2510,8 +2530,13 @@ async function standaloneOffline(browser, started, api, sessionDual) {
   await context.setOffline(false);
   var qp = await context.newPage();
   await qp.goto(started.origin + "/index.html", { waitUntil: "networkidle" });
-  await context.setOffline(true);
   await qp.click("#go-qp");
+  await qp.waitForFunction(function () {
+    var cards = Array.from(document.querySelectorAll("#qp-style-grid img"));
+    return cards.length === 7 && cards.every(function (img) { return /^data:image\/png;base64,/.test(img.src); });
+  });
+  await qp.waitForLoadState("networkidle");
+  await context.setOffline(true);
   assert.equal(await visible(qp, "#qp-upload"), true);
   assert.equal(await visible(qp, "#qp-session-banner"), false);
   await qp.setInputFiles("#qp-file", signed.file);
